@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs for every commit, whichever agent or person makes it.
+exec sh "$(git rev-parse --show-toplevel)/tools/guard/guard.sh" precommit

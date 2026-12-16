@@ -1,0 +1,65 @@
+# PBI AI Bridge - guard policy.
+# One source for three places: the git hook, CI, and the agent hook (tools/guard/hook.ps1).
+# It applies to every coding agent, and to people.
+#
+#   forbid  <glob>                 agents may not write this file
+#   consent <glob>                 a change needs the owner's "consent-approved" label on the pull request
+#   consent-added <glob> <regex>   same, but only when an added line matches the regex
+#   block   <id> <regex>           shell command text an agent must not run (case-insensitive)
+#   why     <id> <text>            the reason shown to the agent
+#
+# Globs are relative to the repo root, use "/", and "*" matches any characters, "/" included.
+# A "forbid" file is also treated as "consent" at merge time, so the owner can still update it.
+# Keep this file ASCII.
+
+# ---- zones ---------------------------------------------------------------------------------
+
+forbid  docs/plan/productization-plan.md
+
+consent .claude/*
+consent .codex/*
+consent .cursor/*
+consent .gemini/*
+consent .github/*
+consent .githooks/*
+consent tools/guard/*
+consent docs/decisions/loosening-approvals.md
+consent-added *.csproj <PackageReference
+
+# ---- commands: antivirus rules (CLAUDE.md) and guard bypasses --------------------------------
+
+block kill-process    \b(Stop-Process|taskkill|pkill|killall|spps)\b|(^|[;&|]\s*)kill\s
+why   kill-process    Do not terminate processes. Ask the user to close the window, then continue.
+
+block run-built-exe   \bdotnet\s+(run|exec)\b|[\\/]bin[\\/]+(Release|Debug|GuardCheck)[\\/][^\s"']*\.exe|\bStart-Process\b[^\r\n]*\.exe
+why   run-built-exe   Do not run freshly built programs. Ask the user to start the service with the launcher.
+
+block encoded-command \b(powershell|pwsh)(\.exe)?\b[^\r\n|;]*\s-e[a-z]*\s+[A-Za-z0-9+/=]{20,}|FromBase64String
+why   encoded-command Write commands in plain text. Encoded commands look like malware to the antivirus.
+
+block download        \b(Invoke-WebRequest|iwr|wget|curl|Start-BitsTransfer|bitsadmin)\b|certutil[^\r\n]*urlcache|\bInvoke-RestMethod\b[^\r\n]*-OutFile|\.DownloadFile\(|\.DownloadString\(
+why   download        Do not download files or call web endpoints from the shell. Ask the user to download what is needed.
+
+block skip-hooks      --no-verify|core\.hooksPath|\bgit\b[^\r\n|;&]*\bcommit\b[^\r\n|;&]*\s-[a-zA-Z]*n[a-zA-Z]*(\s|$)
+why   skip-hooks      Do not skip or rewire the git hooks. If a check blocks you wrongly, report it to the user.
+
+block key-folder      (AppData[\\/]+Local|LOCALAPPDATA)[^\r\n]{0,40}PBI_AI_Bridge
+why   key-folder      The API key and protection settings live there. Only the service reads or writes that folder.
+
+# ---- commands: data-access rules, copied from .claude/hooks/guard-data-access.ps1 ------------
+# "guard.sh test" fails when these patterns drift from that file.
+
+block direct-adomd    AdomdConnection|Microsoft\.AnalysisServices|AnalysisServices\.AdomdClient|Invoke-ASCmd|Provider\s*=\s*MSOLAP|LoadWithPartialName
+why   direct-adomd    Direct Analysis Services access bypasses the bridge, so column protection does not apply. Use tools\PBI-Bridge.ps1.
+
+block direct-http     (Invoke-RestMethod|Invoke-WebRequest|curl|wget)[^\r\n]{0,200}localhost:5500
+why   direct-http     Do not hand-write HTTP calls to the bridge. Use the functions in tools\PBI-Bridge.ps1.
+
+block protection-files PBI_AI_Bridge[\\/]+protection
+why   protection-files Column levels change only through the dashboard or Set-PbiProtection, with the user's confirmation.
+
+block protection-off  DataProtection[^\r\n]{0,120}(Enabled[^\r\n]{0,40}(false|\$false)|DenyColumns[^\r\n]{0,40}@\(\s*\))
+why   protection-off  Do not turn data protection off or empty its rules. The user decides the scope.
+
+block all-open        protection/all-open|Sec-Fetch-(Site|Mode|Dest)
+why   all-open        Only the user can switch a model to all-open, from the dashboard.
