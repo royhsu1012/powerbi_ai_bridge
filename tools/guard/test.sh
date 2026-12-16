@@ -9,7 +9,9 @@ set -f
 
 REAL_ROOT=$(git rev-parse --show-toplevel) || exit 1
 GITDIR=$(cd "$REAL_ROOT" && git rev-parse --absolute-git-dir) || exit 1
+GITDIR=$(cd "$GITDIR" && pwd) || exit 1   # git prints C:/... on Windows, and that colon splits PATH; pwd prints /c/...
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX 2>/dev/null || true
+exec < /dev/null   # PowerShell does not exit while its input is open; an agent shell leaves it open
 
 WORK="$GITDIR/pbi-guard-selftest"
 BOX="$WORK/repo"
@@ -42,8 +44,15 @@ new_box() {
   echo "plan" > "$BOX/docs/plan/productization-plan.md"
   echo "readme" > "$BOX/README.md"
   # Stand-ins for dotnet and PowerShell: they succeed unless a "fail" marker file exists.
+  # They also record the input and the TMP variable they were given.
   for _tool in dotnet powershell.exe; do
-    printf '#!/bin/sh\n[ -f "%s/%s.fail" ] && { echo "%s: simulated failure"; exit 1; }\nexit 0\n' "$STUBS" "$_tool" "$_tool" > "$STUBS/$_tool"
+    cat > "$STUBS/$_tool" <<EOF
+#!/bin/sh
+cat > "$STUBS/$_tool.stdin"
+printf '%s' "\${TMP:-}" > "$STUBS/$_tool.tmp"
+[ -f "$STUBS/$_tool.fail" ] && { echo "$_tool: simulated failure"; exit 1; }
+exit 0
+EOF
     chmod +x "$STUBS/$_tool"
   done
   git init -q "$BOX"
@@ -57,11 +66,22 @@ new_box() {
   g commit -q --no-verify -m "base"
 }
 
+# If the stand-ins are not found, the tests below would run the real tools (or none) and prove nothing.
+stand_in_is_used() {
+  touch "$STUBS/dotnet.fail"
+  _out=$(PATH="$STUBS:$PATH" dotnet --version 2>&1)
+  rm -f "$STUBS/dotnet.fail"
+  case "$_out" in *"simulated failure"*) return 0 ;; esac
+  printf '%s\n' "$_out"
+  return 1
+}
+
 branch() { g checkout -q -b "$1" main; }
 
 # ---------------------------------------------------------------------------------------------
 echo "== commit time =="
 new_box
+expect_ok "the stand-in tools are found before the real ones" stand_in_is_used
 echo "x" >> "$BOX/README.md"; g add -A
 expect_fail "a commit on main is refused" commit "on main"
 
@@ -154,6 +174,14 @@ echo "== checks =="
 new_box
 branch log
 expect_ok "check passes on a clean repository" guard check
+
+# PowerShell does not exit while its input is open, so a check started by an agent would hang forever.
+check_with_open_input() { echo marker | guard check && [ ! -s "$STUBS/dotnet.stdin" ]; }
+expect_ok "the tools that check runs are not connected to its input" check_with_open_input
+
+# TMP belongs to Windows: git and dotnet put their temporary files there.
+check_keeps_tmp() { ( TMP=/tmp; export TMP; guard check ) && [ "$(cat "$STUBS/dotnet.tmp")" = /tmp ]; }
+expect_ok "check does not change the TMP variable of the tools it runs" check_keeps_tmp
 
 printf '# log\n\n## P-001 launcher did not rebuild\n- cause: x\n' > "$BOX/docs/decisions/problem-log.md"
 expect_fail "a problem without a check is refused" guard check

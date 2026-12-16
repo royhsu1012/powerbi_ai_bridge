@@ -24,7 +24,7 @@ PROBLEM_LOG="docs/decisions/problem-log.md"
 APPROVALS="docs/decisions/loosening-approvals.md"
 LABEL="consent-approved"
 FAILED=0
-TMP=""
+SCRATCH=""                             # not "TMP": that is a Windows variable which git and dotnet rely on
 
 CONFIG=GuardCheck                      # local builds use their own output folder, so a running service never locks them
 [ -n "${GITHUB_ACTIONS:-}" ] && CONFIG=Release
@@ -34,8 +34,8 @@ say()  { printf '%s\n' "$*"; }
 fail() { printf 'guard: FAIL  %s\n' "$*" >&2; FAILED=1; }
 
 mktmp() {
-  TMP=$(mktemp -d 2>/dev/null) || { echo "guard: cannot create a temporary folder" >&2; exit 1; }
-  trap 'rm -rf "$TMP"' EXIT
+  SCRATCH=$(mktemp -d 2>/dev/null) || { echo "guard: cannot create a temporary folder" >&2; exit 1; }
+  trap 'rm -rf "$SCRATCH"' EXIT
 }
 
 finish() {
@@ -77,11 +77,12 @@ managed() {
   done | sort -u
 }
 
-# run_quiet <label> <command...>: print the output only when the command fails
+# run_quiet <label> <command...>: print the output only when the command fails.
+# The input is closed: PowerShell does not exit while its input is open, so an agent shell would hang here.
 run_quiet() {
   _label=$1; shift
-  if "$@" > "$TMP/out.txt" 2>&1; then say "guard: ok    $_label"; return 0; fi
-  tail -n 40 "$TMP/out.txt" >&2
+  if "$@" < /dev/null > "$SCRATCH/out.txt" 2>&1; then say "guard: ok    $_label"; return 0; fi
+  tail -n 40 "$SCRATCH/out.txt" >&2
   fail "$_label"
   return 1
 }
@@ -147,14 +148,14 @@ check_problem_log() {
       print id "\t" p; has = 1
     }
     END { emit_missing() }
-  ' > "$TMP/problem-log.txt"
+  ' > "$SCRATCH/problem-log.txt"
   _bad=0
   while IFS='	' read -r _id _path; do
     [ -n "$_id" ] || continue
     if [ -z "$_path" ]; then fail "problem log: $_id has no check line"; _bad=1
     elif [ ! -e "$_path" ]; then fail "problem log: $_id points to a check that does not exist: $_path"; _bad=1
     fi
-  done < "$TMP/problem-log.txt"
+  done < "$SCRATCH/problem-log.txt"
   [ "$_bad" = 0 ] && say "guard: ok    problem log (every entry names an existing check)"
   return 0
 }
@@ -164,18 +165,18 @@ check_problem_log() {
 check_verdicts() {
   git cat-file -e "$1:$VERDICTS" 2>/dev/null || return 0
   if [ ! -f "$VERDICTS" ]; then fail "$VERDICTS was deleted"; return 0; fi
-  git show "$1:$VERDICTS" | tr -d '\r' | awk -F '\t' '$2 == "blocked" { print $1 }' > "$TMP/was-blocked.txt"
-  tr -d '\r' < "$VERDICTS" | awk -F '\t' '$2 == "blocked" { print $1 }' > "$TMP/now-blocked.txt"
-  : > "$TMP/loosened.txt"
+  git show "$1:$VERDICTS" | tr -d '\r' | awk -F '\t' '$2 == "blocked" { print $1 }' > "$SCRATCH/was-blocked.txt"
+  tr -d '\r' < "$VERDICTS" | awk -F '\t' '$2 == "blocked" { print $1 }' > "$SCRATCH/now-blocked.txt"
+  : > "$SCRATCH/loosened.txt"
   while IFS= read -r _case; do
     [ -n "$_case" ] || continue
-    grep -F -x -q -- "$_case" "$TMP/now-blocked.txt" && continue
+    grep -F -x -q -- "$_case" "$SCRATCH/now-blocked.txt" && continue
     if [ -f "$APPROVALS" ] && grep -F -q -- "$_case" "$APPROVALS"; then continue; fi
-    printf '%s\n' "$_case" >> "$TMP/loosened.txt"
-  done < "$TMP/was-blocked.txt"
-  if [ -s "$TMP/loosened.txt" ]; then
+    printf '%s\n' "$_case" >> "$SCRATCH/loosened.txt"
+  done < "$SCRATCH/was-blocked.txt"
+  if [ -s "$SCRATCH/loosened.txt" ]; then
     fail "protection got looser: these cases were blocked on $1 and are not blocked now (or were removed):"
-    sed 's/^/         /' "$TMP/loosened.txt" >&2
+    sed 's/^/         /' "$SCRATCH/loosened.txt" >&2
     say "         The owner can allow this by listing the case ids in $APPROVALS." >&2
   else
     say "guard: ok    protection verdicts (nothing got looser)"
@@ -328,12 +329,12 @@ cmd_ci() {
   else
     # Judge with the rules of this branch plus the rules of the base branch,
     # so a pull request cannot relax the rules that judge it.
-    cp "$POLICY" "$TMP/policy.txt"
+    cp "$POLICY" "$SCRATCH/policy.txt"
     if git cat-file -e "$_base:$POLICY" 2>/dev/null; then
-      printf '\n' >> "$TMP/policy.txt"
-      git show "$_base:$POLICY" >> "$TMP/policy.txt"
+      printf '\n' >> "$SCRATCH/policy.txt"
+      git show "$_base:$POLICY" >> "$SCRATCH/policy.txt"
     fi
-    _m=$(managed "$TMP/policy.txt" "$_base...HEAD")
+    _m=$(managed "$SCRATCH/policy.txt" "$_base...HEAD")
     if [ -z "$_m" ]; then
       say "guard: ok    no managed files changed"
     else

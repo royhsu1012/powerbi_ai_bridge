@@ -13,3 +13,21 @@
 ```
 
 「檢查」那一行寫的是 repo 裡的檔案路徑，也就是之後會擋下同一個問題的測試或檢查。
+
+## P-001 守門程式的自我測試在 Windows 上找不到假的 dotnet
+- 日期：2026-12-16
+- 症狀：第一次在 Windows 的 Git Bash 執行 `git guard test`，「建置通過時可以提交」失敗，接著整個測試中斷。「建置失敗時拒絕提交」顯示通過，但原因是找不到 dotnet，不是建置失敗。
+- 根本原因：`git rev-parse --absolute-git-dir` 在 Windows 回傳 `C:/...`。把它放進 `PATH` 時，冒號被當成分隔符號，假工具的資料夾等於沒有加進去。
+- 檢查：tools/guard/test.sh
+
+## P-003 從代理的指令環境執行檢查時會卡住不結束
+- 日期：2026-12-16
+- 症狀：`git guard test` 停在 `hook.ps1 -SelfTest`。結果早就印出來了，PowerShell 行程卻一直沒有結束。
+- 根本原因：PowerShell 5.1 的標準輸入是一條還開著的管道時，會等到它關閉才結束。代理的 shell 不會關閉輸入，自己的終端機則沒有這個問題。實測：輸入關閉時 0.9 秒結束，管道開 15 秒就等 15 秒。
+- 檢查：tools/guard/test.sh
+
+## P-004 guard.sh 覆蓋了系統的 TMP 環境變數
+- 日期：2026-12-16
+- 症狀：直接執行 `sh tools/guard/guard.sh test` 時，提交用的 hook 回報「cannot create a temporary folder」。經由 `git guard test` 執行則正常。
+- 根本原因：`guard.sh` 把自己的暫存變數取名為 `TMP`。這是 Windows 已經匯出的環境變數，所以 git 與 dotnet 都拿到被改掉的值。
+- 檢查：tools/guard/test.sh
