@@ -1,5 +1,8 @@
 # PBI AI Bridge — Claude Code 工作規範
 
+> **開發這個工具本身時**（改服務、腳本、hook、測試或文件）：先讀 `docs/plan/workflow.md`，再讀目前階段的開工指示
+> （`docs/plan/phase-N-kickoff.md`，現在是 `phase-0-kickoff.md`）。只是用這個工具處理 Power BI 檔案時不用讀。
+
 > 這份文件會在每次新 session 自動載入。開始任何 Power BI 工作前先讀完本節。
 
 ---

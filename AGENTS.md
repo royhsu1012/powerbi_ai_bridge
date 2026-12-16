@@ -1,5 +1,8 @@
 # PBI AI Bridge — AI 代理工作規範（跨代理通用入口）
 
+> **開發這個工具本身時**（改服務、腳本、hook、測試或文件）：先讀 `docs/plan/workflow.md`，再讀目前階段的開工指示
+> （`docs/plan/phase-N-kickoff.md`，現在是 `phase-0-kickoff.md`）。只是用這個工具處理 Power BI 檔案時不用讀。
+
 這個工具連接「**AI 代理 ↔ 執行中的 Power BI Desktop**」，透過本地 HTTP 服務（localhost:5500）用 TOM 讀寫記憶體中的資料模型、用 ADOMD 執行 DAX 驗算。
 
 ## 適用哪些 AI 代理
@@ -17,7 +20,11 @@
 
 2. **一律走 `tools/PBI-Bridge.ps1`**，不要自己直連 `msmdsrv` 或直接載入 ADOMD —— 那會繞過保護，也會踩到中文編碼問題。
    同理，**不要讀寫 `%LOCALAPPDATA%\PBI_AI_Bridge\`**（API 金鑰與逐欄保護設定存在那裡，只由服務讀寫；直接改保護設定等於不經使用者同意就放寬）。
-   （Claude Code 另有 `.claude/hooks/guard-data-access.ps1` 檢查 Bash／PowerShell 指令的文字、擋掉常見的繞路寫法，以及 `.claude/settings.json` 裡禁止檔案工具讀寫保護設定資料夾的權限規則；**其他代理沒有這兩層**，更要自律。這兩層看的是文字與路徑，沒被擋到不代表可以做。伺服器端的 DataGuard 仍會攔查詢回傳值，所以真正的防線一直都在。）
+   （代理動手之前另有一層 hook：`tools/guard/hook.ps1` 檢查指令文字與檔案路徑，規則在 `tools/guard/policy.txt`。
+   Claude Code 讀 `.claude/settings.json` 呼叫它，那裡另外還有 `guard-data-access.ps1` 與禁止檔案工具讀寫保護設定資料夾的權限規則。
+   Cursor 與 Copilot CLI 依官方文件也會讀同一份設定，**還沒在 Windows 上實測過**。
+   Codex 與 Gemini CLI 要先執行 `git guard agent codex` 或 `git guard agent gemini` 產生自己的設定檔，否則沒有這一層。
+   hook 看的是文字與路徑，**沒被擋到不代表可以做**；沒有這一層的代理更要自律。伺服器端的 DataGuard 仍會攔查詢回傳值，所以真正的防線一直都在。）
 
 3. **標準開發流程**：
    讀現況（`Get-PbiOverview`：一次看完選定的檔案、模型大小、健檢、保護等級）→ 動手前留退路（`New-PbiSnapshot`）→ 寫入（`Set-PbiMeasure` 等）→ 驗算（`Invoke-Dax`）→ 存檔（`Save-PbiModel -Expect <剛寫的量值名稱>`，確認 `expectFound = true` —— `fileChanged` 只代表有檔案被寫了，不代表剛寫的內容進去了）。
