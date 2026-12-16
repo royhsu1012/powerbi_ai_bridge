@@ -1,0 +1,86 @@
+# Merge-time checks. The rules are in tools/guard/; this file only runs them.
+# Protect "main" so that the "check" job must pass before a pull request can be merged.
+#
+# Known limit: GitHub runs the version of this file that is in the pull request. A pull request that edits
+# .github/ could therefore weaken its own check, so the owner has to read those changes before merging.
+
+name: check
+
+on:
+  pull_request:
+    # "labeled" and "unlabeled": adding or removing the consent label must re-judge the pull request.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Windows: the agent hook and the offline script tests have to run on Windows PowerShell 5.1.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write   # only used to take the consent label off
+    defaults:
+      run:
+        shell: bash
+    env:
+      PBI_GUARD_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+    steps:
+      # Consent covers the commits the owner looked at. New commits need a new look.
+      - name: Take the consent label off when new commits arrive
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          has_label() { gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq 'any(.[]; .name == "consent-approved")'; }
+          if [ "$(has_label)" = true ]; then
+            gh api --silent --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/consent-approved"
+            echo "The consent-approved label was removed: the pull request has new commits."
+          fi
+
+      # Ask GitHub instead of using the event payload, which is stale when a run is repeated.
+      - name: Read the consent label
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          consent=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq 'any(.[]; .name == "consent-approved")')
+          if [ "$consent" = true ]; then echo "PBI_GUARD_LABELS=consent-approved" >> "$GITHUB_ENV"; fi
+          echo "consent-approved label present: $consent"
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0               # the base branch is needed for the comparison
+          persist-credentials: false   # code from the pull request runs below; leave no token on disk
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      # Judge with the script from the base branch first, so a pull request cannot relax the script that judges it.
+      - name: Rules against the base branch (script from the base branch)
+        if: github.event_name == 'pull_request'
+        run: |
+          if git cat-file -e "$PBI_GUARD_BASE:tools/guard/guard.sh" 2>/dev/null; then
+            git show "$PBI_GUARD_BASE:tools/guard/guard.sh" > "$RUNNER_TEMP/guard-base.sh"
+            sh "$RUNNER_TEMP/guard-base.sh" ci
+          else
+            echo "The base branch has no guard yet."
+          fi
+
+      - name: Rules against the base branch
+        run: sh tools/guard/guard.sh ci
+
+      - name: Build, tests, problem log, phase acceptance
+        run: sh tools/guard/guard.sh check
+
+      - name: Self-test of the guard (nothing may be skipped here)
+        run: |
+          sh tools/guard/guard.sh test | tee "$RUNNER_TEMP/selftest.txt"
+          grep -q ', 0 skipped' "$RUNNER_TEMP/selftest.txt"
