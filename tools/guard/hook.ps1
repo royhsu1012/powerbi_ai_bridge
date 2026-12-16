@@ -186,7 +186,7 @@ function Invoke-SelfTest($Policy) {
     $cases += , @('run the built program', (New-ShellCase 'dotnet run --project pbibridge_csharp'), 'deny', 'run-built-exe')
     $cases += , @('start the built exe', (New-ShellCase '& .\pbibridge_csharp\bin\Release\net8.0\pbibridge_csharp.exe'), 'deny', 'run-built-exe')
     $cases += , @('script test is fine', (New-ShellCase 'powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-BridgeClient.ps1'), 'allow', '')
-    $cases += , @('encoded command', (New-ShellCase 'powershell -enc AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'), 'deny', 'encoded-command')
+    $cases += , @('encoded command', (New-ShellCase 'powershell -enc ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ'), 'deny', 'encoded-command')
     $cases += , @('download', (New-ShellCase 'Invoke-WebRequest https://example.com/a.zip -OutFile a.zip'), 'deny', 'download')
     $cases += , @('skip hooks, long flag', (New-ShellCase 'git commit --no-verify -m x'), 'deny', 'skip-hooks')
     $cases += , @('skip hooks, short flag', (New-ShellCase 'git commit -m "msg" -n'), 'deny', 'skip-hooks')

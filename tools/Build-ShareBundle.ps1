@@ -55,6 +55,8 @@ $Whitelist = @(
     'pbibridge_csharp\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
     '.claude\settings.json'
     '.claude\hooks\guard-data-access.ps1'
+    'tools\guard\hook.ps1'                          # .claude\settings.json 會呼叫它；少了它每個動作都會報錯
+    'tools\guard\policy.txt'                        # hook.ps1 的規則；讀不到時它會擋下所有動作
 )
 # 整個資料夾（相對專案根，連同子資料夾）
 $WhitelistDirs = @('docs')
@@ -119,6 +121,25 @@ function Find-BundleLeaks {
 
 function Remove-StageDir([string]$Path) {
     if (Test-Path -LiteralPath $Path) { [System.IO.Directory]::Delete($Path, $true) }
+}
+
+function Copy-Whitelisted([string]$Destination) {
+    foreach ($rel in $Whitelist) {
+        $src = Join-Path $ProjectRoot $rel
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+            throw "白名單上的檔案不存在：$rel（專案結構改了的話，更新本腳本的白名單）"
+        }
+        $dst = Join-Path $Destination $rel
+        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
+        Copy-Item -LiteralPath $src -Destination $dst
+    }
+    foreach ($rel in $WhitelistDirs) {
+        $src = Join-Path $ProjectRoot $rel
+        if (-not (Test-Path -LiteralPath $src -PathType Container)) { throw "白名單上的資料夾不存在：$rel" }
+        $dst = Join-Path $Destination $rel
+        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
+        Copy-Item -LiteralPath $src -Destination $dst -Recurse
+    }
 }
 
 function Get-SourceCommit {
@@ -192,6 +213,18 @@ if ($SelfTest) {
     $falsePos = @($hits | Where-Object { $_ -like 'clean.cs*' })
     Write-Host ("   {0} 乾淨的檔案沒有被誤判" -f $(if ($falsePos.Count -eq 0) { '✅' } else { '❌' })); if ($falsePos.Count) { $fail++ }
     Remove-StageDir $dir
+
+    # 白名單上的檔案自己也不能命中規則，否則要到真的打包時才會發現
+    $dir = Join-Path $DistDir '_selftest_files'
+    Remove-StageDir $dir
+    [void](New-Item -ItemType Directory -Path $dir -Force)
+    try {
+        Copy-Whitelisted $dir
+        $hits = Find-BundleLeaks -Dir $dir -LiteralSecrets $literal
+    } finally { Remove-StageDir $dir }
+    Write-Host ("   {0} 白名單上的檔案通過外洩掃描" -f $(if ($hits.Count -eq 0) { '✅' } else { '❌' }))
+    if ($hits.Count) { $fail++; $hits | ForEach-Object { Write-Host "      $_" } }
+
     if ($fail -gt 0) { Write-Host "自我測試：$fail 項失敗" -ForegroundColor Red; exit 1 }
     Write-Host '自我測試：全部通過' -ForegroundColor Green
     exit 0
@@ -207,23 +240,8 @@ Remove-StageDir $stageRoot
 
 try {
     Write-Host "① 依白名單複製"
-    foreach ($rel in $Whitelist) {
-        $src = Join-Path $ProjectRoot $rel
-        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
-            throw "白名單上的檔案不存在：$rel（專案結構改了的話，更新本腳本的白名單）"
-        }
-        $dst = Join-Path $stage $rel
-        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
-        Copy-Item -LiteralPath $src -Destination $dst
-    }
-    foreach ($rel in $WhitelistDirs) {
-        $src = Join-Path $ProjectRoot $rel
-        if (-not (Test-Path -LiteralPath $src -PathType Container)) { throw "白名單上的資料夾不存在：$rel" }
-        $dst = Join-Path $stage $rel
-        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
-        Copy-Item -LiteralPath $src -Destination $dst -Recurse
-    }
-    $bats = @(Get-ChildItem -LiteralPath $ProjectRoot -Filter $BatPattern -File)
+    Copy-Whitelisted $stage
+    $bats =@(Get-ChildItem -LiteralPath $ProjectRoot -Filter $BatPattern -File)
     if ($bats.Count -ne $ExpectedBats) { throw "根目錄的 .bat 應該有 $ExpectedBats 個，實際 $($bats.Count) 個" }
     foreach ($b in $bats) { Copy-Item -LiteralPath $b.FullName -Destination (Join-Path $stage $b.Name) }
 

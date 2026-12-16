@@ -20,6 +20,12 @@
 - 根本原因：`git rev-parse --absolute-git-dir` 在 Windows 回傳 `C:/...`。把它放進 `PATH` 時，冒號被當成分隔符號，假工具的資料夾等於沒有加進去。
 - 檢查：tools/guard/test.sh
 
+## P-002 白名單加入 hook.ps1 之後無法打包分享版
+- 日期：2026-12-16
+- 症狀：`tools/Build-ShareBundle.ps1` 的外洩掃描擋下 `tools\guard\hook.ps1`，判定是 32 位十六進位的金鑰。`-SelfTest` 卻是通過的。
+- 根本原因：`hook.ps1` 的測試範例用了 32 個連續的 `A`，剛好是合法的十六進位。`-SelfTest` 只測掃描規則，沒有掃描白名單上的檔案本身。
+- 檢查：tools/Build-ShareBundle.ps1
+
 ## P-003 從代理的指令環境執行檢查時會卡住不結束
 - 日期：2026-12-16
 - 症狀：`git guard test` 停在 `hook.ps1 -SelfTest`。結果早就印出來了，PowerShell 行程卻一直沒有結束。
