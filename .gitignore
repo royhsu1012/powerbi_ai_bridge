@@ -33,3 +33,6 @@ audit/
 
 # 分享版 zip 的輸出（tools\Build-ShareBundle.ps1）
 dist/
+
+# 產品化計畫的匯出檔：只放在維護者的電腦，這個 repo 是公開的（tools\Build-ShareBundle.ps1 的 $PrivateFiles 也排除了它）
+docs/plan/productization-plan.md

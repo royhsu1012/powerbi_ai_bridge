@@ -60,6 +60,8 @@ $Whitelist = @(
 )
 # 整個資料夾（相對專案根，連同子資料夾）
 $WhitelistDirs = @('docs')
+# 在上面的資料夾裡、但不能帶走的檔案：只放在維護者的電腦，.gitignore 也排除了它們
+$PrivateFiles = @('docs\plan\productization-plan.md')
 # MOXA 報表風格：同事寫的、含公司內部資訊 —— 只在公司內部分享時明確要求才帶
 if ($IncludeMoxaSkill) { $WhitelistDirs += '.claude\skills\moxa-pbi-style' }
 # 根目錄的啟動檔用萬用字元找：檔名含 emoji，寫成字串常值容易在編碼轉換中損毀
@@ -139,6 +141,10 @@ function Copy-Whitelisted([string]$Destination) {
         $dst = Join-Path $Destination $rel
         [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
         Copy-Item -LiteralPath $src -Destination $dst -Recurse
+    }
+    foreach ($rel in $PrivateFiles) {
+        $copy = Join-Path $Destination $rel
+        if (Test-Path -LiteralPath $copy) { [System.IO.File]::Delete($copy) }    # 刪的是暫存區的副本，不是原檔
     }
 }
 
@@ -221,7 +227,10 @@ if ($SelfTest) {
     try {
         Copy-Whitelisted $dir
         $hits = Find-BundleLeaks -Dir $dir -LiteralSecrets $literal
+        $private = @($PrivateFiles | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) })
     } finally { Remove-StageDir $dir }
+    Write-Host ("   {0} 不公開的檔案沒有被打包" -f $(if ($private.Count -eq 0) { '✅' } else { '❌' }))
+    if ($private.Count) { $fail++; $private | ForEach-Object { Write-Host "      $_" } }
     Write-Host ("   {0} 白名單上的檔案通過外洩掃描" -f $(if ($hits.Count -eq 0) { '✅' } else { '❌' }))
     if ($hits.Count) { $fail++; $hits | ForEach-Object { Write-Host "      $_" } }
 
