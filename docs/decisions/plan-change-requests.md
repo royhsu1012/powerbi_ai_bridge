@@ -54,3 +54,16 @@
   - 已經存成 `moxa` 的報表設定要能接著用，不能悄悄變回預設。
 - 連帶要改：`ReportStyleStore` 與 `/api/report-style`、`tools/PBI-Bridge.ps1`、`PowerBI_Visualizer.html`、`tools/Build-ShareBundle.ps1` 的 `-IncludeMoxaSkill`、`CLAUDE.md`、`README.md`、`docs/`、`API_Documentation.html`。
 - 處理結果：階段 0 不改行為，這裡先記下需求，階段 2 照做。
+
+## 2026-12-17 名稱標準化，向正式產品靠近
+
+- 計畫的哪一節：「待決定事項」的產品名稱，以及階段 4 的安裝程式。
+- 為什麼要改：使用者指出，啟動檔叫「終極儀表板」不像正式產品，所有名稱都應該標準化。
+- 現況：
+  - 啟動檔名帶表情符號與「終極」。文件、儀表板、啟動檔文字、打包腳本與 `tools/PBI-Bridge.ps1` 的訊息都引用它。
+  - 同一個產品有 `PBI AI Bridge`、`PBI_AI_Bridge`、`pbibridge_csharp`、`PbiBridge`、`PowerBI_Visualizer` 幾種寫法。
+- 建議怎麼改，分兩次：
+  - 先改使用者看得到的：啟動檔、畫面文字、訊息與文件，統一用一個名稱，不帶表情符號與形容詞。用獨立的分支，因為階段 0 不改 `tools/PBI-Bridge.ps1`。
+  - 資料夾、網址與設定檔位置等到階段 4，和正式產品名稱一起換，只搬一次。已經存在的金鑰與保護設定要能接著用。
+- 注意：啟動檔執行中不能改名，要先請使用者關掉服務。
+- 處理結果：等使用者決定名稱。
