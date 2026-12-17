@@ -52,6 +52,8 @@ $Whitelist = @(
     'tools\launcher-text.txt'
     'pbibridge_csharp\Program.cs'
     'pbibridge_csharp\pbibridge_csharp.csproj'
+    'src\Core\Core.csproj'
+    'src\Connectors\Desktop\Desktop.csproj'
     'pbibridge_csharp\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
     '.claude\settings.json'
     '.claude\hooks\guard-data-access.ps1'
@@ -233,6 +235,17 @@ if ($SelfTest) {
     if ($private.Count) { $fail++; $private | ForEach-Object { Write-Host "      $_" } }
     Write-Host ("   {0} 白名單上的檔案通過外洩掃描" -f $(if ($hits.Count -eq 0) { '✅' } else { '❌' }))
     if ($hits.Count) { $fail++; $hits | ForEach-Object { Write-Host "      $_" } }
+
+    # 會被編譯的原始檔都要在白名單裡，少一個，拿到分享版的人就編譯不過
+    $compiled = @(foreach ($top in 'pbibridge_csharp', 'src') {
+        Get-ChildItem -LiteralPath (Join-Path $ProjectRoot $top) -Recurse -File |
+            Where-Object { $_.Extension -in '.cs', '.csproj' } |
+            ForEach-Object { $_.FullName.Substring($ProjectRoot.Length).TrimStart('\') } |
+            Where-Object { $_ -notmatch '\\(bin|obj)\\' }
+    })
+    $unlisted = @($compiled | Where-Object { $Whitelist -notcontains $_ })
+    Write-Host ("   {0} 會被編譯的原始檔都在白名單裡（{1} 個）" -f $(if ($unlisted.Count -eq 0) { '✅' } else { '❌' }), $compiled.Count)
+    if ($unlisted.Count) { $fail++; $unlisted | ForEach-Object { Write-Host "      $_" } }
 
     if ($fail -gt 0) { Write-Host "自我測試：$fail 項失敗" -ForegroundColor Red; exit 1 }
     Write-Host '自我測試：全部通過' -ForegroundColor Green

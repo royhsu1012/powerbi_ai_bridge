@@ -37,3 +37,9 @@
 - 症狀：直接執行 `sh tools/guard/guard.sh test` 時，提交用的 hook 回報「cannot create a temporary folder」。經由 `git guard test` 執行則正常。
 - 根本原因：`guard.sh` 把自己的暫存變數取名為 `TMP`。這是 Windows 已經匯出的環境變數，所以 git 與 dotnet 都拿到被改掉的值。
 - 檢查：tools/guard/test.sh
+
+## P-005 啟動檔漏看原始檔，改了程式卻跑到舊版
+- 日期：2026-12-17
+- 症狀：讀啟動檔時發現，決定要不要重新編譯的那一行只比對 `Program.cs` 與 `pbibridge_csharp.csproj`。拆檔之後改其他 `.cs` 檔，啟動檔會說「已是最新」，執行的仍是舊程式。
+- 根本原因：比對的檔案是寫死的清單，只符合「所有程式都在一個檔案」的結構。
+- 檢查：tools/Test-BridgeClient.ps1

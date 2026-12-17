@@ -92,6 +92,43 @@ foreach ($b in $bats) {
           "金鑰由服務第一次啟動時產生，存在使用者資料夾 —— 專案資料夾裡不該有任何一份"
 }
 
+# 啟動檔只在原始檔比上次編譯新時才重新編譯。漏看一個檔案，改了它卻會跑到舊的程式，畫面上也看不出來。
+# 所以把 .bat 裡負責比對的那一行拿出來，對著假的專案資料夾實際跑（exit 換成 return，才不會結束這支腳本）。
+$batText = ($bats | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+$compare = [regex]::Match($batText, '(?m)^powershell -NoProfile -Command "(\$s=[^"\r\n]*\$env:STAMP[^"\r\n]*)"')
+$misjudged = @()
+if ($compare.Success) {
+    $decide  = [scriptblock]::Create(($compare.Groups[1].Value -replace '\bexit (\d)', 'return $1'))
+    $box     = Join-Path ([System.IO.Path]::GetTempPath()) "pbi-launcher-$PID\bin\app"     # 上層有 bin 也不能影響判斷
+    $stamp   = 'pbibridge_csharp\bin\Release\build.stamp'
+    $sources = 'pbibridge_csharp\Program.cs', 'pbibridge_csharp\pbibridge_csharp.csproj', 'pbibridge_csharp\Endpoints\A.cs',
+               'src\Core\Core.csproj', 'src\Core\Guard\A.cs', 'src\Connectors\Desktop\A.cs'
+    $others  = 'pbibridge_csharp\obj\A.cs', 'src\Core\obj\A.cs', 'src\Core\bin\A.cs', 'pbibridge_csharp\appsettings.json'
+    $oldEnv  = $env:ROOT, $env:PROJECT, $env:STAMP
+    try {
+        $env:ROOT = "$box\"; $env:PROJECT = "$box\pbibridge_csharp"; $env:STAMP = "$box\$stamp"
+        $built = [DateTime]::SpecifyKind([DateTime]'2026-01-01', 'Utc')
+        foreach ($f in @($sources) + $others + $stamp) {
+            $path = Join-Path $box $f
+            [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+            [System.IO.File]::WriteAllText($path, '')
+            [System.IO.File]::SetLastWriteTimeUtc($path, $built)
+        }
+        if ((& $decide) -ne 0) { $misjudged += '沒有任何修改' }
+        foreach ($f in @($sources) + $others) {
+            [System.IO.File]::SetLastWriteTimeUtc((Join-Path $box $f), $built.AddHours(1))
+            if ((& $decide) -ne [int]($sources -contains $f)) { $misjudged += $f }
+            [System.IO.File]::SetLastWriteTimeUtc((Join-Path $box $f), $built)
+        }
+    } finally {
+        $env:ROOT, $env:PROJECT, $env:STAMP = $oldEnv
+        $top = Join-Path ([System.IO.Path]::GetTempPath()) "pbi-launcher-$PID"
+        if (Test-Path -LiteralPath $top) { [System.IO.Directory]::Delete($top, $true) }
+    }
+}
+Check "啟動檔 .bat：比對範圍涵蓋所有 .cs 與 .csproj" ($compare.Success -and $misjudged.Count -eq 0) `
+      $(if ($compare.Success) { "改了這些檔案時判斷錯誤：$($misjudged -join '、')" } else { "找不到比對修改時間的那一行" })
+
 # 啟動檔畫面上的中文放在 tools\launcher-text.txt（.bat 只能有 ASCII），.bat 依代號印出。
 # 代號對不上時 .bat 什麼都不印、也不報錯；提問行對不上更糟 —— choice 沒有執行，
 # 上一個指令的 errorlevel 會被當成使用者的回答。

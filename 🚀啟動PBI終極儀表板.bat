@@ -141,8 +141,8 @@ call :SAYN STEP5
 if not exist "%DLL%" goto DO_BUILD
 if not exist "%STAMP%" goto DO_BUILD
 rem Compile only when the program changed: faster start, and no freshly written
-rem DLL for the antivirus to inspect on every launch.
-powershell -NoProfile -Command "$s=(Get-Item -LiteralPath $env:STAMP).LastWriteTimeUtc; foreach ($f in 'Program.cs','pbibridge_csharp.csproj') { if ((Get-Item -LiteralPath (Join-Path $env:PROJECT $f)).LastWriteTimeUtc -gt $s) { exit 1 } }; exit 0"
+rem DLL for the antivirus to inspect on every launch. Every source file counts.
+powershell -NoProfile -Command "$s=(Get-Item -LiteralPath $env:STAMP).LastWriteTimeUtc; foreach ($d in 'pbibridge_csharp','src') { foreach ($f in Get-ChildItem -LiteralPath (Join-Path $env:ROOT $d) -Recurse -File) { if ($f.Extension -in '.cs','.csproj' -and $f.FullName.Substring($env:ROOT.Length) -notmatch '(^|\\)(bin|obj)\\' -and $f.LastWriteTimeUtc -gt $s) { exit 1 } } }; exit 0"
 if errorlevel 1 goto DO_BUILD
 call :SAY R_UPTODATE
 goto START
