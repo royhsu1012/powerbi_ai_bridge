@@ -43,3 +43,14 @@
 - 為什麼要改：`tools/Test-DataGuard.ps1` 會印出測試用到的資料表與欄位名稱，而 GitHub 上的 repo 是公開的。
 - 建議怎麼改：基準檔只記案例名稱、預期與實際結果，資料表、欄位與檔案名稱一律不寫。
 - 處理結果：先照建議做（比原計畫更保守）。
+
+## 2026-12-17 「MOXA 模式」改成不綁公司的風格文件（階段 2）
+
+- 計畫的哪一節：階段 2「兩種風格模式改成風格包」。
+- 為什麼要改：使用者指出，其他人不一定要用 MOXA 的風格，所以程式與畫面不該出現「MOXA 模式」。
+- 要做到：
+  - 儀表板、API 說明與摘要都不出現公司名稱。選項是「照原報表」與「照風格文件」。
+  - 選了風格文件時，AI 去讀使用者指定的那一份，路徑不寫死在程式裡。MOXA 的風格只是其中一份，由公司內部另外提供。
+  - 已經存成 `moxa` 的報表設定要能接著用，不能悄悄變回預設。
+- 連帶要改：`ReportStyleStore` 與 `/api/report-style`、`tools/PBI-Bridge.ps1`、`PowerBI_Visualizer.html`、`tools/Build-ShareBundle.ps1` 的 `-IncludeMoxaSkill`、`CLAUDE.md`、`README.md`、`docs/`、`API_Documentation.html`。
+- 處理結果：階段 0 不改行為，這裡先記下需求，階段 2 照做。

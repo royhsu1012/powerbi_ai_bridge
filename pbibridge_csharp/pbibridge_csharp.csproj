@@ -15,6 +15,11 @@
     <PackageReference Include="Microsoft.AnalysisServices.NetCore.retail.amd64" Version="19.82.0" />
     <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
+
+  <!-- 讓離線測試呼叫得到 DataGuard -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Core.Tests" />
+  </ItemGroup>
   
   <ItemGroup>
     <None Update="appsettings.json">

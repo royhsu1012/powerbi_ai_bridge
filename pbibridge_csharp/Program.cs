@@ -1810,7 +1810,7 @@ namespace PBIBridgeCSharp {
         ///   · 結果欄位掃描剛好相反：整表 EVALUATE 的結果欄名是 'Table'[Column]，一抓就中。
         /// 少任何一道都有洞。
         /// </summary>
-        static class DataGuard {
+        internal static class DataGuard {
             public static bool     Enabled          = false;
             public static string[] DenyColumns      = Array.Empty<string>();
             public static string[] MoneyColumns     = Array.Empty<string>();
@@ -1855,7 +1855,7 @@ namespace PBIBridgeCSharp {
             /// Customers[account name] 與 Opportunities[account_name]
             /// 是同一批客戶，逐字比對只擋得住其中一種，另一種整批漏出去。
             /// </summary>
-            static string Norm(string s) {
+            internal static string Norm(string s) {
                 if (string.IsNullOrEmpty(s)) return "";
                 var sb = new System.Text.StringBuilder(s.Length);
                 foreach (char ch in s)

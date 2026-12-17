@@ -2,6 +2,10 @@
 # ⚠️ bin/ 底下有一份 appsettings.json 的副本；舊版產生的那一份裡還有 API Key —— 一定要排除
 pbibridge_csharp/bin/
 pbibridge_csharp/obj/
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
 
 # 忽略可能不小心存放的大型 Power BI 檔案
 *.pbix
