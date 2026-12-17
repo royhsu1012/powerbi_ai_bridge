@@ -67,7 +67,7 @@ Get-PbiProtection                      # 受限的欄位（通常只有少數幾
 Get-PbiProtection -Table Sales -All    # 某張表每一欄的等級
 ```
 
-以上全部由**伺服器端強制執行**（`Program.cs` 的 `DataGuard`），違規查詢回 **403**。這代表：
+以上全部由**伺服器端強制執行**（`src/Core/Guard/` 的 `DataGuard`），違規查詢回 **403**。這代表：
 **你不需要靠自律來避免外洩，但也不要把「沒被擋下」當成「這樣做很安全」** —— 擋不住的東西仍然會進 context。
 「開放」的欄位每次 50 列、多問幾次就讀得完，所以請把開放的欄位當成「使用者同意你看」，而不是「反正看得到」。
 
@@ -133,6 +133,7 @@ Invoke-Dax 'EVALUATE ROW("Total Revenue", [Total Revenue])'
 | 寫法 | 為什麼 |
 |---|---|
 | `TOCSV` / `TOJSON` / `COLUMNSTATISTICS` / `DETAILROWS` / `INFO.*` | 不必指名欄位就能把內容（或 M 腳本）帶出來，欄位層級的檢查看不到 |
+| 既不是內建 DAX 函式、模型裡也沒有定義的函式名稱 | 看不到內容就沒辦法檢查。多半是打錯字；使用者定義函式有定義就可以用，內容照量值的規則檢查 |
 | `ERROR()` 和受限欄位出現在同一句查詢（含它引用的量值） | 它會把任意文字放進錯誤訊息，內容可以從那裡出去 |
 | `UNION` / `TREATAS` 的引數裡直接放含受限欄位的資料表或變數 | 輸出欄位會改用第一個引數的名稱，原本的欄名就看不見了。先用 `SELECTCOLUMNS` / `SUMMARIZE` 指定欄位 |
 
@@ -597,7 +598,7 @@ Port 每次開啟都不同，所以那些快照**只在這次開啟期間找得�
 | 直接改 PBIP 的報表檔（版面、視覺） | `docs\pbip-report-editing.md` | 模型的變更先存檔；改完報表檔之後、使用者按「接受變更」之前**不准再存檔**；動手前先備份整個 `.Report` 資料夾；做頁面前先看報表風格（MOXA 模式才用 `moxa-pbi-style`） |
 | 遇到看不懂的錯誤、400、403、409 | `docs\troubleshooting.md` | 先讀回應內容再判斷，不要只看狀態碼；被確認視窗拒絕之後不要重送 |
 | 寫 DAX 或驗算查詢、請使用者改 M、寫報表檔或 PowerShell 產生器 | `docs\pbi-pitfalls.md` | 寫入回「成功」不代表公式對：寫完跑健檢再驗算；驗算對不上時先懷疑驗算查詢；改量值名稱之後跑 `Test-PbiReport` |
-| 改服務本身（`Program.cs`、設定、啟動檔、hook、`tools\*.ps1`） | `docs\service-development.md` | 重啟服務由使用者動手（關黑窗、雙擊 🚀）；改完 `tools\*.ps1`、hook 或啟動檔一定要跑 `tools\Test-BridgeClient.ps1` |
+| 改服務本身（`pbibridge_csharp\`、`src\`、設定、啟動檔、hook、`tools\*.ps1`） | `docs\service-development.md` | 重啟服務由使用者動手（關黑窗、雙擊 🚀）；改完 `tools\*.ps1`、hook 或啟動檔一定要跑 `tools\Test-BridgeClient.ps1` |
 
 ---
 

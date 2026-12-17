@@ -530,7 +530,7 @@ AI 和儀表板用的是同一組 API、同一把金鑰 —— 技術上 AI 叫�
 
 ### 規則
 
-由伺服器端強制執行（`Program.cs` 的 `DataGuard`），違規回 403，AI 無法自我豁免：
+由伺服器端強制執行（`src/Core/Guard/` 的 `DataGuard`），違規回 403，AI 無法自我豁免：
 
 - **每個欄位一個等級**（開放／換成代號／只能計數／只能彙總），由你在儀表板設定；沒設定的欄位照通用規則，再沒有就是開放
 - **回傳列數封頂**：逐列明細 50 列、彙總 300 列、金額分組 100 列（呼叫端只能調低）
@@ -696,8 +696,10 @@ PBI_AI_Bridge/
 │   ├── Test-BridgeClient.ps1      工具自我檢查（不需要服務；改過 .ps1 或啟動檔之後跑）
 │   ├── Build-ShareBundle.ps1      打包分享版 zip（白名單＋外洩掃描，見下方「分享給別人」）
 │   └── launcher-text.txt          啟動檔畫面上的所有中文（要改黑窗裡的文字改這份）
+├── src/                           保護引擎（Core）與連接 Power BI Desktop 的程式（Connectors）
+├── tests/                         離線測試
 ├── pbibridge_csharp/
-│   ├── Program.cs                 所有 API 端點與 DataGuard
+│   ├── Program.cs                 啟動與組裝；API 端點在 Endpoints/
 │   ├── pbibridge_csharp.csproj
 │   ├── appsettings.template.json  設定範本（可分享）
 │   └── appsettings.json           第一次啟動時由範本產生：通用規則等設定（沒有金鑰）

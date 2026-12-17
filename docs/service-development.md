@@ -1,6 +1,6 @@
 # 修改服務本身：專案結構、建置與重啟
 
-> 這是 [CLAUDE.md](../CLAUDE.md) 的延伸，用到才讀：要改 `Program.cs`、設定檔、啟動檔、hook 或 `tools\*.ps1` 之前，先把這一份讀完。
+> 這是 [CLAUDE.md](../CLAUDE.md) 的延伸，用到才讀：要改服務的程式（`pbibridge_csharp\`、`src\`）、設定檔、啟動檔、hook 或 `tools\*.ps1` 之前，先把這一份讀完。
 > 資料保護、防毒相容與確認視窗的規矩一律以 CLAUDE.md 為準。
 
 ## 專案結構
@@ -32,8 +32,20 @@ PBI_AI_Bridge/
 │   └── launcher-text.txt          ← 啟動檔畫面上的所有中文（UTF-8，「代號|文字」一行一行）。
 │                                     視窗切到 65001 讀它，之後不切回（切碼頁會讓 Windows Terminal 清掉整個畫面）；
 │                                     服務自己判斷：不在 Windows Terminal（沒有 WT_SESSION）就印文字標記，不印 emoji
-├── pbibridge_csharp/              ← C# 橋接服務
-│   ├── Program.cs                 ← 所有 API 端點與 DataGuard 都在這
+├── PbiBridge.sln                  ← 四個專案。相依方向固定：主機 → Desktop 連接層 → Core
+├── src/Core/                      ← 不依賴 Power BI 與網頁的部分（不准引用 TOM、ADOMD、ASP.NET，測試會檢查）
+│   ├── Guard/                     ← 資料保護的判定：DataGuard.cs、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
+│   │                                （內建 DAX 函式清單，Power BI 出新函式要補）。改這裡的 PR 需要使用者的標籤
+│   └── Operations/                ← 請求的型別、連接層的介面與執行結果
+├── src/Connectors/Desktop/        ← 連接執行中的 Power BI Desktop：找實例、讀寫模型、執行查詢、模型健檢
+├── tests/Core.Tests/              ← 離線測試，不需要服務與 Power BI。verdicts.txt 是每個保護案例的判定，只能變嚴
+├── pbibridge_csharp/              ← C# 橋接服務（主機）
+│   ├── Program.cs                 ← 只有啟動與組裝
+│   ├── Endpoints/                 ← API 端點，一段一檔；ConnectorCalls.cs 把連接層的結果轉成 HTTP 回應
+│   ├── Stores/                    ← 金鑰、逐欄保護設定、報表風格的存取
+│   ├── Approval/                  ← 確認視窗，以及分辨請求是不是使用者本人送的
+│   ├── Save/                      ← 送出 Ctrl+S 與磁碟驗證
+│   ├── ReportValidation/          ← 報表健檢（讀 PBIP 的報表資料夾）
 │   ├── appsettings.template.json  ← 設定範本（可分享；啟動檔第一次執行時由它產生 appsettings.json）
 │   └── appsettings.json           ← 資料保護的通用規則等設定（沒有機密 —— 金鑰不在這裡，見下方「專案資料夾之外」）
 │                                     ⚠️ 這裡「沒有」目標檔案路徑 —— 見 CLAUDE.md 開頭的說明
@@ -81,7 +93,13 @@ PBI_AI_Bridge/
 dotnet build .\pbibridge_csharp -c Release
 ```
 
-改完 `Program.cs` 必須重新建置，**並重啟服務**才會生效。
+改完任何 `.cs` 或 `.csproj` 都必須重新建置，**並重啟服務**才會生效。
+
+服務開著的時候，`Release` 的輸出檔被它鎖住。這時用另一個組態檢查編譯與離線測試，不會碰到執行中的檔案：
+
+```powershell
+dotnet test .\PbiBridge.sln -c GuardCheck
+```
 
 **重啟服務的正確流程（不要自己動手，會觸發防毒）：**
 

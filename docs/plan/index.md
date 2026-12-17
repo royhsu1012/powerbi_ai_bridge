@@ -27,24 +27,25 @@
 
 ## 主題對照
 
-行號是 2026-10-23 那一版 `pbibridge_csharp/Program.cs` 的約略位置，以檔案裡的段落註解為準。計畫章節指的是 `productization-plan.md` 的標題。
+位置是階段 0 拆檔之後的檔案。計畫章節指的是 `productization-plan.md` 的標題。
 
-| 主題 | 計畫章節 | 原本的位置 | 目標模組 | 上游來源 | 階段 |
+| 主題 | 計畫章節 | 現在的位置 | 目標模組 | 上游來源 | 階段 |
 | --- | --- | --- | --- | --- | --- |
-| 資料保護引擎 | 目標架構 | `DataGuard`，1791–2914 行 | Core / Guard | 無 | 0 |
-| 使用者定義函式的漏洞檢查 | 現況盤點 | `DataGuard` 的定義展開 | Core / Guard | DAX 使用者定義函式 | 0 |
-| 寫入操作與批次 | 目標架構 | `Op*` 與批次派送，414–1067 行 | Core / Operations、Connector / Desktop | 無 | 0、1 |
-| 多實例探索 | 目標架構 | 124–414 行 | Connector / Desktop | Desktop Bridge | 0、3 |
-| 存檔與磁碟驗證 | 目標架構 | 1547–1773 行 | Host | 無 | 0 |
-| 端點 | 目標架構 | 3793–5447 行 | Surface / Http | 無 | 0 |
-| 測試 | Repo、文件與測試結構 | `tools/Test-DataGuard.ps1`、`tools/Test-BridgeClient.ps1` | `tests/` | 無 | 0 |
+| 資料保護引擎 | 目標架構 | `src/Core/Guard/DataGuard.cs`、`DmvGuard.cs`；讀取模型定義在 `src/Connectors/Desktop/DerivationLoader.cs` | Core / Guard | 無 | 0 |
+| 使用者定義函式的漏洞檢查 | 現況盤點 | `DataGuard.ExpandDerivations` 與 `CheckQuery`、`src/Core/Guard/KnownFunctions.cs` | Core / Guard | DAX 使用者定義函式 | 0 |
+| 寫入操作與批次 | 目標架構 | `src/Core/Operations/`、`src/Connectors/Desktop/ModelOperations.cs`、`ModelSession.cs` | Core / Operations、Connector / Desktop | 無 | 0、1 |
+| 查詢的執行 | 目標架構 | `src/Connectors/Desktop/QueryRunner.cs` | Connector / Desktop | 無 | 0、1 |
+| 多實例探索 | 目標架構 | `src/Connectors/Desktop/InstanceDiscovery.cs` | Connector / Desktop | Desktop Bridge | 0、3 |
+| 存檔與磁碟驗證 | 目標架構 | `pbibridge_csharp/Save/` | Host | 無 | 0 |
+| 端點 | 目標架構 | `pbibridge_csharp/Endpoints/` | Surface / Http | 無 | 0 |
+| 測試 | Repo、文件與測試結構 | `tests/Core.Tests/`（離線）、`tools/Test-DataGuard.ps1`（實機）、`tools/Test-BridgeClient.ps1` | `tests/` | 無 | 0 |
 | AI 的入口 | 目標架構、擴充機制 | `tools/PBI-Bridge.ps1` | Surface / Mcp、Surface / PowerShell | 無 | 1 |
 | 給 AI 的規範 | 擴充機制 | `CLAUDE.md`、`AGENTS.md`、`.claude/hooks/` | 代理包與伺服器強制 | Skills for Fabric | 1 |
-| 金鑰 | 目標架構 | `ApiKeyStore`，以及代號用的 HMAC | Host | 無 | 1 |
-| 欄位等級與建議等級 | 擴充機制 | `ProtectionStore`、`appsettings.json` 的通用規則 | Core / Policy、政策包 | 無 | 2 |
-| 確認開關 | 擴充機制 | `HumanConfirm`、`HumanPresence`、`OpenTickets`，3383–3565 行 | Core / Approval、Host | 無 | 2 |
-| 報表風格 | 擴充機制 | `ReportStyleStore`、`.claude/skills/moxa-pbi-style/` | 風格包 | PBIP 與 PBIR | 2 |
-| 模型與報表健檢 | 擴充機制 | 1067–1547 行 | 規則包、Connector / Pbip | Skills for Fabric | 2、3 |
+| 金鑰 | 目標架構 | `pbibridge_csharp/Stores/ApiKeyStore.cs`，以及代號用的 HMAC | Host | 無 | 1 |
+| 欄位等級與建議等級 | 擴充機制 | `pbibridge_csharp/Stores/ProtectionStore.cs`、`appsettings.json` 的通用規則 | Core / Policy、政策包 | 無 | 2 |
+| 確認開關 | 擴充機制 | `pbibridge_csharp/Approval/` | Core / Approval、Host | 無 | 2 |
+| 報表風格 | 擴充機制 | `pbibridge_csharp/Stores/ReportStyleStore.cs`、`.claude/skills/moxa-pbi-style/` | 風格包 | PBIP 與 PBIR | 2 |
+| 模型與報表健檢 | 擴充機制 | `src/Connectors/Desktop/ModelValidation.cs`、`pbibridge_csharp/ReportValidation/` | 規則包、Connector / Pbip | Skills for Fabric | 2、3 |
 | 踩過的坑與根治做法 | 踩過的坑怎麼根治 | `docs/pbi-pitfalls.md`、`docs/troubleshooting.md`、`docs/power-query.md`、`docs/pbip-report-editing.md` | 依根本原因分散在各模組，見該章的表 | Desktop Bridge | 1、3、4 |
 | 安裝、相依與更新 | Repo、文件與測試結構 | 啟動檔、`appsettings.json` | Host、`installer/`、相容清單 | Authoring MCP | 3、4 |
 | 建模的其餘功能 | 與微軟、Fabric 的堆疊方式 | 無 | Connector / MsAuthoringMcp | Authoring MCP | 3 |
