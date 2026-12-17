@@ -12,7 +12,7 @@
 #
 # Output is ASCII on purpose, like guard.sh.
 
-STEP=5
+STEP=6
 LAST_STEP=8
 
 set -u
