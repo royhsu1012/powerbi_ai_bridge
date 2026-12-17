@@ -9,13 +9,6 @@ namespace PBIBridgeCSharp {
         // 模型健檢
         // =====================================================================
 
-        /// <summary>
-        /// 給 AI 看的錯誤訊息。引擎會把資料內容寫進訊息（型別轉換失敗時就是那個值），
-        /// 所以引號裡只留公式自己寫的與模型裡的名稱，和查詢錯誤用同一套遮蔽。
-        /// </summary>
-        public static string ShownError(string message, string? expression, DataGuard.Derivations names) =>
-            DataGuard.RedactError(message, expression, names);
-
         public static object ValidateModel(Model model) {
             var userTables = model.Tables
                 .Where(t => !t.Name.StartsWith("LocalDateTable_") && !t.Name.StartsWith("DateTableTemplate_"))
@@ -29,12 +22,12 @@ namespace PBIBridgeCSharp {
             var names = DerivationLoader.FromModel(model);
             foreach (var t in model.Tables) {
                 foreach (var m in t.Measures.Where(m => !string.IsNullOrEmpty(m.ErrorMessage)))
-                    brokenObjects.Add(new { Object = $"'{t.Name}'[{m.Name}]", Kind = "Measure", Error = ShownError(m.ErrorMessage, m.Expression, names) });
+                    brokenObjects.Add(new { Object = $"'{t.Name}'[{m.Name}]", Kind = "Measure", Error = EngineErrors.Mask(m.ErrorMessage, m.Expression, names) });
                 foreach (var c in t.Columns.OfType<CalculatedColumn>().Where(c => !string.IsNullOrEmpty(c.ErrorMessage)))
-                    brokenObjects.Add(new { Object = $"'{t.Name}'[{c.Name}]", Kind = "CalculatedColumn", Error = ShownError(c.ErrorMessage, c.Expression, names) });
+                    brokenObjects.Add(new { Object = $"'{t.Name}'[{c.Name}]", Kind = "CalculatedColumn", Error = EngineErrors.Mask(c.ErrorMessage, c.Expression, names) });
                 if (t.CalculationGroup != null)
                     foreach (var ci in t.CalculationGroup.CalculationItems.Where(ci => !string.IsNullOrEmpty(ci.ErrorMessage)))
-                        brokenObjects.Add(new { Object = $"'{t.Name}'::{ci.Name}", Kind = "CalculationItem", Error = ShownError(ci.ErrorMessage, ci.Expression, names) });
+                        brokenObjects.Add(new { Object = $"'{t.Name}'::{ci.Name}", Kind = "CalculationItem", Error = EngineErrors.Mask(ci.ErrorMessage, ci.Expression, names) });
             }
 
             var rels = model.Relationships.OfType<SingleColumnRelationship>().ToList();

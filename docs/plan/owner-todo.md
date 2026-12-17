@@ -42,5 +42,7 @@
 ## 三、要你決定
 
 - [ ] **授權方式。** repo 是公開的，但沒有授權檔，別人在法律上不能使用。
-- [ ] **寫入與重新整理的錯誤訊息要不要也遮蔽。** 健檢的部分已照你的同意做完（F-005），這是同一類的另一處，見 `docs/decisions/phase0-findings.md` 的 F-006。建議要。
-- [ ] **要不要移除 `.claude/hooks/guard-data-access.ps1`。** 它的規則都已經在 `tools/guard/policy.txt`，移除後每個指令少等一次檢查。這是約束 AI 的程式，所以 AI 不自己刪。
+- [ ] **移除重複的安全檢查 `.claude/hooks/guard-data-access.ps1`。** 建議移除：5 條規則和 `tools/guard/policy.txt` 一字不差，實測每個指令可以少等約 0.65 秒。這是約束 AI 的程式，所以要由你動手：
+  1. 打開 `.claude/settings.json`，在 `PreToolUse` 底下刪掉提到 `guard-data-access.ps1` 的那一整組（從 `"matcher": "Bash|PowerShell",` 的前一個 `{` 到對應的 `},`）。留下提到 `hook.ps1` 的那一組。
+  2. 刪掉 `.claude/hooks/guard-data-access.ps1`。
+  3. 告訴 AI，它會更新打包清單與文件，並跑完整檢查。這個修改要 `consent-approved` 標籤。

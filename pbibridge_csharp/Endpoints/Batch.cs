@@ -58,12 +58,14 @@ namespace PBIBridgeCSharp {
                             results.Add(new { Index = i, Op = opDef.Op, Status = "ok", Result = r });
                             ok++;
                         } catch (Exception ex) {
-                            results.Add(new { Index = i, Op = opDef.Op, Status = "error", Result = (object)ex.Message });
+                            string why = EngineErrors.Shown(ex, model);
+                            if (why != ex.Message) Console.WriteLine($"❌ 第 {i} 個操作 [{opDef.Op}] 失敗（原文）: {ex.Message}");
+                            results.Add(new { Index = i, Op = opDef.Op, Status = "error", Result = (object)why });
                             failed++;
                             if (stopOnError) {
                                 // 尚未存檔的變更會隨連線釋放而丟棄；已存檔的（savePerOp）則會留下
                                 throw new OpException(
-                                    $"❌ 第 {i} 個操作 [{opDef.Op}] 失敗：{ex.Message}\n" +
+                                    $"❌ 第 {i} 個操作 [{opDef.Op}] 失敗：{why}\n" +
                                     (savePerOp
                                         ? $"⚠️ SavePerOp=true，前 {ok} 個操作已寫入模型，不會回滾。"
                                         : "✅ 本批次未存檔，所有變更已丟棄，模型維持原狀。"));

@@ -12,6 +12,7 @@ namespace PBIBridgeCSharp {
         /// </summary>
         public static ModelResult RunModel(string? target, string label, Func<Model, PbiInstance, object> action, bool save,
                                 Func<object, long, object>? afterSave = null, bool? exclusive = null) {
+            Model? live = null;      // 失敗時用來分辨訊息裡哪些是模型裡的名稱
             try {
                 var inst = InstanceDiscovery.Resolve(target);
                 Console.WriteLine($"\n[{DateTime.Now:HH:mm:ss}] {label}  →  {inst.FileName ?? "(未命名)"} :{inst.Port}");
@@ -21,6 +22,7 @@ namespace PBIBridgeCSharp {
                 using (var server = new Server()) {
                     server.Connect($"Data Source=localhost:{inst.Port};");
                     var model = server.Databases[0].Model;
+                    live = model;
                     var result = action(model, inst);
                     // ⚠️ 未呼叫 SaveChanges 時，暫存的變更會隨 server 釋放而丟棄 —— DryRun 靠的就是這點
                     if (save) {
@@ -38,7 +40,7 @@ namespace PBIBridgeCSharp {
                 return ex.StatusCode == 404 ? ModelResult.NotFound(ex.Message) : ModelResult.BadRequest(ex.Message);
             } catch (Exception ex) {
                 Console.WriteLine($"❌ {label} — 失敗: {ex.Message}");
-                return ModelResult.Problem(detail: ex.Message, statusCode: 500);
+                return ModelResult.Problem(detail: EngineErrors.Shown(ex, live), statusCode: 500);
             }
         }
         }
