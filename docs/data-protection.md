@@ -225,7 +225,7 @@ Get-PbiSchema | ForEach-Object { $_.Tables } |
   Select-Object Name, @{n='欄位數';e={$_.Columns.Count}}, @{n='量值數';e={$_.Measures.Count}}
 
 # ✅ 只看量值（不含 M）
-Get-PbiMeasures | Select-Object Table, Measure, Expression
+Get-PbiMeasures -Text
 ```
 
 確實需要讀某張表的 M 腳本時，**指名單一表格**並先說明用途，不要整包拉。

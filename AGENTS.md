@@ -18,7 +18,7 @@
 | 只能計數 | `DISTINCTCOUNT`、`COUNTROWS`、`COUNTBLANK` 等計數函式，`ISBLANK` 等回傳是否的函式 | 列出、分組、`MAX`／`MIN` |
 | 只能彙總 | `SUM`、`AVERAGE`、`MIN`、`MAX`、`SUMX` 等；寫在篩選條件裡 | 逐列取值；分組超過 100 列 |
 
-寫查詢之前先看 `Get-PbiProtection`（受限的欄位）或 `Get-PbiProtection -Table Sales -All`（某張表的每一欄）。量值、計算資料行與自訂函式的定義會展開一起檢查。
+寫查詢之前先看 `Get-PbiMap -Table Sales`：每一欄的等級都有記號（`~` 換成代號、`#` 只能計數、`+` 只能彙總、`?` 查不到，不要當成開放）。量值、計算資料行與自訂函式的定義會展開一起檢查。
 
 ```powershell
 Invoke-Dax 'EVALUATE ROW("客戶數", DISTINCTCOUNT(Customers[account name]))'               # 只能計數
@@ -83,13 +83,13 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 - **報表風格**：「照原報表」沿用既有頁面的寫法；「MOXA 模式」照 `.claude\skills\moxa-pbi-style`。只有使用者要求才切換。
 - **腳本載入被拒**（`is not digitally signed`）：請使用者照 `docs\manual.md` 第 13 節解除封鎖，或用 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; …"` 呼叫。
 
-其他常用：`Get-PbiMeasures | Select-Object Table, Measure, Expression`、`Get-PbiRelationships`、`Test-PbiModel`、`Get-PbiHelp`。
+其他常用：`Get-PbiMap`（整個模型的欄位、等級、量值名稱、關聯）、`Get-PbiMeasures -Name <量值> -Text`（完整公式）、`Test-PbiModel -Text`、`Get-PbiHelp`。**要讀的輸出都加 `-Text`**：PowerShell 預設的表格會把多行公式與查詢結果截斷，而且不提醒。
 
 ## 4. 寫入、驗算、存檔
 
-留快照 → 讀既有的命名與公式 → 寫入（多筆用 `Invoke-PbiBatch`）→ 需要時重新整理 → `Invoke-Dax` 驗算 → 存檔。**不驗算就不算完成。**
+留快照 → 讀既有的命名與公式 → 寫入（多筆用 `Invoke-PbiBatch`）→ 需要時重新整理 → `Invoke-Dax -Text` 驗算 → 存檔。**不驗算就不算完成。**
 
-- **寫入回「成功」不代表公式對。** 跑 `Test-PbiModel`，再換個寫法對照數字。
+- **寫入回「成功」不代表公式對。** 跑 `Test-PbiModel -Text`，再換個寫法對照數字。
 - **重新整理**：只寫量值不用。關聯與計算資料行用 `Invoke-PbiRefresh -RefreshType calculate`；計算表、計算項目與改過的 M 用 `Invoke-PbiRefresh -Table <表>`。回應回來就是跑完了。
 - **查詢**以 `EVALUATE` 或 `DEFINE` 開頭。`truncated` 是 `true` 代表還有資料沒帶回來，不要當成全部，總數用 `COUNTROWS`。
 - **寫入只進記憶體，存檔才進檔案。** 用 `Save-PbiModel -Expect <剛寫的內容>`，看到 `expectFound = true` 才算存到，`fileChanged` 不是證據。沒找到就等幾秒再存一次，還是不行就請使用者按 Ctrl+S，再用 `-VerifyOnly` 檢查。PBIX 沒辦法檢查內容，回報時要講明。

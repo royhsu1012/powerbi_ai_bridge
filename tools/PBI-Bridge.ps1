@@ -283,7 +283,7 @@ function Get-PbiOverview {
             '自動日期表'             = [int]$f.autoDateTableCount
         }
         $shown = @($hints.Keys | Where-Object { $hints[$_] -gt 0 } | ForEach-Object { "$_ $($hints[$_])" })
-        if ($shown.Count -gt 0) { "   其他建議：$($shown -join '、')（細節：Test-PbiModel）" }
+        if ($shown.Count -gt 0) { "   其他建議：$($shown -join '、')（細節：Test-PbiModel -Text）" }
     }
 
     $restricted = @{}
@@ -345,12 +345,114 @@ function Get-PbiOverview {
         }
         if ($tbl.Count -gt $Tables) { "   …還有 $($tbl.Count - $Tables) 張（Get-PbiOverview -Tables $($tbl.Count)）" }
     }
-    "下一步：查某張表之前先看哪些欄位受限 → Get-PbiProtection -Table <表>；量值 → Get-PbiMeasures | Select-Object Table, Measure, Expression"
+    "下一步：看某張表的欄位、受限的記號與關聯 → Get-PbiMap -Table <表>；讀公式 → Get-PbiMeasures -Name <量值> -Text"
 }
 
 # ---------------------------------------------------------------------------
 # 讀取
 # ---------------------------------------------------------------------------
+
+# 以下兩個把回應排成給 AI 讀的文字：名稱只出現一次、沒有補空白，而且少了什麼一定會講。
+# PowerShell 預設的表格做不到：多行公式只印第一行，查詢結果只印前幾列，都不會提醒。
+
+function Format-PbiName {
+    <#  可以直接貼進 DAX 的名稱寫法：'表''名'、[欄]]名]  #>
+    param([string]$Table, [string]$Name)
+    $t = ''; if ($Table) { $t = "'" + $Table.Replace("'", "''") + "'" }
+    $n = ''; if ($Name)  { $n = '[' + $Name.Replace(']', ']]') + ']' }
+    "$t$n"
+}
+
+function Format-PbiRows {
+    <#  查詢結果：先講列數與但書，欄名一行，之後每列一行，用 Tab 分開。空白（BLANK）留空，空字串是 ""  #>
+    param($Result)
+    $inv  = [System.Globalization.CultureInfo]::InvariantCulture
+    $cols = @($Result.Columns | Where-Object { $null -ne $_ })
+    $rows = @($Result.Rows    | Where-Object { $null -ne $_ })
+    if ($Result.Truncated) { "⚠️ 只帶回前 $($rows.Count) 列，後面還有，不要當成全部（總數用 COUNTROWS）" } else { "$($rows.Count) 列" }
+    $codes = @($Result.Pseudonymized | Where-Object { $_ })
+    if ($codes.Count -gt 0)     { "這些欄位的值是代號，不是真名：$($codes -join '、')" }
+    if ($Result.ApprovedByUser) { "⚠️ 這次是使用者放行的，裡面是真實內容" }
+    $cols -join "`t"
+    foreach ($row in $rows) {
+        $cells = foreach ($c in $cols) {
+            $p = $row.PSObject.Properties[$c]
+            $v = $null; if ($p) { $v = $p.Value }
+            if ($null -eq $v) { '' }
+            elseif ($v -is [string]) {
+                if ($v -eq '') { '""' }
+                else { ($v -replace "`r`n|`r|`n", '\n' -replace "`t", '\t') -replace '^(\d{4}-\d\d-\d\d)T00:00:00$', '$1' }
+            }
+            elseif ($v -is [datetime]) { $v.ToString('yyyy-MM-ddTHH:mm:ss', $inv) -replace 'T00:00:00$', '' }
+            elseif ($v -is [double])   { $v.ToString('R', $inv) }
+            else { [string]::Format($inv, '{0}', $v) }
+        }
+        @($cells) -join "`t"
+    }
+}
+
+function Get-PbiMap {
+    <#
+      模型地圖：每張表一行，列出欄位、型別、保護等級與量值名稱，最後是關聯線。
+      寫 DAX 之前看這一份就夠，不用分別讀結構、保護與關聯。不含公式與 M。
+
+        記號  ~ 換成代號　# 只能計數　+ 只能彙總　? 查不到等級　沒有記號就是開放
+
+      範例：
+        Get-PbiMap                    # 整個模型
+        Get-PbiMap -Table 'Fact*'     # 只看這些表，以及接到它們的關聯線
+    #>
+    param([string]$Table)
+    $prot   = $null
+    try { $prot = Invoke-PbiApi -Path "/api/protection" } catch { }
+    $schema = Invoke-PbiApi -Path "/api/schema"
+    $links  = @((Invoke-PbiApi -Path "/api/relationships").Relationships | Where-Object { $null -ne $_ })
+
+    $levels = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    if ($prot) { foreach ($t in @($prot.tables)) { foreach ($c in @($t.columns)) { if ($c) { $levels["$($t.name)`n$($c.name)"] = "$($c.level)" } } } }
+    $marks = @{ open = ''; pseudonym = '~'; countOnly = '#'; aggregateOnly = '+' }
+    $types = @{ String = '文字'; Int64 = '整數'; Double = '小數'; Decimal = '定點小數'; DateTime = '日期'; Boolean = '是否' }
+
+    if (-not $prot)              { "⚠️ 讀不到保護等級。標 ? 的欄位不要當成開放" }
+    elseif ($prot.problem)       { "⚠️ 保護設定讀不出來，查詢會被擋下：$($prot.problem)" }
+    elseif (-not $prot.enabled)  { "⚠️ 資料保護關閉中（appsettings.json），下面的等級不會強制執行" }
+    elseif ($prot.allOpen)       { "🔓 全開放：使用者在儀表板關閉了保護，每一欄的內容都讀得到" }
+    "記號：~ 換成代號　# 只能計數　+ 只能彙總　? 查不到等級　沒有記號就是開放"
+
+    $tables = @($schema.Tables | Where-Object { $null -ne $_ -and (-not $Table -or $_.Name -like $Table) })
+    if ($tables.Count -eq 0) { "沒有符合的資料表$(if ($Table) { "：$Table（一共有 $(@($schema.Tables).Count) 張）" })"; return }
+    foreach ($t in $tables) {
+        $line = Format-PbiName $t.Name
+        if ($t.IsHidden) { $line += ' [隱藏]' }
+        $groups = [ordered]@{}
+        foreach ($c in @($t.Columns | Where-Object { $null -ne $_ })) {
+            $type = "$($c.DataType)"; if ($types.ContainsKey($type)) { $type = $types[$type] }
+            $lv   = ''; $mark = '?'
+            if ($levels.TryGetValue("$($t.Name)`n$($c.Name)", [ref]$lv) -and $marks.ContainsKey($lv)) { $mark = $marks[$lv] }
+            if (-not $groups.Contains($type)) { $groups[$type] = New-Object System.Collections.ArrayList }
+            [void]$groups[$type].Add((Format-PbiName '' $c.Name) + $mark)
+        }
+        foreach ($g in $groups.Keys) { $line += " | $g $(@($groups[$g]) -join ' ')" }
+        $items = @($t.CalculationItems | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
+        if ($items.Count -gt 0) { $line += " | 計算項目 $($items -join ' ')" }
+        $meas  = @($t.Measures | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
+        if ($meas.Count -gt 0)  { $line += " | 量值 $($meas -join ' ')" }
+        $line
+    }
+
+    $links = @($links | Where-Object { -not $Table -or $_.FromTable -like $Table -or $_.ToTable -like $Table })
+    if ($links.Count -gt 0) {
+        "關聯（多 → 一，單向；例外寫在括號裡）："
+        foreach ($r in $links) {
+            $odd = @()
+            if (-not $r.IsActive) { $odd += '停用' }
+            if ("$($r.CrossFilterDirection)" -eq 'BothDirections') { $odd += '雙向' }
+            elseif ("$($r.CrossFilterDirection)" -ne 'OneDirection') { $odd += "篩選 $($r.CrossFilterDirection)" }
+            if ("$($r.Cardinality)" -ne 'Many -> One') { $odd += "$($r.Cardinality)" }
+            "$(Format-PbiName $r.FromTable $r.FromColumn) → $(Format-PbiName $r.ToTable $r.ToColumn)$(if ($odd.Count -gt 0) { "（$($odd -join '、')）" })"
+        }
+    }
+}
 
 function Get-PbiSchema {
     <#  全部資料表、欄位、DAX 量值原始碼、Power Query M 腳本 #>
@@ -363,12 +465,27 @@ function Get-PbiRelationships {
 }
 
 function Get-PbiMeasures {
-    <#  攤平所有量值成一張表，方便 grep / 比對命名 #>
-    param([string]$TableFilter)
+    <#
+      攤平所有量值成一張表，方便 grep / 比對命名。
+
+      要讀公式時加 -Text：印出完整的公式。不加的話 PowerShell 的表格只印多行公式的第一行，
+      後面變成「...」，看起來像是讀完了。
+
+      範例：
+        Get-PbiMeasures -Name '*營收*' -Text      # 名稱符合的量值，完整公式
+        Get-PbiMeasures -TableFilter 量值 -Text
+        Get-PbiMeasures | Select-Object Table, Measure, Format
+    #>
+    param(
+        [string]$TableFilter,
+        [string]$Name,
+        [switch]$Text
+    )
     $schema = Get-PbiSchema
     $out = foreach ($t in $schema.Tables) {
         if ($TableFilter -and $t.Name -notlike $TableFilter) { continue }
         foreach ($m in $t.Measures) {
+            if ($Name -and $m.Name -notlike $Name) { continue }
             [PSCustomObject]@{
                 Table         = $t.Name
                 Measure       = $m.Name
@@ -379,15 +496,49 @@ function Get-PbiMeasures {
             }
         }
     }
-    $out
+    if (-not $Text) { return $out }
+    $n = 0
+    foreach ($m in $out) {
+        $n++
+        $head = Format-PbiName $m.Table $m.Measure
+        if ($m.Format)      { $head += "　格式 $($m.Format)" }
+        if ($m.Description) { $head += "　說明 $("$($m.Description)" -replace '\s*[\r\n]+\s*', ' ')" }
+        "── $head"
+        ("$($m.Expression)" -replace "`r`n?", "`n").Trim("`n").TrimEnd()
+    }
+    if ($n -eq 0) { "沒有符合的量值" }
 }
 
 function Get-PbiRoles       { Invoke-PbiApi -Path "/api/roles" }
 function Get-PbiExpressions { Invoke-PbiApi -Path "/api/expressions" }
 
 function Test-PbiModel {
-    <#  模型健檢：壞掉的公式、雙向關聯、孤島表、可能沒人用的欄位…… #>
-    Invoke-PbiApi -Path "/api/validate" -TimeoutSec 180
+    <#
+      模型健檢：壞掉的公式、雙向關聯、孤島表、可能沒人用的欄位……
+      加 -Text 列出每一項的名稱，只列有東西的項目。不加的話回傳物件，直接印出來看不到內容。
+    #>
+    param([switch]$Text)
+    $r = Invoke-PbiApi -Path "/api/validate" -TimeoutSec 180
+    if (-not $Text) { return $r }
+    $f = $r.findings
+    $broken = @($f.brokenObjects | Where-Object { $null -ne $_ })
+    if ($broken.Count -eq 0) { "沒有壞掉的公式" } else { "壞掉的公式 $($broken.Count)（一定要處理，以下其他項目只是建議）：" }
+    foreach ($b in $broken) {
+        # 引擎的錯誤訊息會引用資料（型別轉換失敗時，引號裡就是那個值），所以引號裡的內容不印
+        $why = "$($b.error)" -replace '\s+', ' ' -replace '''[^'']*''|"[^"]*"', '''…'''
+        "   $($b.object)：$why"
+    }
+    $lists = [ordered]@{
+        '雙向關聯' = $f.biDirectionalRelationships; '多對多關聯' = $f.manyToManyRelationships; '停用的關聯' = $f.inactiveRelationships
+        '同名量值' = $f.duplicateMeasureNames; '沒設格式的量值' = $f.measuresWithoutFormat; '孤島表' = $f.islandTables
+        '可能沒用到的資料行（沒算報表裡的使用）' = $f.possiblyUnusedColumns; '該改成量值的計算資料行' = $f.calcColumnsUsingAggregation
+    }
+    foreach ($k in $lists.Keys) {
+        $items = @($lists[$k] | Where-Object { $null -ne $_ } | ForEach-Object {
+            if ($_ -is [string]) { $_ } elseif ($_.path) { $_.path } else { "[$($_.measure)]（$(@($_.tables) -join '、')）" } })
+        if ($items.Count -gt 0) { "$k $($items.Count)：$($items -join '、')" }
+    }
+    if ([int]$f.autoDateTableCount -gt 0) { "自動日期表 $($f.autoDateTableCount)" }
 }
 
 function Test-PbiReport {
@@ -527,7 +678,9 @@ function Compare-PbiTableProfile {
 function Invoke-Dax {
     <#
       執行唯讀 DAX 查詢。查詢必須以 EVALUATE 或 DEFINE 開頭。
-      範例：(Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])').Rows
+      範例：Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])' -Text
+
+      要讀結果時加 -Text：欄名只出現一次，每列一行，被截斷會講。要在管線裡再處理才用 .Rows。
 
       ⚠️ 資料保護由伺服器把關。每個欄位有一個等級（使用者在儀表板的「資料保護」分頁設定，
          用 Get-PbiProtection 查）：
@@ -558,7 +711,9 @@ function Invoke-Dax {
         [int]$MaxRows = 1000,
         [int]$TimeoutSeconds = 60,
         # 這句查詢被資料保護擋下時，請使用者在確認視窗決定要不要放行這一次。先向使用者說明過再用。
-        [switch]$AskUser
+        [switch]$AskUser,
+        # 把結果排成文字，給 AI 直接讀
+        [switch]$Text
     )
     $body    = @{ Query = $Query; MaxRows = $MaxRows; TimeoutSeconds = $TimeoutSeconds }
     $timeout = $TimeoutSeconds + 30
@@ -570,7 +725,8 @@ function Invoke-Dax {
         # 伺服器會先跑一次（被擋下）、等使用者回答（最多 120 秒）、同意之後再跑一次
         $timeout = 2 * $TimeoutSeconds + 200
     }
-    Invoke-PbiApi -Path "/api/query" -Method POST -Body $body -TimeoutSec $timeout
+    $r = Invoke-PbiApi -Path "/api/query" -Method POST -Body $body -TimeoutSec $timeout
+    if ($Text) { Format-PbiRows $r } else { $r }
 }
 
 # ---------------------------------------------------------------------------
@@ -1219,8 +1375,9 @@ function Get-PbiHelp {
     Write-Host "   開工  Get-PbiOverview   ← 一次看完：選定的 PBI、模型大小、健檢、資料保護" -ForegroundColor Yellow
     Write-Host "   實例  Get-PbiInstances / Use-PbiInstance / Get-PbiInfo   ← 同時開多個 PBI 時先用這個" -ForegroundColor Yellow
     Write-Host "   檢查  Test-PbiBridge / Test-PbiModel / Test-PbiReport" -ForegroundColor Gray
-    Write-Host "   讀取  Get-PbiSchema / Get-PbiRelationships / Get-PbiMeasures / Get-PbiRoles / Get-PbiExpressions" -ForegroundColor Gray
-    Write-Host "   查詢  Invoke-Dax / Invoke-PbiDmv / Get-PbiModelStats" -ForegroundColor Gray
+    Write-Host "   地圖  Get-PbiMap   ← 寫 DAX 之前看這個：欄位、保護等級、量值名稱、關聯" -ForegroundColor Yellow
+    Write-Host "   讀取  Get-PbiMeasures -Name <量值> -Text / Get-PbiRelationships / Get-PbiSchema / Get-PbiRoles / Get-PbiExpressions" -ForegroundColor Gray
+    Write-Host "   查詢  Invoke-Dax -Text / Invoke-PbiDmv / Get-PbiModelStats" -ForegroundColor Gray
     Write-Host "   保護  Get-PbiProtection / Set-PbiProtection   ← 每個欄位 AI 讀不讀得到（使用者在儀表板設定）" -ForegroundColor Gray
     Write-Host "   風格  Get-PbiReportStyle / Set-PbiReportStyle  ← 做頁面時照原報表或 MOXA 模式（使用者在儀表板切換）" -ForegroundColor Gray
     Write-Host "   PQ    Get-PbiMQuery / Set-PbiMQuery / Get-PbiTableProfile / Compare-PbiTableProfile" -ForegroundColor Gray

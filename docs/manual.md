@@ -299,7 +299,7 @@ Get-PbiHelp                                     # 列出所有指令
 Get-PbiOverview                                 # 選定的檔案、模型大小、健檢、資料保護
 New-PbiSnapshot -Label before                   # 動手前留退路
 Set-PbiMeasure -Table 量值 -Name 銷售總額 -Expression 'SUM(FactSales[Amount])' -Format '#,0'
-(Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])').Rows   # 驗算
+Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])' -Text     # 驗算
 Save-PbiModel -Expect '銷售總額'                  # 存檔，並確認內容真的進了檔案
 ```
 

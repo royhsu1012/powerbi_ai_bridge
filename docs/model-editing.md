@@ -34,13 +34,16 @@ Get-PbiOverview 銷售報表          # 開了多個：用檔名片段或 Port �
 ### 2. 需要更細的資訊時
 
 ```powershell
-Get-PbiProtection -Table Sales -All                          # 某張表每一欄的保護等級（寫查詢之前先看）
-Get-PbiMeasures | Select-Object Table, Measure, Expression   # 量值與公式（不含 M）
-Get-PbiRelationships                                         # 關聯線
-Test-PbiModel                                                # 健檢的完整清單
+Get-PbiMap                                                   # 整個模型：欄位、保護等級、量值名稱、關聯（不含公式與 M）
+Get-PbiMap -Table Sales                                      # 只看一張表與接到它的關聯線（寫查詢之前先看）
+Get-PbiMeasures -Name '*營收*' -Text                         # 指名的量值，完整公式。全部都要時拿掉 -Name
+Test-PbiModel -Text                                          # 健檢的完整清單
 Get-PbiHelp                                                  # 所有指令
 ```
 
+- **要讀的輸出都加 `-Text`。** PowerShell 預設的表格只印多行公式的第一行，查詢結果只印前幾列，都不會提醒少了什麼。
+  要在管線裡再篩選或計算時，才用沒有 `-Text` 的物件（例如 `(Invoke-Dax '…').Rows`）
+- 先看地圖找到名稱，再指名讀公式。模型有幾十個量值時，一次讀完全部公式是最花 token 的做法
 - 每次工具呼叫都是全新的 PowerShell：**每次都要重新載入 `PBI-Bridge.ps1`**；開了多個 Power BI 時，每次呼叫的開頭也要重新
   `Use-PbiInstance`（只開一個時不用）。載入時只印一行，連那一行都不要就先設 `$env:PBI_BRIDGE_QUIET = '1'`
 - **不要自己手刻 `Invoke-RestMethod`**（原因見 `docs\troubleshooting.md` 的「編碼陷阱」），一律用 `tools/PBI-Bridge.ps1` 的指令。
@@ -53,7 +56,7 @@ Get-PbiHelp                                                  # 所有指令
 
 ```
 0. New-PbiSnapshot        破壞性操作前先留退路（刪除、改名、覆寫 M）
-1. Get-PbiOverview        讀現況；再用 Get-PbiMeasures 理解既有命名與邏輯
+1. Get-PbiOverview        讀現況；再用 Get-PbiMap 看命名，用 Get-PbiMeasures -Text 看既有邏輯
 2. Set-PbiMeasure         寫入（多筆請用 Invoke-PbiBatch）
 3. Invoke-PbiRefresh      讓變更生效 ← 結構性變更必做，見下方
 4. Invoke-Dax             查詢結果，比對預期值
@@ -127,10 +130,10 @@ Save-PbiModel -VerifyOnly -Expect 'V3_Amt'     # 不送按鍵，只看磁碟 —
 Set-PbiMeasure -Table "量值" -Name "銷售總額" -Expression "SUM(FactSales[Amount])" -Format "#,0"
 
 # 立刻驗算
-(Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])').Rows
+Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])' -Text
 
 # 交叉比對：換個寫法看數字是否一致
-(Invoke-Dax 'EVALUATE ROW("對照", SUMX(FactSales, [Amount]))').Rows
+Invoke-Dax 'EVALUATE ROW("對照", SUMX(FactSales, [Amount]))' -Text
 ```
 
 驗算時的實用招式（皆為彙總，不外洩明細）：

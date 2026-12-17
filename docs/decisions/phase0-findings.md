@@ -24,3 +24,10 @@
 - 在哪裡：`DataGuard.OuterFunction`。
 - 看到什麼：它用查詢裡第一個出現的 `EVALUATE` 字樣判斷最外層函式，名稱或文字裡剛好有這個字時會看錯。讀程式看到的，沒有測過。
 - 影響：只影響列數上限（明細的 50 列可能變成彙總的 300 列），不影響欄位等級。
+
+## F-005 健檢回應裡的引擎錯誤訊息沒有遮蔽
+
+- 在哪裡：`/api/validate` 的 `brokenObjects`（`ModelValidation.ValidateModel`）。
+- 看到什麼：查詢的錯誤訊息會先經過 `DataGuard.RedactError`，健檢直接回傳引擎的 `ErrorMessage`。型別轉換失敗這類訊息，引號裡可能就是欄位的內容。讀程式看到的，沒有實測。
+- 影響：受限欄位的個別內容可能出現在健檢結果裡。`Test-PbiModel -Text` 已經不印引號裡的內容，但伺服器的回應本身沒有改。
+- 建議：伺服器端也用 `RedactError` 處理。這會改變保護的行為，由使用者決定。

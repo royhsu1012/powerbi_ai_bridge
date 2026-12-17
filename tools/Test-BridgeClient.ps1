@@ -229,6 +229,34 @@ if (Test-Path -LiteralPath $desktopProj) {
     Check "套件版本：說明書的放行清單和專案檔一致（$($packages.Count) 個）" ($packages.Count -gt 0 -and $unlisted.Count -eq 0) "說明書沒有或版本不同：$($unlisted -join '、')"
 }
 
+# API 說明要列出程式裡的每一個端點，文件提到的指令都要存在。改名或新增時最容易漏掉這兩件。
+$apiSources = @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints') -Filter *.cs -ErrorAction SilentlyContinue) +
+              @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp') -Filter *.cs -ErrorAction SilentlyContinue)
+$apiPage = Join-Path $root 'API_Documentation.html'
+if ($apiSources.Count -gt 0 -and (Test-Path -LiteralPath $apiPage)) {
+    $inCode = @($apiSources | ForEach-Object { [regex]::Matches([System.IO.File]::ReadAllText($_.FullName), '\.Map(?:Get|Post|Put|Delete)\("(/api/[^"]+)"') } |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $page   = [System.IO.File]::ReadAllText($apiPage)
+    $inPage = @([regex]::Matches($page, '/api/[a-z][a-z/-]*[a-z]') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+    $absent = @($inCode | Where-Object { $inPage -notcontains $_ })
+    $ghost  = @($inPage | Where-Object { $inCode -notcontains $_ })
+    Check "API 說明：端點和程式一致（$($inCode.Count) 個）" ($inCode.Count -gt 0 -and $absent.Count -eq 0 -and $ghost.Count -eq 0) `
+          "沒寫到的：$($absent -join '、')；程式裡沒有的：$($ghost -join '、')"
+    $said   = @([regex]::Matches($page, '(\d+) 個 API 端點') | ForEach-Object { $_.Groups[1].Value })
+    Check "API 說明：寫的端點數是對的" (@($said | Where-Object { $_ -ne "$($inCode.Count)" }).Count -eq 0) "寫的是 $($said -join '、')，程式裡有 $($inCode.Count) 個"
+}
+$clientText = [System.IO.File]::ReadAllText((Join-Path $root 'tools\PBI-Bridge.ps1'))
+$commands   = @([regex]::Matches($clientText, '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value })
+$guides     = @('AGENTS.md', 'README.md' | ForEach-Object { Join-Path $root $_ }) + @(Get-ChildItem -LiteralPath (Join-Path $root 'docs') -Filter *.md | ForEach-Object { $_.FullName })
+$unknown    = @($guides | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
+    $file = Split-Path $_ -Leaf
+    [regex]::Matches([System.IO.File]::ReadAllText($_), '\b[A-Z][a-z]+-Pbi[A-Za-z]+') | ForEach-Object { $_.Value } | Sort-Object -Unique |
+        Where-Object { $commands -notcontains $_ } | ForEach-Object { "$file 的 $_" } })
+Check "文件提到的指令都存在" ($commands.Count -gt 0 -and $unknown.Count -eq 0) "找不到：$($unknown -join '、')"
+$help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').Value
+$unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
+Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
+
 # AGENTS.md 是所有代理共用的規範，每次對話都會載入，所以有上限；其餘章節在 docs\ 讓 AI 用到才讀。
 # 指過去的路徑不能是斷的，否則那一類工作的規範等於不存在。
 # 位元組上限是 Antigravity 的：規則檔超過 24,000 位元組的部分會被截掉，後面的規則就等於沒有。
@@ -731,6 +759,80 @@ Check 'Get-PbiOverview：設定是靠內容認回來的時候會講；-Tables �
     $o.Contains('C:\舊位置\週報.pbix') -and -not $o.Contains('還沒設定過') -and
     $o.Contains('還有 1 張') -and -not $o.Contains('訂單：')) $o
 Check 'Get-PbiOverview：MOXA 模式時指向 moxa-pbi-style' ($o.Contains('報表風格：MOXA 模式') -and $o.Contains('moxa-pbi-style')) $o
+
+# ── 給 AI 讀的文字輸出（Get-PbiMap、-Text）────────────────────────────────────
+# PowerShell 預設的表格只印多行公式的第一行，查詢結果只印前幾列，而且都不會說少了什麼。
+# 這裡核對的是「該有的一個都沒少」，不只是長度。
+$script:Covered['Get-PbiMap'] = $true
+$script:Covered['Format-PbiName'] = $true; $script:Covered['Format-PbiRows'] = $true     # 由下面 Get-PbiMap 與 Invoke-Dax -Text 的檢查涵蓋
+$before = @{}; foreach ($k in '/api/schema', '/api/relationships', '/api/protection') { $before[$k] = $script:Canned[$k] }
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(
+    [PSCustomObject]@{
+        Name = "客戶's"; IsHidden = $false; IsCalculationGroup = $false; MQuery = 'let 機密連線字串 = 1 in 機密連線字串'
+        Columns  = @([PSCustomObject]@{ Name = '客戶名稱'; DataType = 'String' }, [PSCustomObject]@{ Name = 'a]b'; DataType = 'Int64' },
+                     [PSCustomObject]@{ Name = '新欄位'; DataType = 'String' }, [PSCustomObject]@{ Name = '地區'; DataType = 'String'; IsHidden = $true })
+        Measures = @([PSCustomObject]@{ Name = '成長率'; Expression = "VAR t = 1`r`nRETURN`r`n    t + 2"; FormatString = '0.0%' },
+                     [PSCustomObject]@{ Name = '客戶數'; Expression = 'COUNTROWS(x)'; FormatString = '' })
+    },
+    [PSCustomObject]@{ Name = '時間'; IsHidden = $true; IsCalculationGroup = $true; Columns = @([PSCustomObject]@{ Name = '項目'; DataType = 'String' })
+        Measures = @(); CalculationItems = @([PSCustomObject]@{ Name = 'YTD'; Expression = '機密運算式' }) }) }
+$script:Canned['/api/relationships'] = [PSCustomObject]@{ Relationships = @(
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'k'; ToTable = "客戶's"; ToColumn = 'k'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'd'; ToTable = '時間'; ToColumn = 'd'; IsActive = $false; Cardinality = 'Many -> Many'; CrossFilterDirection = 'BothDirections' }) }
+$script:Canned['/api/protection'] = [PSCustomObject]@{ enabled = $true; problem = $null; allOpen = $false; configured = $true; tables = @(
+    [PSCustomObject]@{ name = "客戶's"; columns = @([PSCustomObject]@{ name = '客戶名稱'; level = 'pseudonym' }, [PSCustomObject]@{ name = 'a]b'; level = 'aggregateOnly' },
+                                                  [PSCustomObject]@{ name = '地區'; level = 'countOnly' }) },
+    [PSCustomObject]@{ name = '時間'; columns = @([PSCustomObject]@{ name = '項目'; level = 'open' }) }) }
+$map = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：每張表一行，名稱是可以直接貼進 DAX 的寫法（跳脫單引號與右中括號）' (
+    $map.Contains("'客戶''s'") -and $map.Contains('[a]]b]+') -and $map.Contains('[成長率]') -and $map.Contains('[YTD]') -and $map.Contains("'時間' [隱藏]")) $map
+Check 'Get-PbiMap：受限的欄位有記號，開放的沒有，查不到等級的標問號而不是當成開放' (
+    $map.Contains('[客戶名稱]~') -and $map.Contains('[地區]#') -and $map.Contains('[新欄位]?') -and $map.Contains('[項目]') -and -not $map.Contains('[項目]?')) $map
+Check 'Get-PbiMap：關聯線只標出不尋常的（停用、雙向、不是多對一）' (
+    $map.Contains("'訂單'[k] → '客戶''s'[k]`n") -and $map.Contains("'訂單'[d] → '時間'[d]（停用、雙向、Many -> Many）")) $map
+Check 'Get-PbiMap：不輸出 M 腳本與公式' (-not $map.Contains('機密') -and -not $map.Contains('COUNTROWS')) ""
+$oneTable = @(Get-PbiMap -Table '時*') -join "`n"
+Check 'Get-PbiMap：-Table 只留那張表與接到它的關聯線' ($oneTable.Contains("'時間'") -and $oneTable.Contains("'訂單'[d]") -and -not $oneTable.Contains('[成長率]') -and -not $oneTable.Contains('[k]')) $oneTable
+$script:Canned['/api/protection'].allOpen = $true
+Check 'Get-PbiMap：使用者關掉保護時，開頭就講' ("$(@(Get-PbiMap)[0])".Contains('全開放')) ""
+$saved = $script:Canned['/api/protection']; $script:Canned['/api/protection'] = [PSCustomObject]@{ enabled = $true; problem = '壞了'; tables = @() }
+$bad = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：讀不到等級時講明，而且每一欄都標問號' ($bad.Contains('⚠️') -and $bad.Contains('[客戶名稱]?') -and $bad.Contains('[項目]?')) $bad
+$script:Canned['/api/protection'] = $saved
+
+$mt = @(Get-PbiMeasures -Name '成長*' -Text) -join "`n"
+Check 'Get-PbiMeasures：-Text 印出完整的多行公式，-Name 只留指名的量值' (
+    $mt.Contains("'客戶''s'[成長率]") -and $mt.Contains('0.0%') -and $mt.Contains("VAR t = 1`nRETURN`n    t + 2") -and -not $mt.Contains('客戶數')) $mt
+Check 'Get-PbiMeasures：沒加 -Text 時照舊回物件' (@(Get-PbiMeasures -Name '客戶數').Count -eq 1 -and (Get-PbiMeasures -Name '客戶數').Expression -eq 'COUNTROWS(x)') ""
+
+$script:Canned['/api/query'] = [PSCustomObject]@{ Columns = @('S[a]', 'S[d]', '[v]'); RowCount = 3; Truncated = $true; Pseudonymized = @('S[a]'); ApprovedByUser = $false; Rows = @(
+    [PSCustomObject]@{ 'S[a]' = 'ID_1'; 'S[d]' = '2026-01-02T00:00:00'; '[v]' = 1234567.891234 },
+    [PSCustomObject]@{ 'S[a]' = "x`ty`r`nz"; 'S[d]' = '2026-01-02T03:04:05'; '[v]' = $null },
+    [PSCustomObject]@{ 'S[a]' = ''; 'S[d]' = $null; '[v]' = 0 }) }
+$q = @(Invoke-Dax 'EVALUATE S' -Text)
+Check 'Invoke-Dax：-Text 的欄名只出現一次，每列一行，數字不四捨五入' (
+    (($q -join "`n") -split 'S\[d\]').Count -eq 2 -and ($q -contains "S[a]`tS[d]`t[v]") -and ($q -contains "ID_1`t2026-01-02`t1234567.891234")) ($q -join "`n")
+Check 'Invoke-Dax：-Text 分得出空白與空字串，值裡的 Tab 與換行不會拆成別的欄或列' (
+    ($q -contains "x\ty\nz`t2026-01-02T03:04:05`t") -and ($q -contains "`"`"`t`t0")) ($q -join "`n")
+Check 'Invoke-Dax：-Text 第一行就講被截斷，並列出哪些欄位是代號' ($q[0].Contains('後面還有') -and ($q -join "`n").Contains('代號')) ($q -join "`n")
+$script:Canned['/api/query'] = [PSCustomObject]@{ Columns = @('[v]'); RowCount = 0; Truncated = $false; Pseudonymized = @(); ApprovedByUser = $true; Rows = @() }
+$q = @(Invoke-Dax 'EVALUATE S' -Text)
+Check 'Invoke-Dax：-Text 沒有資料時寫 0 列；使用者放行的結果要講明是真實內容' ($q[0].StartsWith('0 列') -and ($q -join "`n").Contains('使用者放行') -and $q[-1] -eq '[v]') ($q -join "`n")
+$script:Canned.Remove('/api/query')
+
+$hc = @(Test-PbiModel -Text) -join "`n"
+Check 'Test-PbiModel：-Text 列出壞掉的公式與錯誤，只列有東西的項目' ($hc.Contains("'客戶'[壞掉的量值]") -and $hc.Contains('語法錯誤') -and $hc.Contains("'客戶'[客戶數]") -and -not $hc.Contains('雙向關聯')) $hc
+# 引擎的錯誤訊息會引用資料（型別轉換失敗時，引號裡就是那個值）
+$script:Canned['/api/validate'].findings.brokenObjects[0].error = "無法將類型 Text 的值 '機密客戶' 轉換為類型 Number"
+$hc = @(Test-PbiModel -Text) -join "`n"
+Check 'Test-PbiModel：-Text 的錯誤訊息遮掉引號裡的內容' (-not $hc.Contains('機密客戶') -and $hc.Contains('轉換為類型 Number')) $hc
+$script:Canned['/api/validate'].findings.brokenObjects[0].error = '語法錯誤'
+foreach ($k in $before.Keys) { if ($null -eq $before[$k]) { $script:Canned.Remove($k) } else { $script:Canned[$k] = $before[$k] } }
+
+# 規範與說明書教的寫法不能用會把公式截斷的那一種
+$cut = @('AGENTS.md', 'docs\manual.md', 'docs\model-editing.md', 'docs\data-protection.md', 'tools\PBI-Bridge.ps1' | Where-Object {
+    (Get-Content -LiteralPath (Join-Path $root $_) -Raw -Encoding UTF8) -match 'Get-PbiMeasures[^\r\n]*Select-Object[^\r\n]*Expression' })
+Check '文件教的讀公式寫法不會截斷多行公式' ($cut.Count -eq 0) "這些檔案要改成 Get-PbiMeasures -Text：$($cut -join '、')"
 
 # 使用者按了「一鍵關閉保護」：要講明是他關的、恢復後幾欄受限，而且不再提醒「還沒設定過」
 $script:Canned['/api/protection'] | Add-Member -NotePropertyName allOpen -NotePropertyValue $true -Force
