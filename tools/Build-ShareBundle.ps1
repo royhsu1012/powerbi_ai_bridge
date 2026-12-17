@@ -95,6 +95,7 @@ $Whitelist = @(
     'src\Connectors\Desktop\PbiInstance.cs'
     'src\Connectors\Desktop\QueryRunner.cs'
     'src\Connectors\Desktop\SchemaReader.cs'
+    'src\Connectors\Desktop\SnapshotRestore.cs'
     'src\Core\Core.csproj'
     'src\Core\Guard\DataGuard.Checks.cs'
     'src\Core\Guard\DataGuard.cs'

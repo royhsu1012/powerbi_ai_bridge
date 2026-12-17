@@ -127,149 +127,24 @@ namespace PBIBridgeCSharp {
                     if (refused != null) return refused;
                 }
 
-                return RunModel(ctx, $"從快照還原 {req.File}（範圍：{string.Join(",", scope)}）", (live, _) => {
-                    var actions = new List<object>();
-                    void Log(string action, string obj, string detail = "") =>
-                        actions.Add(new { Action = action, Object = obj, Detail = detail });
-
-                    foreach (var snapTable in snap.Tables) {
-                        var liveTable = live.Tables.Find(snapTable.Name);
-                        if (liveTable == null) { Log("跳過(表格不存在)", $"'{snapTable.Name}'", "還原不會重建整張表格"); continue; }
-
-                        if (scope.Contains("measures")) {
-                            foreach (var sm in snapTable.Measures) {
-                                var lm = liveTable.Measures.Find(sm.Name);
-                                if (lm == null) {
-                                    if (!dryRun) liveTable.Measures.Add(new Measure {
-                                        Name = sm.Name, Expression = sm.Expression, FormatString = sm.FormatString,
-                                        Description = sm.Description, DisplayFolder = sm.DisplayFolder, IsHidden = sm.IsHidden });
-                                    Log("新增量值", $"'{snapTable.Name}'[{sm.Name}]");
-                                } else if (lm.Expression != sm.Expression || lm.FormatString != sm.FormatString) {
-                                    if (!dryRun) { lm.Expression = sm.Expression; lm.FormatString = sm.FormatString;
-                                                   lm.Description = sm.Description; lm.DisplayFolder = sm.DisplayFolder; }
-                                    Log("還原量值公式", $"'{snapTable.Name}'[{sm.Name}]");
-                                }
-                            }
-                            foreach (var lm in liveTable.Measures.ToList()) {
-                                if (snapTable.Measures.Find(lm.Name) == null) {
-                                    if (!dryRun) liveTable.Measures.Remove(lm);
-                                    Log("刪除量值(快照中不存在)", $"'{snapTable.Name}'[{lm.Name}]");
-                                }
-                            }
-                        }
-
-                        if (scope.Contains("columns")) {
-                            foreach (var sc in snapTable.Columns.OfType<CalculatedColumn>()) {
-                                var lc = liveTable.Columns.Find(sc.Name);
-                                if (lc == null) {
-                                    if (!dryRun) liveTable.Columns.Add(new CalculatedColumn {
-                                        Name = sc.Name, Expression = sc.Expression, DataType = sc.DataType });
-                                    Log("新增計算資料行", $"'{snapTable.Name}'[{sc.Name}]");
-                                } else if (lc is CalculatedColumn lcc && lcc.Expression != sc.Expression) {
-                                    if (!dryRun) lcc.Expression = sc.Expression;
-                                    Log("還原計算資料行公式", $"'{snapTable.Name}'[{sc.Name}]");
-                                }
-                            }
-                        }
-
-                        if (scope.Contains("mquery")) {
-                            var sp = snapTable.Partitions.FirstOrDefault(p => p.Source is MPartitionSource);
-                            var lp = liveTable.Partitions.FirstOrDefault(p => p.Source is MPartitionSource);
-                            if (sp != null && lp != null) {
-                                var sSrc = (MPartitionSource)sp.Source;
-                                var lSrc = (MPartitionSource)lp.Source;
-                                if (sSrc.Expression != lSrc.Expression) {
-                                    if (!dryRun) lSrc.Expression = sSrc.Expression;
-                                    Log("還原 M 腳本", $"'{snapTable.Name}'", "還原後需要 /api/refresh 才會生效");
-                                }
-                            }
-                        }
+                PbiInstance? target = null;
+                Model? after = null;
+                ProtectionStore.LevelSnapshot? levels = null;
+                var renames = new List<RenameRequest>();
+                return RunModel(ctx, $"從快照還原 {req.File}（範圍：{string.Join(",", scope)}）", (live, i) => {
+                    target = i; after = live;
+                    if (!dryRun) levels = ProtectionStore.Capture(i, DerivationLoader.FromModel(live));
+                    var outcome = SnapshotRestore.Apply(snap, live, scope, dryRun, req.File);
+                    renames = outcome.Renames;
+                    return outcome.Report;
+                }, save: !dryRun, afterSave: (r, _) => {
+                    // 和改名端點一樣：欄位改回原名之後，保護等級不能因此變寬鬆
+                    if (target != null && after != null && levels != null && renames.Count > 0) {
+                        int pinned = ProtectionStore.Pin(target, DerivationLoader.FromModel(after), levels, renames);
+                        if (pinned > 0) Console.WriteLine($"🛡️ 還原名稱之後有 {pinned} 個欄位的等級會變寬鬆，已補上逐欄設定維持原本的等級");
                     }
-
-                    if (scope.Contains("relationships")) {
-                        string Key(SingleColumnRelationship r) =>
-                            $"{r.FromTable.Name}|{r.FromColumn.Name}|{r.ToTable.Name}|{r.ToColumn.Name}";
-                        var snapRels = snap.Relationships.OfType<SingleColumnRelationship>().ToList();
-                        var liveRels = live.Relationships.OfType<SingleColumnRelationship>().ToList();
-                        var snapKeys = new HashSet<string>(snapRels.Select(Key));
-                        var liveKeys = new HashSet<string>(liveRels.Select(Key));
-
-                        foreach (var sr in snapRels.Where(r => !liveKeys.Contains(Key(r)))) {
-                            var ft = live.Tables.Find(sr.FromTable.Name);
-                            var tt = live.Tables.Find(sr.ToTable.Name);
-                            var fc = ft?.Columns.Find(sr.FromColumn.Name);
-                            var tc = tt?.Columns.Find(sr.ToColumn.Name);
-                            if (fc == null || tc == null) { Log("跳過關聯(欄位不存在)", Key(sr)); continue; }
-                            if (!dryRun) live.Relationships.Add(new SingleColumnRelationship {
-                                Name = Guid.NewGuid().ToString(), FromColumn = fc, ToColumn = tc,
-                                FromCardinality = sr.FromCardinality, ToCardinality = sr.ToCardinality,
-                                CrossFilteringBehavior = sr.CrossFilteringBehavior, IsActive = sr.IsActive });
-                            Log("新增關聯", Key(sr));
-                        }
-                        foreach (var lr in liveRels.Where(r => !snapKeys.Contains(Key(r)))) {
-                            if (!dryRun) live.Relationships.Remove(lr);
-                            Log("刪除關聯(快照中不存在)", Key(lr));
-                        }
-                    }
-
-                    if (scope.Contains("expressions")) {
-                        foreach (var se in snap.Expressions) {
-                            var le = live.Expressions.Find(se.Name);
-                            if (le == null) {
-                                if (!dryRun) live.Expressions.Add(new NamedExpression {
-                                    Name = se.Name, Kind = se.Kind, Expression = se.Expression, Description = se.Description });
-                                Log("新增共用運算式", se.Name);
-                            } else if (le.Expression != se.Expression) {
-                                if (!dryRun) le.Expression = se.Expression;
-                                Log("還原共用運算式", se.Name);
-                            }
-                        }
-                        foreach (var le in live.Expressions.ToList()) {
-                            if (snap.Expressions.Find(le.Name) == null) {
-                                if (!dryRun) live.Expressions.Remove(le);
-                                Log("刪除共用運算式(快照中不存在)", le.Name);
-                            }
-                        }
-                    }
-
-                    // ⚠️ 還原刻意不刪除表格與角色。這裡把「沒被涵蓋到的東西」明確列出來，
-                    //    否則呼叫端會誤以為模型已完全回到快照當時的狀態。
-                    var uncoveredTables = live.Tables
-                        .Where(lt => snap.Tables.Find(lt.Name) == null
-                                     && !lt.Name.StartsWith("LocalDateTable_")
-                                     && !lt.Name.StartsWith("DateTableTemplate_"))
-                        .Select(lt => new {
-                            Table = lt.Name,
-                            Measures = lt.Measures.Count,
-                            IsCalculationGroup = lt.CalculationGroup != null
-                        }).ToList();
-
-                    var uncoveredRoles = live.Roles
-                        .Where(r => snap.Roles.Find(r.Name) == null)
-                        .Select(r => r.Name).ToList();
-
-                    bool implicitChanged = live.DiscourageImplicitMeasures != snap.DiscourageImplicitMeasures;
-
-                    int uncovered = uncoveredTables.Count + uncoveredRoles.Count + (implicitChanged ? 1 : 0);
-
-                    return new {
-                        message     = (dryRun ? "DryRun 完成，未寫入任何變更" : $"還原完成，共套用 {actions.Count} 項變更")
-                                      + (uncovered > 0 ? $"；⚠️ 另有 {uncovered} 項不在還原範圍內，請見 Uncovered" : ""),
-                        Snapshot    = req.File,
-                        DryRun      = dryRun,
-                        Scope       = scope.ToList(),
-                        ChangeCount = actions.Count,
-                        Changes     = actions,
-                        Uncovered   = new {
-                            NewTablesNotRemoved = uncoveredTables,
-                            NewRolesNotRemoved  = uncoveredRoles,
-                            DiscourageImplicitMeasuresDiffers = implicitChanged
-                                ? $"目前={live.DiscourageImplicitMeasures}，快照={snap.DiscourageImplicitMeasures}"
-                                : null,
-                            Note = "還原不會刪除表格、角色，也不會改模型層級屬性 —— 請用 Remove-PbiTable / Remove-PbiRole / Set-PbiModelProps 自行處理。"
-                        }
-                    };
-                }, save: !dryRun);
+                    return r;
+                });
             });
 
         }

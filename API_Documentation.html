@@ -387,7 +387,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag post">POST</span><span class="tag danger">會刪東西</span></div>
                         <h3>/api/restore</h3>
                         <h4>從快照還原</h4>
-                        <p>還原量值、計算資料行、關聯線、M 腳本、共用運算式。支援 <code>DryRun</code> 先看差異清單。</p>
+                        <p>還原量值、資料行的公式與屬性、關聯線、M 腳本、共用運算式，改過的名稱會改回來。沒有還原的逐項列在 <code>Uncovered.Items</code>。支援 <code>DryRun</code> 先看差異清單。</p>
                         <span class="note danger"><i data-icon="alert"></i><span><strong>還原不是合併，是回到當時的狀態</strong> —— 快照中不存在的量值與關聯<u>會被刪掉</u>。另外它<u>不會刪除表格與角色</u>，也不改模型層級屬性；沒被涵蓋的項目會列在回應的 <code>uncovered</code> 裡，別忽略。</span></span>
                         <span class="note warn"><i data-icon="alert"></i><span><strong>預設範圍包含 M 腳本</strong>。還原 M 和直接寫 M 一樣：資料保護啟用時會先跳<a href="#p10">確認視窗</a>，寫入後還要讓它生效並確認留下的版本（見<a href="#p8">第捌部</a>）—— 只想還原量值請明確給 <code>Scope: ["measures"]</code>。</span></span>
                         <span class="note"><i data-icon="shield"></i><span>只在<strong>目標模型自己的</strong>快照資料夾裡找檔案，路徑分隔字元一律拒絕 —— 結構上就不可能把 A 模型的快照還原到 B 模型。</span></span>
