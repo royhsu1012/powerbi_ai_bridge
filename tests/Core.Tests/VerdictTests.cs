@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Xunit;
-using static PBIBridgeCSharp.Program;
 
 // 通用規則放在 DataGuard 的靜態欄位裡，測試不能同時跑
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -16,8 +15,6 @@ public class VerdictTests {
         DataGuard.InitPseudonymKey("offline-test");
     }
 
-    public static IEnumerable<object[]> Ids => GuardCases.All.Select(c => new object[] { c.Id });
-
     /// <summary>和服務查詢時同一個順序：展開定義、掃描、檢查查詢文字、檢查結果欄位。null 表示放行。</summary>
     static string? Violation(GuardCase c) {
         var model    = c.World.Model;
@@ -29,17 +26,22 @@ public class VerdictTests {
             ?? DataGuard.CheckResultColumns(c.Columns, policy, model, out _);
     }
 
-    [Theory, MemberData(nameof(Ids))]
-    public void CaseHasExpectedVerdict(string id) {
-        var c = GuardCases.All.Single(x => x.Id == id);
-        string? violation = Violation(c);
-        Assert.True(c.IsBlocked == (violation != null), $"{id}：預期{(c.IsBlocked ? "擋下" : "放行")}，實際是：{violation ?? "放行"}");
+    /// <summary>所有案例的預期與實際判定，順序就是 verdicts.txt 的順序。</summary>
+    static IEnumerable<(string Id, bool Expected, string? Violation)> Verdicts() =>
+        GuardCases.All.Select(c => (c.Id, c.IsBlocked, Violation(c)))
+            .Concat(GuardCases.Dmv.Select(c => (c.Id, c.IsBlocked, DmvGuard.CheckDmv(c.Query, c.Query, out _, out _) ? null : "DMV 查詢不在允許範圍")));
+
+    [Fact]
+    public void EveryCaseHasItsExpectedVerdict() {
+        var wrong = Verdicts().Where(v => v.Expected != (v.Violation != null))
+            .Select(v => $"{v.Id}：預期{(v.Expected ? "擋下" : "放行")}，實際是：{v.Violation ?? "放行"}");
+        Assert.Empty(wrong);
     }
 
     /// <summary>實際的判定一定會寫到輸出資料夾的 verdicts.actual.txt，對不上時拿它和 verdicts.txt 比對。</summary>
     [Fact]
     public void VerdictTableIsCurrent() {
-        var actual = GuardCases.All.Select(c => $"{c.Id}\t{(Violation(c) == null ? "allowed" : "blocked")}").ToArray();
+        var actual = Verdicts().Select(v => $"{v.Id}\t{(v.Violation == null ? "allowed" : "blocked")}").ToArray();
         File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "verdicts.actual.txt"), actual);
         Assert.Equal(File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "verdicts.txt")), actual);
     }

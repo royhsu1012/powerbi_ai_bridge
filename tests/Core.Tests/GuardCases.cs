@@ -1,4 +1,4 @@
-using Level = PBIBridgeCSharp.Program.DataGuard.Level;
+using Level = PBIBridgeCSharp.DataGuard.Level;
 
 namespace PBIBridgeCSharp.Tests;
 
@@ -10,7 +10,7 @@ sealed record GuardCase(string Id, bool IsBlocked, string Query, string[] Column
 ///   live-   tools/Test-DataGuard.ps1 的唯讀測試
 ///   write-  同一支腳本的寫入型測試（模型直接用程式建好，不用真的寫入）
 ///   doc-    CLAUDE.md 的「寫法對照」「量值參考不算欄位」「整個不能用的寫法」
-/// 有 7 個唯讀案例不在這裡，原因見 docs/decisions/plan-change-requests.md。
+/// 金額的列數上限與「一鍵關閉保護」兩個唯讀案例只在實機測，原因見 docs/decisions/plan-change-requests.md。
 /// </summary>
 static class GuardCases {
     static GuardCase Blocked(string id, string query, string columns = "[x]", World? world = null) =>
@@ -113,5 +113,14 @@ static class GuardCases {
         Blocked("doc-union-variable", """EVALUATE VAR t = Sales RETURN UNION(ROW("a", 1, "b", 1, "c", 1), t)""", "[a]|[b]|[c]"),
         Blocked("doc-treatas-restricted-table", "EVALUATE CALCULATETABLE(VALUES(Sales[product_line]), TREATAS(Customers, Sales[product_line]))", "Sales[product_line]"),
         Allowed("doc-union-selectcolumns", """EVALUATE UNION(SELECTCOLUMNS(Customers, "r", Customers[region]), SELECTCOLUMNS(Customers, "r", Customers[region]))""", "[r]"),
+    };
+
+    /// <summary>/api/dmv 的案例：編號、是否擋下、查詢。</summary>
+    public static readonly (string Id, bool IsBlocked, string Query)[] Dmv = {
+        ("live-dmv-partitions", true, "SELECT * FROM $SYSTEM.TMSCHEMA_PARTITIONS"),
+        ("live-dmv-members", true, "SELECT * FROM $SYSTEM.MDSCHEMA_MEMBERS"),
+        ("live-dmv-sessions", true, "SELECT * FROM $SYSTEM.DISCOVER_SESSIONS"),
+        ("live-dmv-measures", false, "SELECT * FROM $SYSTEM.TMSCHEMA_MEASURES"),
+        ("live-dmv-storage-tables", false, "SELECT * FROM $SYSTEM.DISCOVER_STORAGE_TABLES"),
     };
 }

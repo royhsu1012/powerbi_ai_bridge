@@ -1,5 +1,4 @@
-using static PBIBridgeCSharp.Program;
-using Level = PBIBridgeCSharp.Program.DataGuard.Level;
+using Level = PBIBridgeCSharp.DataGuard.Level;
 
 namespace PBIBridgeCSharp.Tests;
 

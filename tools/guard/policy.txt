@@ -23,6 +23,7 @@ consent .gemini/*
 consent .github/*
 consent .githooks/*
 consent tools/guard/*
+consent src/Core/Guard/*
 consent docs/decisions/loosening-approvals.md
 consent-added *.csproj <PackageReference
 

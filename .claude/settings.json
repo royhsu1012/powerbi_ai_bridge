@@ -6,6 +6,7 @@
     ],
     "ask": [
       "Edit(/tools/guard/**)",
+      "Edit(/src/Core/Guard/**)",
       "Edit(/.githooks/**)",
       "Edit(/.github/**)",
       "Edit(/.claude/**)",

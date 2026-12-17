@@ -14,10 +14,6 @@
     <ProjectReference Include="..\src\Connectors\Desktop\Desktop.csproj" />
   </ItemGroup>
 
-  <!-- 讓離線測試呼叫得到 DataGuard -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="Core.Tests" />
-  </ItemGroup>
   
   <ItemGroup>
     <None Update="appsettings.json">

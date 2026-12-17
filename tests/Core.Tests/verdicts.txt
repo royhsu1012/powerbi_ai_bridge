@@ -77,3 +77,8 @@ doc-union-restricted-table	blocked
 doc-union-variable	blocked
 doc-treatas-restricted-table	blocked
 doc-union-selectcolumns	allowed
+live-dmv-partitions	blocked
+live-dmv-members	blocked
+live-dmv-sessions	blocked
+live-dmv-measures	allowed
+live-dmv-storage-tables	allowed
