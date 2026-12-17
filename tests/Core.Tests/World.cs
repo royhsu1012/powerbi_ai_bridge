@@ -28,6 +28,11 @@ sealed class World {
         Define(Model.ByTable, table, expression);
         return this;
     }
+    /// <summary>模型裡的使用者定義函式。</summary>
+    public World Function(string name, string expression) {
+        Define(Model.ByFunction, name, expression);
+        return this;
+    }
     public World Level(string table, string column, Level level) {
         Levels[DataGuard.Policy.Key(table, column)] = level;
         return this;

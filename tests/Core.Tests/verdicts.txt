@@ -77,6 +77,17 @@ doc-union-restricted-table	blocked
 doc-union-variable	blocked
 doc-treatas-restricted-table	blocked
 doc-union-selectcolumns	allowed
+udf-in-model	blocked
+udf-in-query	blocked
+udf-nested	blocked
+udf-inside-measure	blocked
+udf-unknown-call	blocked
+udf-table-parameter	blocked
+udf-parameter-in-union	blocked
+udf-result-in-union	blocked
+udf-named-like-builtin	blocked
+udf-counting	allowed
+udf-aggregate-argument	allowed
 live-dmv-partitions	blocked
 live-dmv-members	blocked
 live-dmv-sessions	blocked

@@ -155,13 +155,15 @@ namespace PBIBridgeCSharp {
                 bool okGroups = Slurp("SELECT [ID], [TableID] FROM $SYSTEM.TMSCHEMA_CALCULATION_GROUPS", r => {
                     if (tableNames.TryGetValue(r[1]?.ToString() ?? "", out var t)) groupTable[r[0]?.ToString() ?? ""] = t;
                 });
-                if (!okGroups) {
-                    // 相容性層級低於 1470 的模型不可能有計算群組，引擎也可能連這個檢視都不給查 —— 那種情況不算失敗。
+                // 相容性層級確定低於 level。讀不到層級時一律回 false：不確定就當成失敗。
+                bool IsOlderThan(int level) {
                     int compat = 0;
                     bool okCompat = Slurp("SELECT [COMPATIBILITY_LEVEL] FROM $SYSTEM.DBSCHEMA_CATALOGS",
                                           r => { if (int.TryParse(r[0]?.ToString(), out int c) && c > compat) compat = c; });
-                    if (!okCompat || compat == 0 || compat >= 1470) Fail("TMSCHEMA_CALCULATION_GROUPS");
+                    return okCompat && compat != 0 && compat < level;
                 }
+                // 相容性層級低於 1470 的模型不可能有計算群組，引擎也可能連這個檢視都不給查 —— 那種情況不算失敗。
+                if (!okGroups && !IsOlderThan(1470)) Fail("TMSCHEMA_CALCULATION_GROUPS");
                 if (groupTable.Count > 0 &&
                     !Slurp("SELECT [CalculationGroupID], [Expression] FROM $SYSTEM.TMSCHEMA_CALCULATION_ITEMS", r => {
                         string? expr = r[1]?.ToString();
@@ -171,6 +173,16 @@ namespace PBIBridgeCSharp {
                         if (d.Catalog.TryGetValue(t, out var cols))
                             foreach (var c in cols.Keys) AddDef(c, expr);
                     })) Fail("TMSCHEMA_CALCULATION_ITEMS");
+
+                // 使用者定義函式：查詢呼叫 TopName() 時，取值的運算式只在函式的定義裡。
+                // 相容性層級低於 1702 的模型不可能有函式。
+                bool okFunctions = Slurp("SELECT [Name], [Expression] FROM $SYSTEM.TMSCHEMA_FUNCTIONS", r => {
+                    string? n = r[0]?.ToString(), body = r[1]?.ToString();
+                    if (string.IsNullOrWhiteSpace(n) || string.IsNullOrWhiteSpace(body)) return;
+                    if (!d.ByFunction.TryGetValue(n!.Trim(), out var bodies)) d.ByFunction[n!.Trim()] = bodies = new List<string>();
+                    bodies.Add(body!);
+                });
+                if (!okFunctions && !IsOlderThan(1702)) Fail("TMSCHEMA_FUNCTIONS");
 
                 return d;
             }

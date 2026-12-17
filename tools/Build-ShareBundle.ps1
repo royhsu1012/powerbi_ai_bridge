@@ -90,6 +90,7 @@ $Whitelist = @(
     'src\Core\Core.csproj'
     'src\Core\Guard\DataGuard.cs'
     'src\Core\Guard\DmvGuard.cs'
+    'src\Core\Guard\KnownFunctions.cs'
     'src\Core\Operations\IModelTarget.cs'
     'src\Core\Operations\ModelResult.cs'
     'src\Core\Operations\OpException.cs'

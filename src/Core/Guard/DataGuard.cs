@@ -228,7 +228,9 @@ namespace PBIBridgeCSharp {
                 public List<Tok> Tokens = new();              // [欄位] 參考
                 public List<Tok> Bare   = new();              // 不帶中括號的識別字／'引號名稱'（資料表或變數）
                 public HashSet<string> Calls    = new(StringComparer.OrdinalIgnoreCase);   // 出現過的函式呼叫
-                public HashSet<string> VarNames = new(StringComparer.OrdinalIgnoreCase);   // VAR 與 DEFINE TABLE 定義的名稱
+                public HashSet<string> VarNames = new(StringComparer.OrdinalIgnoreCase);   // VAR 與 DEFINE TABLE 定義的名稱，以及自訂函式的參數
+                public HashSet<string> Functions = new(StringComparer.OrdinalIgnoreCase);  // 查詢自己用 DEFINE FUNCTION 定義的函式
+                public List<Tok> CallSites = new();           // 每一個函式呼叫的位置（Name 是函式名）
             }
 
             static bool IsIdentChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '.';
@@ -277,6 +279,10 @@ namespace PBIBridgeCSharp {
                 var inVar  = new List<bool> { false };       // 每一層括號深度：是否位於 VAR 與它的 RETURN 之間
                 bool inDefine = false;                       // DEFINE … EVALUATE 之間
                 bool expectName = false;                     // 前一個字是 VAR（或 DEFINE 裡的 TABLE）：下一個名稱是被定義的名字
+                bool expectFunction = false;                 // 前一個字是 DEFINE 裡的 FUNCTION：下一個名稱是自訂函式
+                var words = new List<string>();              // 出現過的識別字，用來取出自訂函式的參數
+                var openedAt = new List<int>();              // 每一層括號開始時 words 的長度
+                int groupFrom = 0, groupTo = 0;              // 最近一個收尾的括號裡的識別字
                 string? pendingTable = null; int pendingEnd = -1;
                 int i = start;
 
@@ -352,9 +358,13 @@ namespace PBIBridgeCSharp {
                         int k = j;
                         while (k < end && char.IsWhiteSpace(s[k])) k++;
                         bool isCall = k < end && s[k] == '(';
+                        bool isFunctionName = expectFunction && k < end && s[k] == '=';
+                        expectFunction = false;
+                        words.Add(id);
 
                         if (expectName)                    { scan.VarNames.Add(id); expectName = false; }
-                        else if (isCall)                   { scan.Calls.Add(id); }          // 堆疊在遇到 ( 的時候推
+                        else if (isFunctionName)           { scan.Functions.Add(id); }
+                        else if (isCall)                   { scan.Calls.Add(id); scan.CallSites.Add(Make(id, null)); }   // 堆疊在遇到 ( 的時候推
                         else if (j < end && s[j] == '[')   { pendingTable = id; pendingEnd = j; }
                         else switch (id.ToUpperInvariant()) {
                             case "VAR":      inVar[inVar.Count - 1] = true; expectName = true; break;
@@ -365,6 +375,8 @@ namespace PBIBridgeCSharp {
                             case "MEASURE": case "COLUMN": case "FUNCTION":
                             case "ORDER": case "BY": case "ASC": case "DESC": case "START": case "AT":
                             case "IN": case "NOT": case "AND": case "OR": case "TRUE": case "FALSE":
+                                expectFunction = inDefine && frames.Count == 0 && id.Equals("FUNCTION", StringComparison.OrdinalIgnoreCase);
+                                if (scan.VarNames.Contains(id)) scan.Bare.Add(Make(id, null));   // 參數取了和關鍵字一樣的名字
                                 break;
                             default:         scan.Bare.Add(Make(id, null)); break;
                         }
@@ -375,13 +387,25 @@ namespace PBIBridgeCSharp {
                     if (c == '(' || c == '{') {
                         frames.Add(new Frame(c == '{' ? "{" : IdentifierBefore(s, i, start), 0));
                         inVar.Add(false);
+                        openedAt.Add(words.Count);
                         i++; continue;
                     }
                     if (c == ')' || c == '}') {
-                        if (frames.Count > 0) { frames.RemoveAt(frames.Count - 1); inVar.RemoveAt(inVar.Count - 1); }
+                        if (frames.Count > 0) {
+                            frames.RemoveAt(frames.Count - 1); inVar.RemoveAt(inVar.Count - 1);
+                            groupFrom = openedAt[^1]; groupTo = words.Count; openedAt.RemoveAt(openedAt.Count - 1);
+                        }
+                        expectName = false;                  // 參數型別 (t : TABLE) 的 TABLE 後面沒有名字
                         i++; continue;
                     }
+                    // 自訂函式「(參數 : 型別, …) => 內容」：參數可以裝任何東西，和變數一樣看待
+                    if (c == '=' && i + 1 < end && s[i + 1] == '>') {
+                        for (int w = groupFrom; w < groupTo; w++) scan.VarNames.Add(words[w]);
+                        expectName = false;
+                        i += 2; continue;
+                    }
                     if (c == ',') {
+                        expectName = false;
                         if (frames.Count > 0) frames[^1] = frames[^1] with { Arg = frames[^1].Arg + 1 };
                         i++; continue;
                     }
@@ -453,7 +477,9 @@ namespace PBIBridgeCSharp {
                 public Dictionary<string, List<string>> ByToken = new(StringComparer.OrdinalIgnoreCase);
                 // 以表名參考的（計算表的定義、計算群組的各個計算項目）—— 表名不帶中括號，只能用字串包含比對
                 public Dictionary<string, List<string>> ByTable = new(StringComparer.OrdinalIgnoreCase);
-                public int Count => ByToken.Values.Sum(v => v.Count) + ByTable.Values.Sum(v => v.Count);
+                // 使用者定義的 DAX 函式（名稱 → 函式內容，例如 "(t : TABLE) => COUNTROWS(t)"）
+                public Dictionary<string, List<string>> ByFunction = new(StringComparer.OrdinalIgnoreCase);
+                public int Count => ByToken.Values.Sum(v => v.Count) + ByTable.Values.Sum(v => v.Count) + ByFunction.Values.Sum(v => v.Count);
 
                 // 模型裡全部的量值名與資料行名，用來分辨 [X] 指的是量值還是資料行。
                 // ColumnNames 存的是正規化後的名稱（比對刻意放寬，寧可少豁免）。
@@ -532,7 +558,14 @@ namespace PBIBridgeCSharp {
                     bool added = false;
                     string cur = sb.ToString();
 
-                    foreach (var tok in ScanDax(cur, x.DefinitionsFrom, x.Boundaries).Tokens) {
+                    var found = ScanDax(cur, x.DefinitionsFrom, x.Boundaries);
+                    // 自訂函式：呼叫的，或只提到名字的都接進來
+                    foreach (var name in found.Calls.Concat(found.Bare.Select(b => b.Name))) {
+                        if (!d.ByFunction.TryGetValue(name, out var bodies) || !seen.Add("\f" + name)) continue;
+                        foreach (var body in bodies) Append(body);
+                        added = true;
+                    }
+                    foreach (var tok in found.Tokens) {
                         if (!seen.Add(tok.Name)) continue;
                         if (d.ByToken.TryGetValue(tok.Name, out var exprs)) {
                             foreach (var expr in exprs) Append(expr);
@@ -781,6 +814,17 @@ namespace PBIBridgeCSharp {
                              + "模型結構請用 /api/schema、/api/validate。";
                 }
 
+                // 自訂函式：有定義的已經展開在後面一起檢查。看不到內容的名稱不能當成沒問題。
+                bool IsUserFunction(string name) =>
+                    scan.Functions.Contains(name) || (model != null && model.ByFunction.ContainsKey(name));
+                foreach (var call in scan.Calls.Concat(scan.Functions)) {
+                    if (IsUserFunction(call) && KnownFunctions.IsBuiltIn(call))
+                        return $"自訂函式 {call}() 和內建的 DAX 函式同名，分不出執行的是哪一個，在資料保護啟用時不能用。請把它改名。";
+                    if (!IsUserFunction(call) && !KnownFunctions.IsRecognized(call))
+                        return $"{call}() 不是已知的 DAX 函式，模型裡也沒有它的定義，沒辦法檢查它會帶出什麼。"
+                             + "先確認名稱有沒有打錯；如果是 Power BI 新增的內建函式，請更新橋接服務。";
+                }
+
                 // ERROR() 會把任意文字放進引擎的錯誤訊息，而錯誤訊息會回給呼叫端 ——
                 // COUNTROWS(FILTER(客戶, ERROR(客戶[名稱]))) 外面有計數函式，下面的逐欄檢查會放行，名稱卻從錯誤訊息出去了。
                 // 用變數轉一手就看不出 ERROR 的引數是什麼，所以查詢（含展開的定義）只要碰到受限欄位，就整個不准用。
@@ -852,7 +896,8 @@ namespace PBIBridgeCSharp {
                 // 所以：不帶中括號的資料表（或變數 —— 分不出裡面裝什麼）如果一路只經過「原樣傳遞資料列」的函式
                 // 就到了 UNION，擋下。中間有 SELECTCOLUMNS / SUMMARIZE 這類重新指定欄位的函式就沒事。
                 if (scan.Calls.Contains("UNION") || scan.Calls.Contains("TREATAS")) {
-                    foreach (var b in scan.Bare) {
+                    // 自訂函式回傳的資料表也一樣：看呼叫的位置，分不出裡面裝什麼
+                    foreach (var b in scan.Bare.Concat(scan.CallSites.Where(c => IsUserFunction(c.Name)))) {
                         int reach = -1;
                         for (int k = b.Enclosing.Length - 1; k >= 0; k--) {
                             string f = b.Enclosing[k].Func;
@@ -862,13 +907,13 @@ namespace PBIBridgeCSharp {
                         if (reach < 0) continue;
                         if (b.Enclosing.Take(reach).Any(f => CountingFuncs.Contains(f.Func))) continue;   // 外面有計數函式：結果只是數字
 
-                        bool isVar = scan.VarNames.Contains(b.Name);
+                        bool isVar = scan.VarNames.Contains(b.Name) || IsUserFunction(b.Name);
                         bool risky = isVar
                                   || (model != null && model.CatalogLoaded ? policy.HasRestrictedColumn(b.Name)
                                                                            : true);    // 沒有目錄就分不出來，一律當成有
                         if (risky)
                             return $"{b.Enclosing[reach].Func.ToUpperInvariant()}() 的引數裡不能直接放"
-                                 + (isVar ? $"變數 {b.Name}" : $"含受限欄位的資料表 '{b.Name}'")
+                                 + (IsUserFunction(b.Name) ? $"自訂函式 {b.Name}" : isVar ? $"變數 {b.Name}" : $"含受限欄位的資料表 '{b.Name}'")
                                  + "：輸出欄位會改用第一個引數的名稱，原本的欄位名就看不見了。"
                                  + "請用 SELECTCOLUMNS / SUMMARIZE 明確指定要哪些欄位，再放進去。";
                     }

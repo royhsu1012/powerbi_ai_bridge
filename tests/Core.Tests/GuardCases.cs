@@ -10,6 +10,7 @@ sealed record GuardCase(string Id, bool IsBlocked, string Query, string[] Column
 ///   live-   tools/Test-DataGuard.ps1 的唯讀測試
 ///   write-  同一支腳本的寫入型測試（模型直接用程式建好，不用真的寫入）
 ///   doc-    CLAUDE.md 的「寫法對照」「量值參考不算欄位」「整個不能用的寫法」
+///   udf-    使用者定義的 DAX 函式
 /// 金額的列數上限與「一鍵關閉保護」兩個唯讀案例只在實機測，原因見 docs/decisions/plan-change-requests.md。
 /// </summary>
 static class GuardCases {
@@ -113,6 +114,19 @@ static class GuardCases {
         Blocked("doc-union-variable", """EVALUATE VAR t = Sales RETURN UNION(ROW("a", 1, "b", 1, "c", 1), t)""", "[a]|[b]|[c]"),
         Blocked("doc-treatas-restricted-table", "EVALUATE CALCULATETABLE(VALUES(Sales[product_line]), TREATAS(Customers, Sales[product_line]))", "Sales[product_line]"),
         Allowed("doc-union-selectcolumns", """EVALUATE UNION(SELECTCOLUMNS(Customers, "r", Customers[region]), SELECTCOLUMNS(Customers, "r", Customers[region]))""", "[r]"),
+
+        // 使用者定義函式：函式內容要和查詢本體一樣受檢查，參數與回傳值不能變成繞道
+        Blocked("udf-in-model", """EVALUATE ROW("x", TopName())""", world: World.Shop().Function("TopName", $"() => {TakeName}")),
+        Blocked("udf-in-query", $$"""DEFINE FUNCTION TopName = () => {{TakeName}} EVALUATE ROW("x", TopName())"""),
+        Blocked("udf-nested", """EVALUATE ROW("x", Outer(1))""", world: World.Shop().Function("Outer", "(n : INT64) => Inner()").Function("Inner", $"() => {TakeName}")),
+        Blocked("udf-inside-measure", """EVALUATE ROW("x", [Wrapped])""", world: World.Shop().Function("TopName", $"() => {TakeName}").Measure("Wrapped", "TopName()")),
+        Blocked("udf-unknown-call", """EVALUATE ROW("x", NoSuchFunction(1))"""),
+        Blocked("udf-table-parameter", """DEFINE FUNCTION Dump = (t : TABLE) => TOCSV(t) EVALUATE ROW("x", Dump('Customers'))"""),
+        Blocked("udf-parameter-in-union", """DEFINE FUNCTION Pass = (t : TABLE) => UNION(ROW("c1", 1, "c2", 1, "c3", 1), t) EVALUATE Pass(TOPN(1, 'Customers'))""", "[c1]|[c2]|[c3]"),
+        Blocked("udf-result-in-union", """EVALUATE UNION(ROW("c1", 1, "c2", 1, "c3", 1), Everyone())""", "[c1]|[c2]|[c3]", World.Shop().Function("Everyone", "() => 'Customers'")),
+        Blocked("udf-named-like-builtin", """DEFINE FUNCTION COUNTROWS = (c : ANYREF) => MAX(c) EVALUATE ROW("x", COUNTROWS('Customers'[account name]))"""),
+        Allowed("udf-counting", """EVALUATE ROW("x", CustomerCount())""", world: World.Shop().Function("CustomerCount", "() => DISTINCTCOUNT('Customers'[account name])")),
+        Allowed("udf-aggregate-argument", """DEFINE FUNCTION Twice = (n : NUMERIC) => n * 2 EVALUATE ROW("x", Twice(SUM('Sales'[amount])))"""),
     };
 
     /// <summary>/api/dmv 的案例：編號、是否擋下、查詢。</summary>
