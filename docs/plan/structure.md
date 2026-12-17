@@ -74,7 +74,7 @@
 | 過期的執行環境與套件 | 見上表 | 換成支援中的版本 | 1 之前 |
 | 查詢結果與模型結構太長 | 見 `plan-change-requests.md` 的 token 一節 | 由 MCP 轉接層縮短，HTTP 格式不變 | 1 |
 | API 說明手寫 | 773 行，要人工保持一致 | 由操作目錄產生 | 1 |
-| 單檔太長（上限 400 行） | `DataGuard.cs` 1,019 行、`ModelOperations.cs` 662 行 | 依職責拆開，判定表不能變 | 1 |
+| 單檔太長（上限 400 行） | C# 已完成：`DataGuard.cs` 拆成 5 個檔案，`ModelOperations.cs` 拆成 7 個，逐行比對沒有改動。剩下 `tools/PBI-Bridge.ps1` 1,252 行 | 階段 1 之後凍結，不拆 | 完成 |
 | 儀表板是單一檔案 | `PowerBI_Visualizer.html` 1,801 行 | 拆成樣式、程式與文字資源 | 4 |
 | 內部名稱不一致 | 命名空間 `PBIBridgeCSharp`，組件 `PbiBridge.*` | 產品名稱定案後一次改完 | 4 |
 | 兩支 hook 檢查同一組規則 | `.claude/hooks/guard-data-access.ps1` 的 5 條樣式都已在 `tools/guard/policy.txt` | 由使用者決定要不要移除舊的那支。移除後每個指令少啟動一次 PowerShell | 使用者 |

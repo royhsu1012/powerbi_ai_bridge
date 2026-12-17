@@ -1,5 +1,4 @@
 // 同樣的理由：只取要用的 JSON 型別，不整個 using System.Text.Json
-using JsonValueKind = System.Text.Json.JsonValueKind;
 
 namespace PBIBridgeCSharp {
 

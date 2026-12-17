@@ -38,7 +38,7 @@ PBI_AI_Bridge/
 │                                     服務自己判斷：不在 Windows Terminal（沒有 WT_SESSION）就印文字標記，不印 emoji
 ├── PbiBridge.sln                  ← 四個專案。相依方向固定：主機 → Desktop 連接層 → Core
 ├── src/Core/                      ← 不依賴 Power BI 與網頁的部分（不准引用 TOM、ADOMD、ASP.NET，測試會檢查）
-│   ├── Guard/                     ← 資料保護的判定：DataGuard.cs、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
+│   ├── Guard/                     ← 資料保護的判定：DataGuard.cs（等級、代號）與 .Scan／.Derivations／.Policy／.Checks、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
 │   │                                （內建 DAX 函式清單，Power BI 出新函式要補）。改這裡的 PR 需要使用者的標籤
 │   └── Operations/                ← 請求的型別、連接層的介面與執行結果
 ├── src/Connectors/Desktop/        ← 連接執行中的 Power BI Desktop：找實例、讀寫模型、執行查詢、模型健檢
