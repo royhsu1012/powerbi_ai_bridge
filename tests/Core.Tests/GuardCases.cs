@@ -11,6 +11,7 @@ sealed record GuardCase(string Id, bool IsBlocked, string Query, string[] Column
 ///   write-  同一支腳本的寫入型測試（模型直接用程式建好，不用真的寫入）
 ///   doc-    CLAUDE.md 的「寫法對照」「量值參考不算欄位」「整個不能用的寫法」
 ///   udf-    使用者定義的 DAX 函式
+///   comment- 查詢裡的註解
 /// 金額的列數上限與「一鍵關閉保護」兩個唯讀案例只在實機測，原因見 docs/decisions/plan-change-requests.md。
 /// </summary>
 static class GuardCases {
@@ -127,6 +128,16 @@ static class GuardCases {
         Blocked("udf-named-like-builtin", """DEFINE FUNCTION COUNTROWS = (c : ANYREF) => MAX(c) EVALUATE ROW("x", COUNTROWS('Customers'[account name]))"""),
         Allowed("udf-counting", """EVALUATE ROW("x", CustomerCount())""", world: World.Shop().Function("CustomerCount", "() => DISTINCTCOUNT('Customers'[account name])")),
         Allowed("udf-aggregate-argument", """DEFINE FUNCTION Twice = (n : NUMERIC) => n * 2 EVALUATE ROW("x", Twice(SUM('Sales'[amount])))"""),
+
+        // 註解：掃描器看到的必須和引擎執行的一樣
+        Blocked("comment-names-a-counting-function", "EVALUATE ROW(\"x\", -- COUNTROWS\n(MAX('Customers'[account name])))"),
+        Blocked("comment-after-banned-function", """EVALUATE ROW("x", TOCSV/* c */('Customers'))"""),
+        Blocked("comment-after-union", """EVALUATE UNION/* c */(ROW("c1", 1, "c2", 1, "c3", 1), TOPN(1, 'Customers'))""", "[c1]|[c2]|[c3]"),
+        Blocked("comment-after-unknown-function", """EVALUATE ROW("x", NoSuchFunction/* c */(1))"""),
+        Blocked("comment-ends-at-carriage-return", "EVALUATE ROW(\"x\", -- c\rMAX('Customers'[account name])\n)"),
+        Blocked("comment-marks-inside-text", """EVALUATE ROW("/*", MAX('Customers'[account name]), "*/ --", 1)""", "[/*]|[*/ --]"),
+        Blocked("comment-marks-inside-a-name", """DEFINE MEASURE 'Customers'[a -- b] = MAX('Customers'[account name]) EVALUATE ROW("x", [a -- b])"""),
+        Allowed("comment-around-counting", "EVALUATE /* a */ ROW(\"n\", -- b\r\n COUNTROWS('Customers')) // c", "[n]"),
     };
 
     /// <summary>/api/dmv 的案例：編號、是否擋下、查詢。</summary>

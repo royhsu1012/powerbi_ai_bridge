@@ -16,11 +16,11 @@ namespace PBIBridgeCSharp {
             while (i < s.Length) {
                 while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
                 if (i + 1 < s.Length && s[i] == '/' && s[i + 1] == '/') {
-                    while (i < s.Length && s[i] != '\n') i++;
+                    while (i < s.Length && s[i] != '\n' && s[i] != '\r') i++;
                     continue;
                 }
                 if (i + 1 < s.Length && s[i] == '-' && s[i + 1] == '-') {
-                    while (i < s.Length && s[i] != '\n') i++;
+                    while (i < s.Length && s[i] != '\n' && s[i] != '\r') i++;
                     continue;
                 }
                 if (i + 1 < s.Length && s[i] == '/' && s[i + 1] == '*') {

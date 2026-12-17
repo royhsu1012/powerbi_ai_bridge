@@ -58,6 +58,13 @@ public class VerdictTests {
         Assert.Equal(codes[0], DataGuard.Pseudonym("alpha"));
     }
 
+    /// <summary>列數上限：註解裡的字不能讓明細查詢拿到彙總的額度。</summary>
+    [Fact]
+    public void CommentDoesNotMakeAQueryAggregate() {
+        Assert.True(DataGuard.IsAggregateQuery("""EVALUATE ROW("n", SUM('Sales'[amount]))"""));
+        Assert.False(DataGuard.IsAggregateQuery("""/* EVALUATE ROW(SUM( */ EVALUATE FILTER('Sales', TRUE())"""));
+    }
+
     [Fact]
     public void EngineErrorDoesNotCarryValues() {
         string query = """EVALUATE ROW("n", COUNTROWS(FILTER('probe', VALUE('probe'[probe_pid]) > 0)))""";

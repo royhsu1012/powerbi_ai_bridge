@@ -88,6 +88,14 @@ udf-result-in-union	blocked
 udf-named-like-builtin	blocked
 udf-counting	allowed
 udf-aggregate-argument	allowed
+comment-names-a-counting-function	blocked
+comment-after-banned-function	blocked
+comment-after-union	blocked
+comment-after-unknown-function	blocked
+comment-ends-at-carriage-return	blocked
+comment-marks-inside-text	blocked
+comment-marks-inside-a-name	blocked
+comment-around-counting	allowed
 live-dmv-partitions	blocked
 live-dmv-members	blocked
 live-dmv-sessions	blocked

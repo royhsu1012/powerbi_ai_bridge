@@ -245,6 +245,35 @@ namespace PBIBridgeCSharp {
             }
 
             /// <summary>
+            /// 把 start 到 end 之間的註解換成等長的空白，字串常值、'引號名稱'、[中括號名稱] 裡面的不動。
+            /// 之後的掃描只看換過的文字：往回找函式名稱時，才不會把註解裡的字當成函式，也不會被註解隔開而漏認。
+            /// 單行註解到 CR 或 LF 為止，兩個引擎都認。只認 LF 的話，CR 後面的內容引擎會執行、掃描卻看不到。
+            /// </summary>
+            static void BlankComments(char[] s, int start, int end) {
+                for (int i = start; i < end; ) {
+                    char c = s[i];
+                    if (c == '"' || c == '\'' || c == '[') {
+                        char close = c == '[' ? ']' : c;
+                        int j = i + 1;
+                        while (j < end && !(s[j] == close && !(j + 1 < end && s[j + 1] == close))) j += s[j] == close ? 2 : 1;
+                        i = j < end ? j + 1 : c == '[' ? i + 1 : end;      // 沒收尾的 [ 當成普通字元，和掃描時一致
+                        continue;
+                    }
+                    char next = i + 1 < end ? s[i + 1] : '\0';
+                    int stop = i;
+                    if (c == '/' && next == '*') {
+                        stop = i + 2;
+                        while (stop < end && !(s[stop] == '*' && stop + 1 < end && s[stop + 1] == '/')) stop++;
+                        stop = Math.Min(stop + 2, end);
+                    } else if ((c == '/' && next == '/') || (c == '-' && next == '-')) {
+                        while (stop < end && s[stop] != '\r' && s[stop] != '\n') stop++;
+                    }
+                    if (stop == i) { i++; continue; }
+                    while (i < stop) s[i++] = ' ';
+                }
+            }
+
+            /// <summary>
             /// 掃過 DAX 文字。字串常值、註解都跳過 —— 裡頭的括號會打亂堆疊，而堆疊一亂，
             /// 「這個欄位有沒有被聚合包住」的判斷就跟著錯。
             ///
@@ -269,6 +298,9 @@ namespace PBIBridgeCSharp {
                 var cuts = new List<int> { 0 };
                 if (boundaries != null) cuts.AddRange(boundaries.Where(b => b > 0 && b < s.Length).OrderBy(b => b));
                 cuts.Add(s.Length);
+                var text = s.ToCharArray();
+                for (int n = 0; n + 1 < cuts.Count; n++) BlankComments(text, cuts[n], cuts[n + 1]);
+                s = new string(text);
                 for (int n = 0; n + 1 < cuts.Count; n++)
                     ScanSegment(s, cuts[n], cuts[n + 1], cuts[n] >= definitionsFrom, scan);
                 return scan;
@@ -305,15 +337,6 @@ namespace PBIBridgeCSharp {
                         }
                         continue;
                     }
-                    if (c == '/' && i + 1 < end && s[i + 1] == '/') { while (i < end && s[i] != '\n') i++; continue; }
-                    if (c == '-' && i + 1 < end && s[i + 1] == '-') { while (i < end && s[i] != '\n') i++; continue; }
-                    if (c == '/' && i + 1 < end && s[i + 1] == '*') {
-                        i += 2;
-                        while (i + 1 < end && !(s[i] == '*' && s[i + 1] == '/')) i++;
-                        i += 2;
-                        continue;
-                    }
-
                     if (c == '\'') {                                  // 'Table Name'（'' 為跳脫）
                         int j = i + 1;
                         var sb = new System.Text.StringBuilder();
@@ -463,6 +486,9 @@ namespace PBIBridgeCSharp {
             /// 而被誤判成明細，正常的趨勢分析就會被卡在明細的列數上限。
             /// </summary>
             public static bool IsAggregateQuery(string dax) {
+                var text = (dax ?? "").ToCharArray();
+                BlankComments(text, 0, text.Length);
+                dax = new string(text);
                 if (!AggregateShapes.Contains(OuterFunction(dax))) return false;
                 // 字串常值裡的 "SUM(" 不算數
                 string bare = Regex.Replace(dax ?? "", "\"(?:[^\"]|\"\")*\"", "\"\"");
