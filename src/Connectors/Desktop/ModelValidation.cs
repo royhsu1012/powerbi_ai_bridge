@@ -9,35 +9,32 @@ namespace PBIBridgeCSharp {
         // 模型健檢
         // =====================================================================
 
+        /// <summary>
+        /// 給 AI 看的錯誤訊息。引擎會把資料內容寫進訊息（型別轉換失敗時就是那個值），
+        /// 所以引號裡只留公式自己寫的與模型裡的名稱，和查詢錯誤用同一套遮蔽。
+        /// </summary>
+        public static string ShownError(string message, string? expression, DataGuard.Derivations names) =>
+            DataGuard.RedactError(message, expression, names);
+
         public static object ValidateModel(Model model) {
             var userTables = model.Tables
                 .Where(t => !t.Name.StartsWith("LocalDateTable_") && !t.Name.StartsWith("DateTableTemplate_"))
                 .ToList();
 
             // 一次收集所有 DAX 文字，供「未被引用」的比對使用
-            var allExpressions = new List<string>();
-            foreach (var t in model.Tables) {
-                allExpressions.AddRange(t.Measures.Select(m => m.Expression ?? ""));
-                allExpressions.AddRange(t.Columns.OfType<CalculatedColumn>().Select(c => c.Expression ?? ""));
-                allExpressions.AddRange(t.Partitions.Where(p => p.Source is CalculatedPartitionSource)
-                                                    .Select(p => ((CalculatedPartitionSource)p.Source).Expression ?? ""));
-                if (t.CalculationGroup != null)
-                    allExpressions.AddRange(t.CalculationGroup.CalculationItems.Select(ci => ci.Expression ?? ""));
-            }
-            foreach (var r in model.Roles)
-                allExpressions.AddRange(r.TablePermissions.Select(tp => tp.FilterExpression ?? ""));
-            string daxBlob = string.Join("\n", allExpressions);
+            string daxBlob = string.Join("\n", ModelDax.Slots(model).Select(s => s.Expression));
 
             // ① 引擎回報的錯誤 —— 這是「公式壞掉」最權威的訊號
             var brokenObjects = new List<object>();
+            var names = DerivationLoader.FromModel(model);
             foreach (var t in model.Tables) {
                 foreach (var m in t.Measures.Where(m => !string.IsNullOrEmpty(m.ErrorMessage)))
-                    brokenObjects.Add(new { Object = $"'{t.Name}'[{m.Name}]", Kind = "Measure", Error = m.ErrorMessage });
+                    brokenObjects.Add(new { Object = $"'{t.Name}'[{m.Name}]", Kind = "Measure", Error = ShownError(m.ErrorMessage, m.Expression, names) });
                 foreach (var c in t.Columns.OfType<CalculatedColumn>().Where(c => !string.IsNullOrEmpty(c.ErrorMessage)))
-                    brokenObjects.Add(new { Object = $"'{t.Name}'[{c.Name}]", Kind = "CalculatedColumn", Error = c.ErrorMessage });
+                    brokenObjects.Add(new { Object = $"'{t.Name}'[{c.Name}]", Kind = "CalculatedColumn", Error = ShownError(c.ErrorMessage, c.Expression, names) });
                 if (t.CalculationGroup != null)
                     foreach (var ci in t.CalculationGroup.CalculationItems.Where(ci => !string.IsNullOrEmpty(ci.ErrorMessage)))
-                        brokenObjects.Add(new { Object = $"'{t.Name}'::{ci.Name}", Kind = "CalculationItem", Error = ci.ErrorMessage });
+                        brokenObjects.Add(new { Object = $"'{t.Name}'::{ci.Name}", Kind = "CalculationItem", Error = ShownError(ci.ErrorMessage, ci.Expression, names) });
             }
 
             var rels = model.Relationships.OfType<SingleColumnRelationship>().ToList();
@@ -84,6 +81,8 @@ namespace PBIBridgeCSharp {
                 $"{r.FromTable.Name}|{r.FromColumn.Name}", $"{r.ToTable.Name}|{r.ToColumn.Name}" }));
             var usedBySort = new HashSet<string>(model.Tables.SelectMany(t =>
                 t.Columns.Where(c => c.SortByColumn != null).Select(c => $"{t.Name}|{c.SortByColumn.Name}")));
+            var usedByHierarchy = new HashSet<string>(model.Tables.SelectMany(t =>
+                t.Hierarchies.SelectMany(h => h.Levels).Where(l => l.Column != null).Select(l => $"{t.Name}|{l.Column.Name}")));
 
             var possiblyUnused = new List<string>();
             foreach (var t in userTables) {
@@ -91,8 +90,8 @@ namespace PBIBridgeCSharp {
                 foreach (var c in t.Columns) {
                     if (c.Type == ColumnType.RowNumber || c.IsHidden) continue;
                     string key = $"{t.Name}|{c.Name}";
-                    if (usedByRelationship.Contains(key) || usedBySort.Contains(key)) continue;
-                    if (daxBlob.Contains($"[{c.Name}]")) continue;
+                    if (usedByRelationship.Contains(key) || usedBySort.Contains(key) || usedByHierarchy.Contains(key)) continue;
+                    if (daxBlob.Contains(DaxRename.QuoteName(c.Name), StringComparison.OrdinalIgnoreCase)) continue;
                     possiblyUnused.Add($"'{t.Name}'[{c.Name}]");
                 }
             }

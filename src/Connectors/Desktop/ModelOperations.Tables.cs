@@ -135,6 +135,24 @@ namespace PBIBridgeCSharp {
             var col   = FindColumn(table, req.ColumnName);
             var changed = new List<string>();
 
+            // 先檢查完再動手：批次設成「失敗也繼續」時，改到一半的內容會跟著存進去
+            var sortBy = string.IsNullOrEmpty(req.SortByColumn) ? null : FindColumn(table, req.SortByColumn);
+            AggregateFunction? summarizeBy = req.SummarizeBy?.ToLower() switch {
+                null            => null,
+                "none"          => AggregateFunction.None,
+                "default"       => AggregateFunction.Default,
+                "sum"           => AggregateFunction.Sum,
+                "min"           => AggregateFunction.Min,
+                "max"           => AggregateFunction.Max,
+                "count"         => AggregateFunction.Count,
+                "average"       => AggregateFunction.Average,
+                "distinctcount" => AggregateFunction.DistinctCount,
+                _ => throw new OpException($"❌ 不支援的 SummarizeBy: {req.SummarizeBy}")
+            };
+            if (req.DataType != null && col is not CalculatedColumn)
+                throw new OpException("❌ 只有計算資料行能改資料類型；來源資料行的類型由 Power Query 決定，請改 M 腳本");
+            var dataType = ParseDataType(req.DataType ?? "");
+
             if (req.FormatString  != null) { col.FormatString  = req.FormatString;  changed.Add("FormatString"); }
             if (req.DisplayFolder != null) { col.DisplayFolder = req.DisplayFolder; changed.Add("DisplayFolder"); }
             if (req.Description   != null) { col.Description   = req.Description;   changed.Add("Description"); }
@@ -142,29 +160,15 @@ namespace PBIBridgeCSharp {
             if (req.IsHidden.HasValue)     { col.IsHidden      = req.IsHidden.Value; changed.Add("IsHidden"); }
 
             if (req.SortByColumn != null) {
-                col.SortByColumn = req.SortByColumn == ""
-                    ? null
-                    : FindColumn(table, req.SortByColumn);
+                col.SortByColumn = sortBy;
                 changed.Add("SortByColumn");
             }
             if (req.SummarizeBy != null) {
-                col.SummarizeBy = req.SummarizeBy.ToLower() switch {
-                    "none"          => AggregateFunction.None,
-                    "default"       => AggregateFunction.Default,
-                    "sum"           => AggregateFunction.Sum,
-                    "min"           => AggregateFunction.Min,
-                    "max"           => AggregateFunction.Max,
-                    "count"         => AggregateFunction.Count,
-                    "average"       => AggregateFunction.Average,
-                    "distinctcount" => AggregateFunction.DistinctCount,
-                    _ => throw new OpException($"❌ 不支援的 SummarizeBy: {req.SummarizeBy}")
-                };
+                col.SummarizeBy = summarizeBy!.Value;
                 changed.Add("SummarizeBy");
             }
             if (req.DataType != null) {
-                if (col is not CalculatedColumn)
-                    throw new OpException("❌ 只有計算資料行能改資料類型；來源資料行的類型由 Power Query 決定，請改 M 腳本");
-                col.DataType = ParseDataType(req.DataType);
+                col.DataType = dataType;
                 changed.Add("DataType");
             }
 

@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.csproj" />
+    <ProjectReference Include="..\..\src\Connectors\Desktop\Desktop.csproj" />
     <None Update="verdicts.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

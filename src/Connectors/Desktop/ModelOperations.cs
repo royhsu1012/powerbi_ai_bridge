@@ -19,8 +19,8 @@ namespace PBIBridgeCSharp {
             string verb;
             if (existing != null) {
                 if (!string.IsNullOrWhiteSpace(req.Expression)) existing.Expression = req.Expression;
-                if (!string.IsNullOrEmpty(req.FormatString))  existing.FormatString  = req.FormatString;
-                if (!string.IsNullOrEmpty(req.Description))   existing.Description   = req.Description;
+                if (req.FormatString  != null)                existing.FormatString  = req.FormatString;
+                if (req.Description   != null)                existing.Description   = req.Description;
                 if (req.DisplayFolder != null)                existing.DisplayFolder = req.DisplayFolder;
                 if (req.IsHidden.HasValue)                    existing.IsHidden      = req.IsHidden.Value;
                 verb = "已覆蓋更新";
@@ -53,9 +53,10 @@ namespace PBIBridgeCSharp {
             var measure = fromTable.Measures.Find(req.MeasureName)
                           ?? throw new OpException($"找不到量值: {req.MeasureName}", 404);
 
-            string expr = measure.Expression, fmt = measure.FormatString,
-                   desc = measure.Description, folder = measure.DisplayFolder;
-            bool hidden = measure.IsHidden;
+            // 整個複製，動態格式、明細資料列、KPI 與註記才不會掉。識別碼不能跟著走，搬移後的是新物件
+            var moved = measure.Clone();
+            moved.LineageTag = null;
+            moved.SourceLineageTag = null;
 
             // 目標表格不存在時，自動建立一張「量值專用表」（單一隱藏欄位的空殼表）
             var toTable = model.Tables.Find(req.ToTable);
@@ -65,10 +66,7 @@ namespace PBIBridgeCSharp {
             }
 
             fromTable.Measures.Remove(measure);
-            toTable.Measures.Add(new Measure {
-                Name = req.MeasureName, Expression = expr, FormatString = fmt,
-                Description = desc, DisplayFolder = folder, IsHidden = hidden
-            });
+            toTable.Measures.Add(moved);
             return $"量值 [{req.MeasureName}] 已搬移：'{req.FromTable}' → '{req.ToTable}'";
         }
 

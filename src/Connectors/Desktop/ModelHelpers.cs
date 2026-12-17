@@ -22,7 +22,8 @@ namespace PBIBridgeCSharp {
             "bool" or "boolean"   => DataType.Boolean,
             "date" or "datetime"  => DataType.DateTime,
             "binary"              => DataType.Binary,
-            _                     => DataType.String
+            ""                    => DataType.String,
+            _ => throw new OpException($"❌ 不支援的資料類型: {s}（可用 text / int / decimal / currency / bool / date / binary）")
         };
         }
 }

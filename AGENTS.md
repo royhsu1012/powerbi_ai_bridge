@@ -114,7 +114,12 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 
 ## 7. 用到才讀
 
-開始做之前先把對應的那一份讀完，裡面是實際踩過的坑。
+開始做之前先讀對應的那一份，裡面是實際踩過的坑。超過 5,000 字元的先列標題，只讀用得到的那幾節。查錯誤時用錯誤訊息裡的字搜尋，不要整份讀：
+
+```powershell
+Select-String docs\data-protection.md -Pattern '^#' -Encoding UTF8 | ForEach-Object { "$($_.LineNumber) $($_.Line)" }
+Select-String docs\troubleshooting.md -Pattern '409' -Encoding UTF8 | ForEach-Object Line
+```
 
 | 要做的事 | 先讀 |
 |---|---|

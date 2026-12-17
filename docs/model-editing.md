@@ -183,6 +183,8 @@ TOM 的 `SaveChanges()` 只改 Power BI Desktop **記憶體中**的模型。畫�
 - 覆寫既有量值前，先用 `Get-PbiMeasures` 把**原本的公式記下來**，並在回報中附上
 - 請使用者動 M 之前，先 `Get-PbiMQuery <表名> -Label <標籤>` 留一份 `.pq`
 - 刪除量值、資料表、資料行（`Remove-PbiMeasure` / `Remove-PbiTable` / `Remove-PbiColumn`）無法復原，執行前先向使用者確認
+- **改名會改寫哪些地方**：量值（含動態格式、明細資料列、KPI）、計算資料行、計算表、計算項目、安全性規則與使用者定義函式。
+  字串、註解、別的名稱裡剛好有同一個字時不會動。沒寫資料表的 `[名稱]` 如果也可能是別張表的同名欄位，會照上下文判斷，所以還是要看清單
 - **改名一律先 `-DryRun`**：`Rename-PbiObject` 會改寫全模型的 DAX 引用，先看過 `rewrites` 清單確認沒誤改
 
 ### 快照是每個模型各自獨立的

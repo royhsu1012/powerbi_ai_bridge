@@ -37,7 +37,7 @@
 | 儀表板 | `PowerBI_Visualizer.html` | `src/Console/` | 4 |
 | API 說明 | `API_Documentation.html`，手寫 | 由操作目錄產生 | 1 |
 | 啟動檔 | `PBI AI Bridge.bat`、`tools/launcher-text.txt` | `installer/` | 4 |
-| 離線測試 | `tests/Core.Tests/` | 不變，另加連接器與內容包的測試 | 1、2 |
+| 離線測試 | `tests/Core.Tests/`，寫入、改名與模型健檢的測試在 `Desktop/` | 不變，另加內容包的測試 | 2 |
 | 實機測試 | `tools/Test-DataGuard.ps1` | `tests/live/` | 4 |
 
 主機專案留在 `pbibridge_csharp/` 到階段 4，因為啟動檔與打包腳本依賴這個路徑，和安裝程式一起換只需要改一次。

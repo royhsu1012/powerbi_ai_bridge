@@ -40,9 +40,11 @@ PBI_AI_Bridge/
 ├── src/Core/                      ← 不依賴 Power BI 與網頁的部分（不准引用 TOM、ADOMD、ASP.NET，測試會檢查）
 │   ├── Guard/                     ← 資料保護的判定：DataGuard.cs（等級、代號）與 .Scan／.Derivations／.Policy／.Checks、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
 │   │                                （內建 DAX 函式清單，Power BI 出新函式要補）。改這裡的 PR 需要使用者的標籤
-│   └── Operations/                ← 請求的型別、連接層的介面與執行結果
-├── src/Connectors/Desktop/        ← 連接執行中的 Power BI Desktop：找實例、讀寫模型、執行查詢、模型健檢
-├── tests/Core.Tests/              ← 離線測試，不需要服務與 Power BI。verdicts.txt 是每個保護案例的判定，只能變嚴
+│   └── Operations/                ← 請求的型別、連接層的介面與執行結果，以及改名時改寫 DAX 引用（DaxRename.cs）
+├── src/Connectors/Desktop/        ← 連接執行中的 Power BI Desktop：找實例、讀寫模型、執行查詢、模型健檢。
+│                                    模型裡多了一種放 DAX 的地方時加進 ModelDax.cs，改名與健檢都靠它
+├── tests/Core.Tests/              ← 離線測試，不需要服務與 Power BI。verdicts.txt 是每個保護案例的判定，只能變嚴。
+│                                    Desktop/ 用記憶體裡的假模型測寫入、改名與健檢，改寫入動作時先在這裡加案例
 ├── pbibridge_csharp/              ← C# 橋接服務（主機）
 │   ├── Program.cs                 ← 只有啟動與組裝
 │   ├── Endpoints/                 ← API 端點，一段一檔；ConnectorCalls.cs 把連接層的結果轉成 HTTP 回應
