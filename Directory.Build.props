@@ -1,0 +1,12 @@
+<Project>
+  <!-- 還原套件時連間接帶入的套件一起檢查已知弱點。
+       只有守門檢查（GuardCheck）與 CI 會因此失敗：使用者的啟動檔不能因為今天公布了一個弱點就突然編譯不過。 -->
+  <PropertyGroup>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'GuardCheck' Or '$(GITHUB_ACTIONS)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

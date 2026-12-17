@@ -56,7 +56,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 | Windows 10 / 11 | 只支援 Windows |
 | Power BI Desktop | 要開著至少一份檔案才有東西可以連 |
 | .NET SDK 8 以上 | 沒有的話，啟動檔會問你要不要安裝（約 210 MB，可能要系統管理員權限）。只裝 Runtime 不夠 |
-| 網路 | 只有第一次需要，從 nuget.org 下載約 17 MB 的套件 |
+| 網路 | 只有第一次需要，從 nuget.org 下載約 53 MB 的套件 |
 | AI 代理 | 任何能執行 PowerShell 的代理，見[第 5 節](#5-跟-ai-協作) |
 
 ### 步驟
@@ -87,12 +87,18 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 
 | 套件 | 版本 | 大小 |
 |---|---|---|
-| Microsoft.AnalysisServices.NetCore.retail.amd64 | 19.82.0 | 6.2 MB |
-| Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64 | 19.82.0 | 1.9 MB |
+| Microsoft.AnalysisServices | 19.120.4 | 19.8 MB |
+| Microsoft.AnalysisServices.AdomdClient | 19.120.4 | 5.9 MB |
 | System.Management | 8.0.0 | 0.8 MB |
-| Microsoft.Identity.Client | 4.56.0 | 7.7 MB |
+| Microsoft.Identity.Client.NativeInterop | 0.20.4 | 20.2 MB |
+| Microsoft.Identity.Client | 4.83.3 | 4.4 MB |
+| System.Reflection.Metadata | 1.6.0 | 0.9 MB |
 | System.CodeDom | 8.0.0 | 0.5 MB |
-| Microsoft.IdentityModel.Abstractions | 6.22.0 | 0.1 MB |
+| System.Diagnostics.DiagnosticSource | 6.0.1 | 0.4 MB |
+| System.ValueTuple | 4.5.0 | 0.2 MB |
+| Microsoft.IdentityModel.Abstractions | 8.14.0 | 0.1 MB |
+| Microsoft.Identity.Client.Broker | 4.83.3 | 0.1 MB |
+| System.Runtime.CompilerServices.Unsafe | 6.0.0 | 0.1 MB |
 
 來源是 `https://api.nuget.org/v3/index.json`，存進 `%USERPROFILE%\.nuget\packages`，之後不再下載。只裝了 .NET 9 或 10 SDK 的電腦，還會多下載 .NET 8 的參考套件。
 

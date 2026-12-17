@@ -52,7 +52,7 @@ R_WARN|注意
 R_MISSING|找不到
 R_PROBLEM|有問題
 R_CREATED|第一次使用，已從範本建立
-R_FIRST|第一次使用，需要下載
+R_FIRST|需要下載
 R_CACHED|這台電腦已經有了，直接沿用
 R_UPTODATE|已是最新
 R_BUILD|需要編譯，大約 30 秒
@@ -155,8 +155,8 @@ CONFIG_FAIL|
 
 # ── [4/5] 相依套件 ───────────────────────────────────────────────────────────
 LIBS_ABOUT|
-LIBS_ABOUT|      需要從 nuget.org 下載 6 個套件，共約 17 MB。
-LIBS_ABOUT|      它們是微軟的 Analysis Services 用戶端程式庫，只需要下載這一次。
+LIBS_ABOUT|      需要從 nuget.org 下載 12 個套件，共約 53 MB。
+LIBS_ABOUT|      它們是微軟的 Analysis Services 用戶端程式庫，每個版本只需要下載一次。
 LIBS_ABOUT|
 ASK_LIBS|　　　現在下載嗎？[Y/N]
 

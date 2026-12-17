@@ -37,6 +37,9 @@ set "BIN=%PROJECT%\bin\Release\net8.0"
 set "DLL=%BIN%\pbibridge_csharp.dll"
 set "STAMP=%BIN%\build.stamp"
 set "URL=http://localhost:5500/"
+rem The version of Microsoft.AnalysisServices in src\Connectors\Desktop\Desktop.csproj.
+rem tools\Test-BridgeClient.ps1 fails when the two differ.
+set "LIBVER=19.120.4"
 set "SDKLIST=%TEMP%\pbi_bridge_sdks.txt"
 set "TEXT=%ROOT%tools\launcher-text.txt"
 rem dotnet prints a long welcome and telemetry notice the first time after an
@@ -108,6 +111,9 @@ rem === [4/5] libraries ========================================================
 :STEP_LIBS
 call :SAYN STEP4
 if not exist "%ASSETS%" goto LIBS_NEED
+rem After an update the old restore result is still there, for the old version.
+findstr /l /c:"Microsoft.AnalysisServices/%LIBVER%" "%ASSETS%" >nul
+if errorlevel 1 goto LIBS_NEED
 call :SAY R_OK
 goto LIBS_OK
 
@@ -117,7 +123,9 @@ rem this computer's NuGet cache (another copy fetched them). Restore is then
 rem instant and offline - so do not ask about a download that will not happen.
 set "NUGET_ROOT=%USERPROFILE%\.nuget\packages"
 if defined NUGET_PACKAGES set "NUGET_ROOT=%NUGET_PACKAGES%"
-if exist "%NUGET_ROOT%\microsoft.analysisservices.netcore.retail.amd64" goto LIBS_CACHED
+if not exist "%NUGET_ROOT%\microsoft.analysisservices\%LIBVER%" goto LIBS_ASK
+if exist "%NUGET_ROOT%\microsoft.analysisservices.adomdclient\%LIBVER%" goto LIBS_CACHED
+:LIBS_ASK
 
 call :SAY R_FIRST
 call :SAY LIBS_ABOUT

@@ -216,6 +216,19 @@ if (Test-Path -LiteralPath $template) {
     }
 }
 
+# 套件的版本寫在三個地方：專案檔（真正生效的）、啟動檔（判斷要不要下載）、說明書（給 IT 放行用）。
+# 啟動檔沒跟著改，升級之後會說「已經下載過」；說明書沒跟著改，IT 放行的是舊的套件。
+$desktopProj = Join-Path $root 'src\Connectors\Desktop\Desktop.csproj'
+if (Test-Path -LiteralPath $desktopProj) {
+    $packages = @([regex]::Matches((Get-Content -LiteralPath $desktopProj -Raw -Encoding UTF8), '<PackageReference Include="([^"]+)" Version="([^"]+)"'))
+    $amo      = @($packages | Where-Object { $_.Groups[1].Value -eq 'Microsoft.AnalysisServices' } | ForEach-Object { $_.Groups[2].Value })
+    $libver   = [regex]::Match($batText, '(?m)^set "LIBVER=([^"]+)"').Groups[1].Value
+    Check "套件版本：啟動檔和專案檔一致（$libver）" ($amo.Count -eq 1 -and $amo[0] -eq $libver) "專案檔是 $($amo -join '、')，啟動檔的 LIBVER 是 $libver"
+    $manual   = Get-Content -LiteralPath (Join-Path $root 'docs\manual.md') -Raw -Encoding UTF8
+    $unlisted = @($packages | Where-Object { -not $manual.Contains("| $($_.Groups[1].Value) | $($_.Groups[2].Value) |") } | ForEach-Object { $_.Groups[1].Value })
+    Check "套件版本：說明書的放行清單和專案檔一致（$($packages.Count) 個）" ($packages.Count -gt 0 -and $unlisted.Count -eq 0) "說明書沒有或版本不同：$($unlisted -join '、')"
+}
+
 # AGENTS.md 是所有代理共用的規範，每次對話都會載入，所以有上限；其餘章節在 docs\ 讓 AI 用到才讀。
 # 指過去的路徑不能是斷的，否則那一類工作的規範等於不存在。
 # 位元組上限是 Antigravity 的：規則檔超過 24,000 位元組的部分會被截掉，後面的規則就等於沒有。
