@@ -1,7 +1,7 @@
 # PBI AI Bridge — Claude Code 工作規範
 
 > **開發這個工具本身時**（改服務、腳本、hook、測試或文件）：先讀 `docs/plan/workflow.md`，再讀目前階段的開工指示
-> （`docs/plan/phase-N-kickoff.md`，現在是 `phase-0-kickoff.md`）。只是用這個工具處理 Power BI 檔案時不用讀。
+> （`docs/plan/phase-N-kickoff.md`；沒有這個檔案代表在兩個階段之間，先問使用者要做什麼）。只是用這個工具處理 Power BI 檔案時不用讀。
 
 > 這份文件會在每次新 session 自動載入。開始任何 Power BI 工作前先讀完本節。
 
@@ -604,7 +604,7 @@ Port 每次開啟都不同，所以那些快照**只在這次開啟期間找得�
 
 ## 🧱 這個資料夾裡要記得的事
 
-完整的專案結構在 README 第 12 節與 `docs\service-development.md`。平常要記得的只有這幾件：
+完整的專案結構在 `docs\service-development.md`。平常要記得的只有這幾件：
 
 - `tools\*.ps1` 與 `.claude\hooks\*.ps1` 必須保留 **UTF-8 BOM**；`PBI AI Bridge.bat` 只能有 ASCII 字元、行尾必須是 CRLF（不要用 `sed` 改它）；它畫面上的中文在 `tools\launcher-text.txt`，改文字改那份
 - `%LOCALAPPDATA%\PBI_AI_Bridge\`（API 金鑰與每個模型的保護設定）**整個資料夾都不要讀寫** —— 指令列與檔案工具都有規則在擋，但沒被擋到也不要碰

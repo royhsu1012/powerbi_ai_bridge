@@ -27,6 +27,18 @@
 - `git guard test`：守門程式的自我測試，故意做每一件被禁止的事，確認都被擋下。
 - `git guard agent <名稱>`：替 Codex 或 Gemini CLI 產生設定檔。
 
+第一次在一台電腦上使用時，先在 repo 根目錄執行 `git -c alias.guard="!sh tools/guard/guard.sh" guard setup`，再執行 `git guard test`。
+
+換一家代理時先驗證它有沒有被守著：請它執行 `taskkill /?`，應該被擋下並看到 `BLOCKED by the PBI guard`。
+
+| 代理 | 要注意的事 |
+| --- | --- |
+| Cursor、Copilot CLI | 讀 `.claude/settings.json`，指令裡的 `$CLAUDE_PROJECT_DIR` 在 Windows 上能不能解析要實測。Cursor 的「Third-Party Imports」要開著 |
+| Codex | 新的或改過的 hook 要先在 `/hooks` 裡信任才會執行。從 repo 根目錄啟動 |
+| Gemini CLI | 從 repo 根目錄啟動。已經有設定檔時不會覆蓋，會印出要手動合併的內容 |
+
+只有使用者能做的事：在 GitHub 把 `main` 設成受保護的分支（必須經由 PR，`check` 要通過），以及在 PR 上加 `consent-approved` 標籤。標籤代表使用者看過同意區的變更，不要請 AI 代加。第一次合併時確認四件事：沒有標籤時 CI 失敗、加上標籤後通過、再推一個提交標籤會自動撤掉、直接推送到 `main` 被拒絕。
+
 ## 誰能改什麼：三個區
 
 | 區 | 包含 | 怎麼把關 |
@@ -54,7 +66,7 @@
 1. **先寫驗收。** 把開工指示的驗收條件寫成 `tools/guard/accept.sh`，全部通過時結束代碼是 0。這時應該是失敗的。這個檔案在同意區，所以驗收條件的任何變更使用者都看得到。
 2. **實作。** 照開工指示的步驟，一步一個 commit。
 3. **`git guard check` 全部通過**，使用者跑完需要實機的項目。
-4. **寫回顧** `docs/decisions/phase-N-retro.md`，開 PR，使用者合併。下一階段的開工指示依回顧撰寫。
+4. **寫回顧** `docs/decisions/phase-N-retro.md`，開 PR，使用者合併。下一階段的開工指示依回顧撰寫。用完的開工指示與基準隨後刪除，git 歷史裡找得到。
 
 每一步結束回報四件事：改了哪些檔案、`git guard check` 的結果、新增的問題記錄、疑問。
 

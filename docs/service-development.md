@@ -9,8 +9,10 @@
 PBI_AI_Bridge/
 ├── CLAUDE.md                      ← AI 工作規範：每次對話都會載入，只放常駐的規則 —— 加東西之前先想能不能放進 docs\
 ├── AGENTS.md                      ← 其他 AI 代理（Codex / Cursor …）的入口，指向 CLAUDE.md
-├── README.md                      ← 給人看的完整說明（安裝、使用流程、資料保護清單、疑難排解）
+├── README.md                      ← 產品首頁：一頁介紹與快速開始
 ├── docs/                          ← 給 AI 的延伸規範，用到才讀（CLAUDE.md 的「用到才讀的文件」列出什麼時候讀哪一份）
+│   ├── README.md                  ← 文件索引：每份文件寫什麼、什麼時候讀
+│   ├── manual.md                  ← 使用說明書，給人看的完整說明都寫在這裡
 │   ├── power-query.md             ← 讀寫 Power Query（M）的流程
 │   ├── pbip-report-editing.md     ← 直接改 PBIP 報表檔的步驟與踩過的坑
 │   ├── troubleshooting.md         ← 錯誤訊息與狀態碼對照

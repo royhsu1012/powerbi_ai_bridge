@@ -1,7 +1,7 @@
 # PBI AI Bridge — AI 代理工作規範（跨代理通用入口）
 
 > **開發這個工具本身時**（改服務、腳本、hook、測試或文件）：先讀 `docs/plan/workflow.md`，再讀目前階段的開工指示
-> （`docs/plan/phase-N-kickoff.md`，現在是 `phase-0-kickoff.md`）。只是用這個工具處理 Power BI 檔案時不用讀。
+> （`docs/plan/phase-N-kickoff.md`；沒有這個檔案代表在兩個階段之間，先問使用者要做什麼）。只是用這個工具處理 Power BI 檔案時不用讀。
 
 這個工具連接「**AI 代理 ↔ 執行中的 Power BI Desktop**」，透過本地 HTTP 服務（localhost:5500）用 TOM 讀寫記憶體中的資料模型、用 ADOMD 執行 DAX 驗算。
 
@@ -41,7 +41,7 @@
 |---|---|
 | **`CLAUDE.md`** | 常駐的工作規範（Claude Code 自動載入；其他代理請主動讀取）。這是最權威的一份。 |
 | **`docs\*.md`** | 延伸規範，用到才讀：`power-query.md`、`pbip-report-editing.md`、`troubleshooting.md`、`service-development.md`、`pbi-pitfalls.md`。 |
-| **`README.md`** | 給使用者（人）的完整說明：安裝、啟動、設定 AI 能讀哪些欄位、與 AI 協作時使用者要做的事、疑難排解。 |
+| **`docs\manual.md`** | 使用說明書，給使用者（人）看：安裝、啟動、設定 AI 能讀哪些欄位、與 AI 協作時使用者要做的事、疑難排解。 |
 | **`API_Documentation.html`** | 端點總覽。服務開著時也可從 <http://localhost:5500/API_Documentation.html> 開啟。 |
 
 > 這是通用型工具，**不預設綁定任何特定報表或資料模型**。第一次使用請依 `README.md` 的「快速開始」（雙擊 `PBI AI Bridge.bat` 即可）。使用者還沒在儀表板的「資料保護」分頁設定過這份模型時（`(Get-PbiProtection -Raw).configured` 是 `false`），**查資料之前先提醒他花一分鐘設定** —— 預設的通用規則只認得英文欄名。（他說看過了、都不用改的話就不要再提醒：那種情況 `configured` 會一直是 `false`。）

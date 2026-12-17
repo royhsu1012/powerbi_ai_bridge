@@ -226,6 +226,46 @@ if (Test-Path -LiteralPath $claudeMd) {
     Check "CLAUDE.md 指到的 docs\ 文件都存在（$($refs.Count) 份）" ($refs.Count -gt 0 -and $missing.Count -eq 0) "找不到：$($missing -join '、')"
 }
 
+# 文件之間的指路不能斷：刪掉或搬走一份文件時，還指著它的地方要一起改。
+# 檢查三種寫法：Markdown 連結（含頁內的標題錨點）、反引號裡的 docs 路徑、反引號裡只寫檔名的 .md。
+# docs\decisions 是歷史記錄，不檢查；匯出的計畫只放在維護者的電腦，所以略過。
+$docFiles = @('README.md', 'CLAUDE.md', 'AGENTS.md' | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
+$docFiles += @('docs', 'docs\plan' | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ } |
+    ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter *.md -File } | Where-Object { $_.Name -ne 'productization-plan.md' } |
+    ForEach-Object { $_.FullName })
+function Get-HeadingAnchors([string]$Path) {
+    foreach ($line in (Get-Content -LiteralPath $Path -Encoding UTF8)) {
+        if ($line -match '^#+\s+(.+?)\s*$') { (($Matches[1] -replace '[^\w\- ]', '') -replace ' ', '-').ToLowerInvariant() }
+    }
+}
+$knownNames = @($docFiles | ForEach-Object { Split-Path -Leaf $_ }) + @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\decisions') -Filter *.md -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$otherNames = @('GEMINI.md', 'SKILL.md', 'productization-plan.md')      # 別的工具的檔案，以及不進 repo 的計畫
+$broken = @(); $linkCount = 0
+foreach ($file in $docFiles) {
+    $text = Get-Content -LiteralPath $file -Raw -Encoding UTF8
+    $name = $file.Substring($root.Length).TrimStart('\')
+    foreach ($m in [regex]::Matches($text, '\]\((?!https?:)([^)#\s]*)(?:#([^)\s]+))?\)')) {
+        $linkCount++
+        $target = $file
+        if ($m.Groups[1].Value) { $target = Join-Path (Split-Path -Parent $file) ($m.Groups[1].Value -replace '/', '\') }
+        if (-not (Test-Path -LiteralPath $target)) { $broken += "$name → $($m.Groups[1].Value)"; continue }
+        if ($m.Groups[2].Success -and @(Get-HeadingAnchors $target) -notcontains $m.Groups[2].Value) { $broken += "$name → #$($m.Groups[2].Value)" }
+    }
+    foreach ($m in [regex]::Matches($text, '`(docs[\\/][\w\-\\/]+\.md)`')) {
+        $path = $m.Groups[1].Value -replace '/', '\'
+        if ($path -match 'phase-N-|productization-plan') { continue }
+        $linkCount++
+        if (-not (Test-Path -LiteralPath (Join-Path $root $path))) { $broken += "$name → $path" }
+    }
+    foreach ($m in [regex]::Matches($text, '`([\w\-]+\.md)`')) {
+        $leaf = $m.Groups[1].Value
+        if ($leaf -match 'phase-N-' -or $otherNames -contains $leaf) { continue }
+        $linkCount++
+        if ($knownNames -notcontains $leaf) { $broken += "$name → $leaf" }
+    }
+}
+Check "文件之間的連結都指得到（$linkCount 個）" ($linkCount -gt 0 -and $broken.Count -eq 0) "斷掉的：$($broken -join '、')"
+
 # =============================================================================
 # ② 載入橋接函式
 # =============================================================================

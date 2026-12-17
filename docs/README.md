@@ -1,0 +1,34 @@
+# 文件索引
+
+一個事實只寫在一份文件裡，其他地方用連結指過去。新增或刪除文件時更新這一頁。
+
+## 使用這個產品
+
+| 文件 | 內容 |
+|---|---|
+| [manual.md](manual.md) | 使用說明書：安裝、設定、日常使用、運作原理、疑難排解 |
+| [API_Documentation.html](../API_Documentation.html) | API 端點。服務開著時從儀表板右上角開啟 |
+
+## 給 AI 代理的規範
+
+| 文件 | 什麼時候讀 |
+|---|---|
+| [CLAUDE.md](../CLAUDE.md)、[AGENTS.md](../AGENTS.md) | 每次對話自動載入 |
+| [power-query.md](power-query.md) | 讀或改 Power Query（M） |
+| [pbip-report-editing.md](pbip-report-editing.md) | 直接改 PBIP 的報表檔 |
+| [pbi-pitfalls.md](pbi-pitfalls.md) | 寫 DAX、驗算、產生報表檔之前 |
+| [troubleshooting.md](troubleshooting.md) | 遇到看不懂的錯誤或狀態碼 |
+
+## 開發這個產品
+
+| 文件 | 內容 |
+|---|---|
+| [plan/workflow.md](plan/workflow.md) | 開發流程與守門程式。每次開工先讀 |
+| [service-development.md](service-development.md) | 專案結構，以及建置、重啟與測試的規矩 |
+| [plan/upstream-sources.md](plan/upstream-sources.md) | 微軟元件的官方頁面與版本。實作連接器之前讀 |
+| [decisions/problem-log.md](decisions/problem-log.md) | 問題記錄，每一筆都有對應的檢查 |
+| [decisions/plan-change-requests.md](decisions/plan-change-requests.md) | 計畫要改的地方，以及使用者的決定 |
+| [decisions/phase-0-retro.md](decisions/phase-0-retro.md)、[phase0-findings.md](decisions/phase0-findings.md) | 階段 0 的結果，以及還沒處理的發現 |
+| [decisions/loosening-approvals.md](decisions/loosening-approvals.md) | 使用者核准放寬保護的記錄，CI 會讀 |
+
+產品化計畫 `plan/productization-plan.md` 只放在維護者的電腦，不進這個公開的 repo。用完的開工指示與基準在階段結束後刪除，需要時從 git 歷史找。
