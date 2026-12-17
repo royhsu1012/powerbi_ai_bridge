@@ -27,6 +27,7 @@
 |---|---|
 | [plan/workflow.md](plan/workflow.md) | 開發流程與守門程式。每次開工先讀 |
 | [service-development.md](service-development.md) | 專案結構，以及建置、重啟與測試的規矩 |
+| [plan/owner-todo.md](plan/owner-todo.md) | 等使用者處理的事：實機測試、GitHub、待決定 |
 | [plan/structure.md](plan/structure.md) | 每個模組、內容包與套件的位置，現在與最終，以及要優化的地方 |
 | [plan/upstream-sources.md](plan/upstream-sources.md) | 微軟元件的官方頁面與版本。實作連接器之前讀 |
 | [decisions/problem-log.md](decisions/problem-log.md) | 問題記錄，每一筆都有對應的檢查 |
