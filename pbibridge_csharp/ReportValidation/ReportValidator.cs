@@ -3,7 +3,6 @@ using Microsoft.AnalysisServices.Tabular;
 using JsonDocument  = System.Text.Json.JsonDocument;
 using JsonElement   = System.Text.Json.JsonElement;
 using JsonValueKind = System.Text.Json.JsonValueKind;
-using static PBIBridgeCSharp.ModelOperations;
 
 namespace PBIBridgeCSharp {
 

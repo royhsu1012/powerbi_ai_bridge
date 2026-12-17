@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.AnalysisServices.Tabular;
 using static PBIBridgeCSharp.ModelOperations;
 
 namespace PBIBridgeCSharp {

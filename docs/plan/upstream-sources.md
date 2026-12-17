@@ -37,6 +37,25 @@ Skills for Fabric 那一列讀到的版本最舊，階段 1 做代理包之前�
 
 還沒驗證的事：各家在 Windows 上把輸入交給 PowerShell 的方式；Cursor 與 Copilot CLI 讀 `.claude/settings.json` 時，指令裡的 `$CLAUDE_PROJECT_DIR` 能不能解析。準備階段實跑時確認，並更新這張表。
 
+## 執行環境與套件的來源
+
+| 項目 | 官方頁面 | 讀到的日期 | 依賴的事實 |
+| --- | --- | --- | --- |
+| .NET 支援期限 | https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core | 2026-12-18 | .NET 8 在 2026-11-10 停止支援。.NET 10 是唯一支援中的 LTS，到 2028-11-14 |
+| TOM 與 ADOMD，現在用的 | https://www.nuget.org/packages/Microsoft.AnalysisServices.NetCore.retail.amd64 、https://www.nuget.org/packages/Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64 | 2026-12-18 | 已淘汰，頁面寫不再維護，最後一版是 2024-07-02 的 19.84.1 |
+| TOM 與 ADOMD，要換成的 | https://www.nuget.org/packages/Microsoft.AnalysisServices 、https://www.nuget.org/packages/Microsoft.AnalysisServices.AdomdClient | 2026-12-18 | 19.120.4，2026-12-10 更新。直接支援 .NET 6 與 .NET Framework 4.7.2，.NET 10 是推算相容，要實測 |
+| MCP 的 C# SDK | https://www.nuget.org/packages/ModelContextProtocol | 2026-12-18 | 2.4.1，支援 .NET 8、9、10 |
+
+各家代理怎麼載入規範檔，2026-12-18 讀到：
+
+| 代理 | 官方頁面 | 依賴的事實 |
+| --- | --- | --- |
+| Claude Code | https://code.claude.com/docs/en/memory | `CLAUDE.md` 用 `@AGENTS.md` 引用。沒有 `CLAUDE.md` 時才會自己讀 `AGENTS.md` |
+| Codex | https://learn.chatgpt.com/docs/agent-configuration/agents-md | 從 repo 根目錄自動讀 `AGENTS.md`，預設上限 32 KiB |
+| Copilot CLI | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions | 自動讀 `AGENTS.md`，也會讀 `CLAUDE.md`，相同的內容會去掉重複 |
+| Antigravity | https://antigravity.google/docs/rules-workflows | 自動讀 `AGENTS.md`，每個檔案上限 24,000 位元組，超過的部分會被截掉 |
+| Gemini CLI | https://geminicli.com/docs/cli/gemini-md/ | 預設只讀 `GEMINI.md`，用 `context.fileName` 改。頁面說它已由 Antigravity CLI 取代 |
+
 ## 還沒有官方頁面的項目
 
 | 事實 | 目前的來源 | 讀到的版本日期 | 待辦 |

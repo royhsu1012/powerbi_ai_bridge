@@ -1,0 +1,90 @@
+# 模組、套件與位置
+
+每個模組現在在哪裡、最後要放哪裡、哪一個階段搬，以及它用到的套件。搬動或新增模組時更新這一頁。
+
+盤點日期：2026-12-18。
+
+## 分層
+
+相依只往內：介面與連接器引用核心，彼此不互相引用。內容包只有資料與文字，不放程式。
+
+| 層 | 放什麼 | 最終位置 |
+|---|---|---|
+| 核心 | 資料保護、操作的定義、確認與稽核的規則。不引用 TOM、ASP.NET、Windows 視窗 | `src/Core/` |
+| 連接器 | 連到模型所在的地方，一個來源一個資料夾 | `src/Connectors/` |
+| 介面 | 讓外部呼叫的入口 | `src/Surfaces/` |
+| 主機與控制台 | 組裝、確認視窗、啟動、儀表板 | `src/Host/`、`src/Console/` |
+| 內容包 | 風格、保護政策、健檢規則、代理設定。使用者可以替換 | `packs/` |
+
+## 模組
+
+| 模組 | 現在的位置 | 最終位置 | 階段 |
+|---|---|---|---|
+| 資料保護引擎 | `src/Core/Guard/` | 不變 | 0，完成 |
+| 請求與回應的型別 | `src/Core/Operations/` | 不變，加上操作目錄 | 1 |
+| 連接 Power BI Desktop | `src/Connectors/Desktop/` | 不變 | 0，完成 |
+| HTTP 端點 | `pbibridge_csharp/Endpoints/` | `src/Surfaces/Http/` | 4 |
+| 給 AI 的 MCP 工具 | 無 | `src/Surfaces/Mcp/` | 1 |
+| PowerShell 指令 | `tools/PBI-Bridge.ps1` | `src/Surfaces/PowerShell/`，只維持相容 | 1 之後凍結，4 搬 |
+| 等級解析與通用規則 | `pbibridge_csharp/Stores/ProtectionStore.cs`、`appsettings.json` | `src/Core/Policy/`，規則內容移到政策包 | 2 |
+| 確認的規則 | `pbibridge_csharp/Approval/` | 規則在 `src/Core/Approval/`，視窗在 `src/Host/` | 2 |
+| 報表風格 | `pbibridge_csharp/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包 | 2 |
+| 模型健檢 | `src/Connectors/Desktop/ModelValidation.cs` | 檢查項目移到規則包 | 2 |
+| 報表健檢 | `pbibridge_csharp/ReportValidation/` | `src/Connectors/Pbip/` 與規則包 | 2、3 |
+| 快照、稽核 | `Endpoints/Snapshots.cs`、`DataGuard.Audit` | `src/Core/Snapshot/`、`src/Core/Audit/` | 1 |
+| 存檔 | `pbibridge_csharp/Save/` | `src/Host/`，接上 Desktop Bridge 之後只當退路 | 3 |
+| 啟動與組裝 | `pbibridge_csharp/Program.cs` | `src/Host/` | 4 |
+| 儀表板 | `PowerBI_Visualizer.html` | `src/Console/` | 4 |
+| API 說明 | `API_Documentation.html`，手寫 | 由操作目錄產生 | 1 |
+| 啟動檔 | `PBI AI Bridge.bat`、`tools/launcher-text.txt` | `installer/` | 4 |
+| 離線測試 | `tests/Core.Tests/` | 不變，另加連接器與內容包的測試 | 1、2 |
+| 實機測試 | `tools/Test-DataGuard.ps1` | `tests/live/` | 4 |
+
+主機專案留在 `pbibridge_csharp/` 到階段 4，因為啟動檔與打包腳本依賴這個路徑，和安裝程式一起換只需要改一次。
+
+## 內容包
+
+| 種類 | 現在的內容在哪裡 | 最終位置 | 階段 |
+|---|---|---|---|
+| 政策包 | `appsettings.template.json` 的欄名樣式，只認得英文 | `packs/policy.default/`、`packs/policy.zh-tw/` | 2 |
+| 規則包 | 健檢的檢查項目，寫在程式裡 | `packs/rules.*/` | 2 |
+| 風格包 | 「MOXA 模式」，寫在程式與介面文字裡 | 公開版只附中性的 `packs/style.neutral/`。公司專屬的風格放各自的私有 repo | 2 |
+| 代理包 | `AGENTS.md`、`CLAUDE.md`、`.claude/` | `packs/agent.*/`，安裝時產生各家的設定檔 | 1 |
+
+## 套件
+
+| 套件 | 現在 | 狀態 | 目標 | 誰用 |
+|---|---|---|---|---|
+| .NET | 8 | **2026-11-10 已停止支援** | .NET 10，支援到 2028-11-14 | 全部 |
+| `Microsoft.AnalysisServices.NetCore.retail.amd64` | 19.82.0 | **已淘汰，不再維護** | `Microsoft.AnalysisServices` 19.120.4 | Desktop 連接器 |
+| `Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64` | 19.82.0 | **已淘汰，不再維護** | `Microsoft.AnalysisServices.AdomdClient` 19.120.4 | Desktop 連接器 |
+| `Microsoft.Identity.Client`（自動帶入） | 4.56.0 | 已知的低風險弱點 GHSA-x674-v45j-fwxw | 換掉上面兩個之後重新檢查 | 間接 |
+| `System.Management` | 8.0.0 | 有新版 | 跟著 .NET 的主版本 | Desktop 連接器 |
+| `xunit`、`Microsoft.NET.Test.Sdk` | 2.9.2、17.11.1 | xunit 2 已淘汰 | `xunit.v3` | 只有測試 |
+| `ModelContextProtocol` | 未使用 | 官方 C# SDK，2.4.1 | 階段 1 加入 | `src/Surfaces/Mcp/` |
+
+核心專案沒有任何套件，這一點要維持。版本與支援期限是 2026-12-18 從官方頁面與 `dotnet list package` 讀到的，連結在 [upstream-sources.md](upstream-sources.md)。
+
+**順序：先換 .NET 與微軟套件，再開始階段 1。** 階段 1 會加新的專案與套件，先換底層就不用搬兩次。換完要重跑判定表、實機測試與回應比對，因為兩個微軟套件負責所有的讀寫。一起要改的地方：四個 `.csproj`、啟動檔的 SDK 檢查與輸出路徑、`tools/launcher-text.txt`、`check.yml`、打包腳本的檢查、使用說明書的需求與套件清單。
+
+## 要優化的地方
+
+| 項目 | 現況 | 做法 | 階段 |
+|---|---|---|---|
+| 過期的執行環境與套件 | 見上表 | 換成支援中的版本 | 1 之前 |
+| 查詢結果與模型結構太長 | 見 `plan-change-requests.md` 的 token 一節 | 由 MCP 轉接層縮短，HTTP 格式不變 | 1 |
+| API 說明手寫 | 773 行，要人工保持一致 | 由操作目錄產生 | 1 |
+| 單檔太長（上限 400 行） | `DataGuard.cs` 1,019 行、`ModelOperations.cs` 662 行 | 依職責拆開，判定表不能變 | 1 |
+| 儀表板是單一檔案 | `PowerBI_Visualizer.html` 1,801 行 | 拆成樣式、程式與文字資源 | 4 |
+| 內部名稱不一致 | 命名空間 `PBIBridgeCSharp`，組件 `PbiBridge.*` | 產品名稱定案後一次改完 | 4 |
+| 兩支 hook 檢查同一組規則 | `.claude/hooks/guard-data-access.ps1` 的 5 條樣式都已在 `tools/guard/policy.txt` | 由使用者決定要不要移除舊的那支。移除後每個指令少啟動一次 PowerShell | 使用者 |
+| 沒有授權檔 | repo 是公開的，但沒有 `LICENSE` | 由使用者決定授權方式 | 使用者 |
+
+## 盤點結果
+
+| 範圍 | 結果 |
+|---|---|
+| 43 個 API 端點 | 都有指令或儀表板在用，API 說明也都列出 |
+| 53 個 PowerShell 指令、啟動檔文字、儀表板的函式 | 沒有沒用到的 |
+| C# 程式 | 沒有沒用到的類別或方法。3 行多餘的 `using` 已刪除 |
+| 文件 | 5 份用完的文件已刪除，使用說明集中成一份 |
