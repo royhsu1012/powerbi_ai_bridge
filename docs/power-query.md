@@ -1,7 +1,7 @@
 # Power Query（M）的開發互動模式
 
-> 這是 [CLAUDE.md](../CLAUDE.md) 的延伸，用到才讀：要讀或改 Power Query 之前，先把這一份讀完。
-> 資料保護、防毒相容與確認視窗的規矩一律以 CLAUDE.md 為準。
+> 這是 [AGENTS.md](../AGENTS.md) 的延伸，用到才讀：要讀或改 Power Query 之前，先把這一份讀完。
+> 資料保護、防毒相容與確認視窗的規矩一律以 AGENTS.md 為準。
 
 使用者會**自己開著 Power Query 編輯器**（那裡有預覽，是 AI 看不到的東西）。
 分工原則：**使用者只做判斷，M 的碼一律由 AI 寫。**
@@ -119,7 +119,7 @@ Compare-PbiTableProfile $before $after
 ## 注意事項
 
 - `Get-PbiMQuery` **一次只讀一張表**。M 腳本含連線字串、伺服器位址、資料庫名稱，
-  整包拉會把所有連線資訊送進 context（見 CLAUDE.md 資料保護規範的「M 腳本：預設不輸出內容」）
+  整包拉會把所有連線資訊送進 context（見 `docs\data-protection.md` 的「M 腳本：預設不輸出內容」）
 - 使用者自己「關閉並套用」或按了套用提示時，Power BI 會自己重整，**不需要**再跑 `Invoke-PbiRefresh`；
   用 API 寫 M 而沒有出現提示時才需要（見上方表格）
 - 資料源需要認證而 PBI 快取憑證失效時，TOM 觸發的 refresh **沒有 UI 可以輸入密碼**，可能失敗或卡住

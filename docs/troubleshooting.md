@@ -1,7 +1,7 @@
 # 常見問題對照（給 AI 代理）
 
-> 這是 [CLAUDE.md](../CLAUDE.md) 的延伸，用到才讀：遇到看不懂的錯誤、400、403、409 時查這一份。給使用者看的疑難排解在 [使用說明書](manual.md#13-疑難排解)。
-> 資料保護、防毒相容與確認視窗的規矩一律以 CLAUDE.md 為準。
+> 這是 [AGENTS.md](../AGENTS.md) 的延伸，用到才讀：遇到看不懂的錯誤、400、403、409 時查這一份。給使用者看的疑難排解在 [使用說明書](manual.md#13-疑難排解)。
+> 資料保護、防毒相容與確認視窗的規矩一律以 AGENTS.md 為準。
 
 | 症狀 | 原因 | 處理 |
 |---|---|---|
@@ -41,3 +41,42 @@
 | 改到錯的模型 | 沒確認 `Use-PbiInstance` 印出的完整路徑 | 同名檔案很常見，每次切換都要看路徑 |
 | 改名後公式壞掉 | 沒有同步改寫引用 | 用 `Rename-PbiObject`（會自動改寫），**別直接改 TOM 的 Name** |
 | 建計算群組失敗 | `DiscourageImplicitMeasures` 未開 | 先向使用者說明副作用，同意後加 `-DiscourageImplicitMeasures` |
+
+## 編碼陷阱
+
+輸出是亂碼時，在該次工作階段先設 `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`。
+
+本機是 **Windows PowerShell 5.1**。`Invoke-RestMethod -Body "<字串>"` 預設不是 UTF-8，
+中文欄位名、中文 DAX 字串會在傳輸中損毀，伺服器收到破碎 JSON 後回 **400 Bad Request**。
+
+**正確做法 —— 一律把 body 轉成 UTF-8 位元組再送：**
+
+```powershell
+$bytes = [System.Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Compress))
+Invoke-RestMethod -Uri $url -Method Post -Headers $h `
+  -ContentType "application/json; charset=utf-8" -Body $bytes
+```
+
+`tools/PBI-Bridge.ps1` 已經封裝好這件事，用它就不會出錯。
+
+**看到 400 時**：先讀回應 body 再判斷，不要只看狀態碼。
+```powershell
+$sr = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream(), [System.Text.Encoding]::UTF8)
+$sr.ReadToEnd()
+```
+
+### 建立含中文的 .ps1 檔必須加 UTF-8 BOM
+
+PowerShell 5.1 讀取 **沒有 BOM** 的 `.ps1` 時，會以系統 ANSI 碼頁解析，中文全部變亂碼，
+接著就是 `Unexpected token` 之類的語法錯誤 —— 而錯誤訊息本身也是亂碼，很難判讀。
+
+寫完含中文的 `.ps1` 後，一律補上 BOM：
+
+```powershell
+$f = ".\tools\Something.ps1"
+$c = Get-Content $f -Raw -Encoding UTF8
+[System.IO.File]::WriteAllText($f, $c, (New-Object System.Text.UTF8Encoding $true))
+```
+
+（`.md`、`.json`、`.cs` 不受影響，只有要被 PowerShell 5.1 *解析* 的 `.ps1` 需要。）
+

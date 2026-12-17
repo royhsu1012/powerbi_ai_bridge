@@ -25,4 +25,4 @@
 | 怎麼安裝、設定、使用與排除問題 | **[使用說明書](docs/manual.md)** |
 | 其他文件各放在哪裡 | [文件索引](docs/README.md) |
 
-AI 代理會自動讀 [CLAUDE.md](CLAUDE.md) 或 [AGENTS.md](AGENTS.md)，你不需要看。
+所有 AI 代理共用同一份規範 [AGENTS.md](AGENTS.md)，會自動載入，你不需要看。

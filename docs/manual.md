@@ -57,7 +57,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 | Power BI Desktop | 要開著至少一份檔案才有東西可以連 |
 | .NET SDK 8 以上 | 沒有的話，啟動檔會問你要不要安裝（約 210 MB，可能要系統管理員權限）。只裝 Runtime 不夠 |
 | 網路 | 只有第一次需要，從 nuget.org 下載約 17 MB 的套件 |
-| AI 代理 | 建議 Claude Code。Codex、Cursor、Antigravity、Gemini CLI 等會讀 [AGENTS.md](../AGENTS.md) 的也可以 |
+| AI 代理 | 任何能執行 PowerShell 的代理，見[第 5 節](#5-跟-ai-協作) |
 
 ### 步驟
 
@@ -193,6 +193,17 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 ## 5. 跟 AI 協作
 
 **一定要在工具資料夾開啟 AI 代理**，它才會讀到工作規範。Claude 桌面版在 Code 分頁選這個資料夾；終端機先切到這個資料夾，再執行 `claude`。
+
+所有代理共用同一份工作規範 [AGENTS.md](../AGENTS.md)：
+
+| 代理 | 怎麼載入規範 |
+|---|---|
+| Claude Code | 自動，經由 `CLAUDE.md` |
+| Codex、GitHub Copilot CLI、Antigravity | 自動 |
+| Gemini CLI | 它預設只讀 `GEMINI.md`。在它的 `settings.json` 加上 `"context": {"fileName": ["AGENTS.md"]}` |
+| 其他代理 | 第一句話先請它「把 AGENTS.md 完整讀過再開始」 |
+
+不確定有沒有載入時，問它「開工前要先執行哪一個指令」，應該回答 `Get-PbiOverview`。
 
 第一句話可以說：「幫我檢查橋接服務，然後告訴我目前這份模型的結構」。
 

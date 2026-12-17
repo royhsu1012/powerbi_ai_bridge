@@ -13,7 +13,9 @@
 
 | 文件 | 什麼時候讀 |
 |---|---|
-| [CLAUDE.md](../CLAUDE.md)、[AGENTS.md](../AGENTS.md) | 每次對話自動載入 |
+| [AGENTS.md](../AGENTS.md) | 所有代理共用的規範，每次對話自動載入。[CLAUDE.md](../CLAUDE.md) 只是引用它 |
+| [data-protection.md](data-protection.md) | 查詢被擋下、改欄位等級、用代號、查 DMV |
+| [model-editing.md](model-editing.md) | 存檔沒存到、還原快照、建計算群組 |
 | [power-query.md](power-query.md) | 讀或改 Power Query（M） |
 | [pbip-report-editing.md](pbip-report-editing.md) | 直接改 PBIP 的報表檔 |
 | [pbi-pitfalls.md](pbi-pitfalls.md) | 寫 DAX、驗算、產生報表檔之前 |

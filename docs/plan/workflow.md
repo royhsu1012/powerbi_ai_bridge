@@ -35,7 +35,7 @@
 | --- | --- |
 | Cursor、Copilot CLI | 讀 `.claude/settings.json`，指令裡的 `$CLAUDE_PROJECT_DIR` 在 Windows 上能不能解析要實測。Cursor 的「Third-Party Imports」要開著 |
 | Codex | 新的或改過的 hook 要先在 `/hooks` 裡信任才會執行。從 repo 根目錄啟動 |
-| Gemini CLI | 從 repo 根目錄啟動。已經有設定檔時不會覆蓋，會印出要手動合併的內容 |
+| Gemini CLI | 從 repo 根目錄啟動。預設不讀 `AGENTS.md`，要設定 `context.fileName`。已經有設定檔時不會覆蓋，會印出要手動合併的內容 |
 
 只有使用者能做的事：在 GitHub 把 `main` 設成受保護的分支（必須經由 PR，`check` 要通過），以及在 PR 上加 `consent-approved` 標籤。標籤代表使用者看過同意區的變更，不要請 AI 代加。第一次合併時確認四件事：沒有標籤時 CI 失敗、加上標籤後通過、再推一個提交標籤會自動撤掉、直接推送到 `main` 被拒絕。
 

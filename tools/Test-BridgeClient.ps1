@@ -216,14 +216,20 @@ if (Test-Path -LiteralPath $template) {
     }
 }
 
-# CLAUDE.md 只放常駐的規則，其餘章節搬到 docs\ 讓 AI 用到才讀 —— 指過去的路徑不能是斷的，
-# 否則那一類工作的規範等於不存在
-$claudeMd = Join-Path $root 'CLAUDE.md'
-if (Test-Path -LiteralPath $claudeMd) {
-    $text    = Get-Content -LiteralPath $claudeMd -Raw -Encoding UTF8
+# AGENTS.md 是所有代理共用的規範，每次對話都會載入，所以有上限；其餘章節在 docs\ 讓 AI 用到才讀。
+# 指過去的路徑不能是斷的，否則那一類工作的規範等於不存在。
+# 位元組上限是 Antigravity 的：規則檔超過 24,000 位元組的部分會被截掉，後面的規則就等於沒有。
+$rulesMd = Join-Path $root 'AGENTS.md'
+if (Test-Path -LiteralPath $rulesMd) {
+    $text    = Get-Content -LiteralPath $rulesMd -Raw -Encoding UTF8
+    $chars   = ($text -replace "`r", '').Length
+    $bytes   = [System.Text.Encoding]::UTF8.GetByteCount($text)
+    Check "AGENTS.md 沒有超過上限（$chars 字元、$bytes 位元組）" ($chars -le 9000 -and $bytes -le 24000) "上限是 9,000 字元、24,000 位元組。把細節搬到 docs\"
+    $claude  = Get-Content -LiteralPath (Join-Path $root 'CLAUDE.md') -Raw -Encoding UTF8
+    Check "CLAUDE.md 只引用 AGENTS.md，沒有另一份規範" ($claude -match '(?m)^@AGENTS\.md\s*$' -and $claude.Length -le 500) "規範只寫在 AGENTS.md，兩邊各寫一份會不一致"
     $refs    = @([regex]::Matches($text, 'docs\\([\w\-]+\.md)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     $missing = @($refs | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root "docs\$_")) })
-    Check "CLAUDE.md 指到的 docs\ 文件都存在（$($refs.Count) 份）" ($refs.Count -gt 0 -and $missing.Count -eq 0) "找不到：$($missing -join '、')"
+    Check "AGENTS.md 指到的 docs\ 文件都存在（$($refs.Count) 份）" ($refs.Count -gt 0 -and $missing.Count -eq 0) "找不到：$($missing -join '、')"
 }
 
 # 文件之間的指路不能斷：刪掉或搬走一份文件時，還指著它的地方要一起改。

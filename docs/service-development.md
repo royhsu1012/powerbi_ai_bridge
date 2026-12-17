@@ -1,18 +1,20 @@
 # 修改服務本身：專案結構、建置與重啟
 
-> 這是 [CLAUDE.md](../CLAUDE.md) 的延伸，用到才讀：要改服務的程式（`pbibridge_csharp\`、`src\`）、設定檔、啟動檔、hook 或 `tools\*.ps1` 之前，先把這一份讀完。
-> 資料保護、防毒相容與確認視窗的規矩一律以 CLAUDE.md 為準。
+> 這是 [AGENTS.md](../AGENTS.md) 的延伸，用到才讀：要改服務的程式（`pbibridge_csharp\`、`src\`）、設定檔、啟動檔、hook 或 `tools\*.ps1` 之前，先把這一份讀完。
+> 資料保護、防毒相容與確認視窗的規矩一律以 AGENTS.md 為準。
 
 ## 專案結構
 
 ```
 PBI_AI_Bridge/
-├── CLAUDE.md                      ← AI 工作規範：每次對話都會載入，只放常駐的規則 —— 加東西之前先想能不能放進 docs\
-├── AGENTS.md                      ← 其他 AI 代理（Codex / Cursor …）的入口，指向 CLAUDE.md
+├── AGENTS.md                      ← 所有 AI 代理共用的工作規範：每次對話都會載入，上限 9,000 字元 —— 加東西之前先想能不能放進 docs\
+├── CLAUDE.md                      ← 只有一行 @AGENTS.md，讓 Claude Code 載入同一份
 ├── README.md                      ← 產品首頁：一頁介紹與快速開始
-├── docs/                          ← 給 AI 的延伸規範，用到才讀（CLAUDE.md 的「用到才讀的文件」列出什麼時候讀哪一份）
+├── docs/                          ← 給 AI 的延伸規範，用到才讀（AGENTS.md 第 7 節列出什麼時候讀哪一份）
 │   ├── README.md                  ← 文件索引：每份文件寫什麼、什麼時候讀
 │   ├── manual.md                  ← 使用說明書，給人看的完整說明都寫在這裡
+│   ├── data-protection.md         ← 資料保護的細節：寫法對照、被擋下時的步驟、等級、DMV、M 腳本
+│   ├── model-editing.md           ← 讀寫模型的細節：現況摘要、重新整理、存檔、快照、計算群組
 │   ├── power-query.md             ← 讀寫 Power Query（M）的流程
 │   ├── pbip-report-editing.md     ← 直接改 PBIP 報表檔的步驟與踩過的坑
 │   ├── troubleshooting.md         ← 錯誤訊息與狀態碼對照
@@ -50,7 +52,7 @@ PBI_AI_Bridge/
 │   ├── ReportValidation/          ← 報表健檢（讀 PBIP 的報表資料夾）
 │   ├── appsettings.template.json  ← 設定範本（可分享；啟動檔第一次執行時由它產生 appsettings.json）
 │   └── appsettings.json           ← 資料保護的通用規則等設定（沒有機密 —— 金鑰不在這裡，見下方「專案資料夾之外」）
-│                                     ⚠️ 這裡「沒有」目標檔案路徑 —— 見 CLAUDE.md 開頭的說明
+│                                     ⚠️ 這裡「沒有」目標檔案路徑 —— 見 AGENTS.md 開頭的說明
 ├── .claude/
 │   ├── settings.json              ← PreToolUse hook 設定，以及禁止檔案工具讀寫保護設定資料夾的權限規則
 │   └── hooks/guard-data-access.ps1 ← 檢查 Bash／PowerShell 指令的文字，擋掉繞過橋接服務的寫法：直接連 ADOMD、

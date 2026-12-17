@@ -9,7 +9,7 @@ sealed record GuardCase(string Id, bool IsBlocked, string Query, string[] Column
 /// 保護引擎的案例。編號就是 verdicts.txt 的第一欄，取定之後不要改名。
 ///   live-   tools/Test-DataGuard.ps1 的唯讀測試
 ///   write-  同一支腳本的寫入型測試（模型直接用程式建好，不用真的寫入）
-///   doc-    CLAUDE.md 的「寫法對照」「量值參考不算欄位」「整個不能用的寫法」
+///   doc-    docs/data-protection.md 的「寫法對照」「量值參考不算欄位」「整個不能用的寫法」
 ///   udf-    使用者定義的 DAX 函式
 ///   comment- 查詢裡的註解
 /// 金額的列數上限與「一鍵關閉保護」兩個唯讀案例只在實機測，原因見 docs/decisions/plan-change-requests.md。
@@ -95,7 +95,7 @@ static class GuardCases {
         Allowed("doc-measure-v3-amt", """EVALUATE ROW("值", [V3_Amt])""", "[值]"),
         Allowed("doc-measure-customer-rank", """EVALUATE ROW("值", [Customer Rank])""", "[值]"),
         Blocked("doc-measure-top-customer", """EVALUATE ROW("值", [Top Customer])""", "[值]"),
-        // CLAUDE.md 寫 403，實際會放行：docs/decisions/phase0-findings.md 的 F-001
+        // 別名和量值同名時刻意放行：docs/decisions/phase0-findings.md 的 F-001
         Allowed("doc-alias-same-as-measure", """EVALUATE ROW("Total Revenue", [Total Revenue])""", "[Total Revenue]"),
         Blocked("doc-alias-matches-pattern", """EVALUATE ROW("total amount", [Total Revenue])""", "[total amount]"),
         Blocked("doc-measure-shares-column-name", """EVALUATE ROW("值", [amount])""", "[值]", World.Shop().Measure("amount", "SUM(Sales[amount])")),

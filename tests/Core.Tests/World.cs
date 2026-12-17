@@ -42,7 +42,7 @@ sealed class World {
         list.Add(expression);
     }
 
-    /// <summary>CLAUDE.md 的例子用的模型。受限的欄位都由通用規則決定。</summary>
+    /// <summary>docs/data-protection.md 的例子用的模型。受限的欄位都由通用規則決定。</summary>
     public static World Shop() => new World()
         .Column("Customers", "account name").Column("Customers", "customer_id", numeric: true).Column("Customers", "region")
         .Column("Sales", "product_line").Column("Sales", "quantity", numeric: true).Column("Sales", "amount", numeric: true)

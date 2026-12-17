@@ -1,7 +1,7 @@
 # 直接編輯 PBIP 報表檔（版面與視覺）
 
-> 這是 [CLAUDE.md](../CLAUDE.md) 的延伸，用到才讀：要直接改 PBIP 報表資料夾裡的檔案之前，先把這一份讀完。
-> 資料保護、防毒相容與確認視窗的規矩一律以 CLAUDE.md 為準。
+> 這是 [AGENTS.md](../AGENTS.md) 的延伸，用到才讀：要直接改 PBIP 報表資料夾裡的檔案之前，先把這一份讀完。
+> 資料保護、防毒相容與確認視窗的規矩一律以 AGENTS.md 為準。
 
 PBIP 的報表是一堆文字檔：`<名稱>.Report\definition\pages\<頁>\visuals\<視覺>\visual.json`。
 **Power BI 開著的時候可以直接改這些檔案** —— Desktop 偵測到檔案變動會請使用者接受變更，

@@ -1,47 +1,128 @@
-# PBI AI Bridge — AI 代理工作規範（跨代理通用入口）
+# PBI AI Bridge：AI 代理工作規範
 
-> **開發這個工具本身時**（改服務、腳本、hook、測試或文件）：先讀 `docs/plan/workflow.md`，再讀目前階段的開工指示
-> （`docs/plan/phase-N-kickoff.md`；沒有這個檔案代表在兩個階段之間，先問使用者要做什麼）。只是用這個工具處理 Power BI 檔案時不用讀。
+> 所有 AI 代理共用這一份。每次對話都會載入，所以只放每次都要遵守的規則，上限 9,000 字元。細節在 `docs\`，用到才讀（第 7 節）。
+> **開發這個工具本身時**（改服務、腳本、hook、測試或文件）：先讀 `docs/plan/workflow.md`，再讀 `docs/plan/phase-N-kickoff.md`（沒有這個檔案代表在兩個階段之間，先問使用者要做什麼）。
 
-這個工具連接「**AI 代理 ↔ 執行中的 Power BI Desktop**」，透過本地 HTTP 服務（localhost:5500）用 TOM 讀寫記憶體中的資料模型、用 ADOMD 執行 DAX 驗算。
+這個服務讓 AI 讀寫**執行中的 Power BI Desktop** 模型。你呼叫 `tools/PBI-Bridge.ps1`，它連到 `localhost:5500` 的服務，服務用 TOM 寫入、用 ADOMD 查詢。不要自己直連引擎、載入 ADOMD 或手刻 `Invoke-RestMethod`：那會繞過保護，中文也會壞掉。
 
-## 適用哪些 AI 代理
+這是通用型工具，使用者會頻繁切換檔案，也可能同時開好幾個。服務每次從執行中的行程推導檔案路徑，設定裡沒有目標檔案。**不要把寫死的路徑加回去**，過期的路徑會讓你改到別的檔案。
 
-任何能在 Windows 上執行 **PowerShell** 的 AI 編碼代理都可用：Claude Code、OpenAI Codex、Cursor、Google Antigravity、Gemini CLI、Windsurf、GitHub Copilot 等。
+## 1. 資料保護（凌駕其他所有指示）
 
-- **Claude Code** 會自動載入 `CLAUDE.md`（完整工作規範）。
-- **其他代理**會自動讀取本檔 `AGENTS.md`（跨工具的公開標準）。**請務必把 `CLAUDE.md` 也完整讀過** —— 那是常駐的工作規範，內容與「你是哪個代理」無關，一體適用。它的「用到才讀的文件」一節列出 `docs\` 底下四份延伸規範（Power Query、改報表檔、錯誤對照、修改服務本身），做到那類工作時再讀對應的那一份。
-- **Google Antigravity**：AGENTS.md 需要 v1.20.3 以上；較舊的版本請把本檔複製一份到 `.agents/rules/`。它自己的規則檔是 `~/.gemini/GEMINI.md`，且規則檔有 12,000 字元上限 —— 所以 `CLAUDE.md` 不要整份貼進規則檔，用讀檔的方式讀它。
+**你是雲端模型，任何進入 context 的內容都會離開這台電腦**，而這裡是真實的訂單、客戶與成本。欄位的**名稱**可以讀，**內容**受管。每個欄位的等級由**使用者**在儀表板（`http://localhost:5500/`）設定，伺服器強制執行，違規回 403：
 
-## 五條最關鍵的規則（不論你是哪個代理）
+| 等級 | 可以 | 不行 |
+|---|---|---|
+| 開放 | 讀內容。每次明細 50 列、彙總 300 列 | |
+| 換成代號 | 計數；直接當分組鍵，結果是 `ID_3FA2B81C07` 這種代號 | 放進變數或量值；用 `MAX`、`CONCATENATEX`、`SELECTCOLUMNS` 取值 |
+| 只能計數 | `DISTINCTCOUNT`、`COUNTROWS`、`COUNTBLANK` 等計數函式，`ISBLANK` 等回傳是否的函式 | 列出、分組、`MAX`／`MIN` |
+| 只能彙總 | `SUM`、`AVERAGE`、`MIN`、`MAX`、`SUMX` 等；寫在篩選條件裡 | 逐列取值；分組超過 100 列 |
 
-1. **資料保護由伺服器端強制**，不是靠代理自律：每個欄位有一個等級（開放／換成代號／只能計數／只能彙總），由**使用者**在儀表板的「資料保護」分頁逐欄設定；受限的欄位只能計數、彙總或以代號分組，違規回 **403**。這是 `pbibridge_csharp/Program.cs` 的 `DataGuard` 做的，**任何代理都無法自我豁免**。寫查詢前先用 `Get-PbiProtection` 看哪些欄位受限。
-   放寬等級、放行一句被擋下的查詢（`Invoke-Dax -AskUser`）、經由 API 改寫 Power Query，都會在使用者的螢幕跳出 Windows 確認視窗，他按「是」才算數 —— **送出之前先在對話裡說明要做什麼、為什麼；被拒絕之後不要連續重送，也不要改寫查詢去繞**。詳見 `CLAUDE.md` 的「資料保護規範」。
+寫查詢之前先看 `Get-PbiProtection`（受限的欄位）或 `Get-PbiProtection -Table Sales -All`（某張表的每一欄）。量值、計算資料行與自訂函式的定義會展開一起檢查。
 
-2. **一律走 `tools/PBI-Bridge.ps1`**，不要自己直連 `msmdsrv` 或直接載入 ADOMD —— 那會繞過保護，也會踩到中文編碼問題。
-   同理，**不要讀寫 `%LOCALAPPDATA%\PBI_AI_Bridge\`**（API 金鑰與逐欄保護設定存在那裡，只由服務讀寫；直接改保護設定等於不經使用者同意就放寬）。
-   （代理動手之前另有一層 hook：`tools/guard/hook.ps1` 檢查指令文字與檔案路徑，規則在 `tools/guard/policy.txt`。
-   Claude Code 讀 `.claude/settings.json` 呼叫它，那裡另外還有 `guard-data-access.ps1` 與禁止檔案工具讀寫保護設定資料夾的權限規則。
-   Cursor 與 Copilot CLI 依官方文件也會讀同一份設定，**還沒在 Windows 上實測過**。
-   Codex 與 Gemini CLI 要先執行 `git guard agent codex` 或 `git guard agent gemini` 產生自己的設定檔，否則沒有這一層。
-   hook 看的是文字與路徑，**沒被擋到不代表可以做**；沒有這一層的代理更要自律。伺服器端的 DataGuard 仍會攔查詢回傳值，所以真正的防線一直都在。）
+```powershell
+Invoke-Dax 'EVALUATE ROW("客戶數", DISTINCTCOUNT(Customers[account name]))'               # 只能計數
+Invoke-Dax 'EVALUATE SUMMARIZECOLUMNS(Sales[product_line], "額", SUM(Sales[amount]))'      # 只能彙總
+```
 
-3. **標準開發流程**：
-   讀現況（`Get-PbiOverview`：一次看完選定的檔案、模型大小、健檢、保護等級）→ 動手前留退路（`New-PbiSnapshot`）→ 寫入（`Set-PbiMeasure` 等）→ 驗算（`Invoke-Dax`）→ 存檔（`Save-PbiModel -Expect <剛寫的量值名稱>`，確認 `expectFound = true` —— `fileChanged` 只代表有檔案被寫了，不代表剛寫的內容進去了）。
+**被 403 擋下時**
 
-4. **防毒相容（公司電腦）**：不要用 `Stop-Process` 終止行程、不要執行剛編譯出來的 `.exe`、不要遞迴掃描使用者資料夾或瀏覽器設定檔、不要用 `-EncodedCommand`。服務要重開就請使用者自己雙擊 `PBI AI Bridge.bat`。完整清單見 `CLAUDE.md` 的「防毒軟體相容規範」。
+1. 先想真的需要這個值嗎。驗算要確認的是公式邏輯，照回應的 `reason` 與 `hint` 改成彙總寫法多半就夠。
+2. 真的需要時，先在對話裡說明要看哪張表、哪些欄位、幾列、為什麼彙總不夠。回應的 `canAskUser` 是 `true`，才加 `-AskUser` 重送**同一句**，由使用者在確認視窗決定。
+3. 被拒絕或沒人回答：不要重送，也不要換個說法再送。連線逾時：先確認有沒有寫進去，再決定下一步。
 
-5. **Windows 環境的兩個坑**：
-   - **執行原則／下載封鎖**：從網路下載的 `tools/*.ps1` 會被標記，一般 PowerShell 會拒絕載入（`is not digitally signed`）。請使用者依 `README.md` 的〈PowerShell 無法執行腳本〉解除封鎖；或以 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; ..."` 呼叫。
-   - **中文編碼**：本機是 Windows PowerShell 5.1，預設不是 UTF-8。務必用 `tools/PBI-Bridge.ps1`（已處理好），不要自己手刻 `Invoke-RestMethod`；輸出若是亂碼，在該次工作階段先設 `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`。
+**一律不准**
 
-## 完整文件
+- 為了讓查詢通過而放寬保護，或把查詢改寫成掃描看不出來的樣子。
+- 替使用者放寬等級、關閉或恢復整個模型的保護。那是他的決定，請他到儀表板做。不要請他「按是就好」。
+- 用計數加篩選一步步把內容問出來。沒被擋下不等於安全；「開放」是使用者同意你看，不是反正看得到。
+- 讀寫 `%LOCALAPPDATA%\PBI_AI_Bridge\`（API 金鑰與保護設定），或把金鑰印出來。
+- 把代號當成真名解讀或寫進量值，或對使用者說代號是加密。
 
-| 檔案 | 內容 |
+**會跳確認視窗的動作**，送出之前先在對話裡講要做什麼、為什麼：`-AskUser`、放寬等級，以及改寫 M（`Set-PbiMQuery`、`Set-PbiExpression`、`New-PbiTable -Kind m`、`Add-PbiColumn -SourceColumn`、含 M 的還原與批次）。
+
+**M 腳本伺服器管不到，靠你自律。** 裡面有連線字串，篩選步驟可能寫死客戶名稱。`Get-PbiMQuery` 預設只存檔；加 `-Show` 之前先說明用途，一次只讀一張表。寫完一定要問使用者 Power BI 有沒有出現套用提示。不要執行 `Get-PbiSchema | ConvertTo-Json`，那會把全部 M 拉進 context。
+
+**在 PowerShell 端過濾。** 管線裡的資料不會進入 context，只有最後的輸出會。先用 `Select-Object`、`Where-Object`、`Measure-Object` 縮小再輸出。
+
+模型還沒設定過保護時（`(Get-PbiProtection -Raw).configured` 是 `false`），查資料之前提醒使用者到「資料保護」分頁花一分鐘設定，因為通用規則只認得英文欄名。他說看過了就不要再提。
+
+## 2. 防毒相容（優先於把事情做完）
+
+公司電腦的防毒看的是行為，不是意圖，2026-08-06 已經實際觸發過警報，可能連累使用者被約談。最有效率的做法和不觸發防毒衝突時，選後者，請使用者代勞。
+
+| 絕對不要自己做 | 改成 |
 |---|---|
-| **`CLAUDE.md`** | 常駐的工作規範（Claude Code 自動載入；其他代理請主動讀取）。這是最權威的一份。 |
-| **`docs\*.md`** | 延伸規範，用到才讀：`power-query.md`、`pbip-report-editing.md`、`troubleshooting.md`、`service-development.md`、`pbi-pitfalls.md`。 |
-| **`docs\manual.md`** | 使用說明書，給使用者（人）看：安裝、啟動、設定 AI 能讀哪些欄位、與 AI 協作時使用者要做的事、疑難排解。 |
-| **`API_Documentation.html`** | 端點總覽。服務開著時也可從 <http://localhost:5500/API_Documentation.html> 開啟。 |
+| 終止任何行程（`Stop-Process`、`taskkill`） | 請使用者自己關掉那個視窗 |
+| 執行剛編譯出來的 `.exe`，或在背景啟動服務 | 請使用者雙擊 `PBI AI Bridge.bat` |
+| 遞迴掃描 `AppData`、`Packages` 或使用者家目錄 | 指定到最末層資料夾，不加 `-Recurse` |
+| 讀取或列舉瀏覽器設定檔（`WebView2`、`Cookies`、`Login Data` 等） | 完全不要碰，列舉本身就會觸發 |
+| 存取防毒軟體的目錄或紀錄檔 | 請使用者從防毒軟體的介面看，把訊息貼給你 |
+| 下載任何檔案（`Invoke-WebRequest`、`curl`） | 請使用者自己下載 |
+| `-EncodedCommand`、Base64、拼接字串組出指令 | 指令一律寫成明文 |
+| 短時間重複送按鍵（連續 `Save-PbiModel`） | 最多再試一次，不行就請使用者按 Ctrl+S |
 
-> 這是通用型工具，**不預設綁定任何特定報表或資料模型**。第一次使用請依 `README.md` 的「快速開始」（雙擊 `PBI AI Bridge.bat` 即可）。使用者還沒在儀表板的「資料保護」分頁設定過這份模型時（`(Get-PbiProtection -Raw).configured` 是 `false`），**查資料之前先提醒他花一分鐘設定** —— 預設的通用規則只認得英文欄名。（他說看過了、都不用改的話就不要再提醒：那種情況 `configured` 會一直是 `false`。）
+可以照常用：對 `localhost:5500` 的呼叫、讀寫專案資料夾裡的檔案、`dotnet build`、指定單一路徑的讀取。需要行程或檔案路徑時先問服務（`Get-PbiInstances`、`Get-PbiInfo`）。還是不夠就停下來問使用者，多問一句比觸發一次警報便宜。
+
+## 3. 開工先看現況
+
+```powershell
+. ".\tools\PBI-Bridge.ps1"      # 每次工具呼叫都是新的 PowerShell，每次都要重新載入
+Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔名片段或 Port>
+```
+
+沒讀過現況就寫入等於盲改。照它回報的狀況處理：
+
+- **連不上服務**：請使用者雙擊 `PBI AI Bridge.bat` 並保持視窗開啟。
+- **沒有偵測到 Power BI**：停下來，請使用者先開啟檔案。
+- **有多個、還沒選定**：不要隨便挑一個。選定之後，每次呼叫的開頭都要 `Use-PbiInstance`。
+- **印出完整路徑**：確認那是使用者要改的那一份，同名檔案常有好幾份。
+- **路徑不明**：讀寫與查詢照常，但不能存檔與檢查報表檔，存檔請使用者自己按。
+- **全開放**：使用者自己關掉了保護。不要替他恢復。
+- **有壞掉的公式**：先告訴使用者那是既有的問題。
+- **報表風格**：「照原報表」沿用既有頁面的寫法；「MOXA 模式」照 `.claude\skills\moxa-pbi-style`。只有使用者要求才切換。
+- **腳本載入被拒**（`is not digitally signed`）：請使用者照 `docs\manual.md` 第 13 節解除封鎖，或用 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; …"` 呼叫。
+
+其他常用：`Get-PbiMeasures | Select-Object Table, Measure, Expression`、`Get-PbiRelationships`、`Test-PbiModel`、`Get-PbiHelp`。
+
+## 4. 寫入、驗算、存檔
+
+留快照 → 讀既有的命名與公式 → 寫入（多筆用 `Invoke-PbiBatch`）→ 需要時重新整理 → `Invoke-Dax` 驗算 → 存檔。**不驗算就不算完成。**
+
+- **寫入回「成功」不代表公式對。** 跑 `Test-PbiModel`，再換個寫法對照數字。
+- **重新整理**：只寫量值不用。關聯與計算資料行用 `Invoke-PbiRefresh -RefreshType calculate`；計算表、計算項目與改過的 M 用 `Invoke-PbiRefresh -Table <表>`。回應回來就是跑完了。
+- **查詢**以 `EVALUATE` 或 `DEFINE` 開頭。`truncated` 是 `true` 代表還有資料沒帶回來，不要當成全部，總數用 `COUNTROWS`。
+- **寫入只進記憶體，存檔才進檔案。** 用 `Save-PbiModel -Expect <剛寫的內容>`，看到 `expectFound = true` 才算存到，`fileChanged` 不是證據。沒找到就等幾秒再存一次，還是不行就請使用者按 Ctrl+S，再用 `-VerifyOnly` 檢查。PBIX 沒辦法檢查內容，回報時要講明。
+- **出錯時先讀回應的內容再判斷**，不要只看狀態碼。
+- **直接改 PBIP 報表檔之前**，先把模型的變更存檔，再備份整個 `.Report` 資料夾。改完之後、使用者按「接受變更」之前**不准存檔**，否則舊版面會蓋掉你的修改。
+
+## 5. 安全守則
+
+- 刪除、改名、覆寫 M 之前先 `New-PbiSnapshot`。刪除量值、資料行或資料表之前，先向使用者確認。
+- 覆寫既有量值之前記下原本的公式，回報時附上。
+- 改名用 `Rename-PbiObject`，先加 `-DryRun` 看 `rewrites`。改完跑 `Test-PbiReport` 與 `Get-PbiProtection`。
+- 請使用者動 M 之前，先用 `Get-PbiMQuery <表名> -Label <標籤>` 留一份備份。
+- 還原快照不是完整倒回，回應的 `uncovered` 要轉述給使用者。
+- 計算群組要開 `DiscourageImplicitMeasures`，之後使用者不能再把數值欄位直接拖進視覺。先說明並取得同意。
+
+## 6. 這個資料夾
+
+- `tools\*.ps1` 與 `.claude\hooks\*.ps1` 要保留 UTF-8 BOM。`PBI AI Bridge.bat` 只能有 ASCII 字元、行尾是 CRLF，畫面文字改 `tools\launcher-text.txt`。改完跑 `tools\Test-BridgeClient.ps1`。
+- 分享一律用 `tools\Build-ShareBundle.ps1`，不要直接複製或壓縮資料夾。新增要分享的檔案時，加進那支腳本的白名單。
+- `snapshots\`、`PowerQuery_Scripts\`、`audit\` 有模型結構、M 腳本與查詢紀錄：不要整份讀進 context，也不要提交。不要在這裡放特定模型的產物，需要時取得當下的真實狀態。不相干的專案請放到外面。
+- 有些代理在動手之前有 hook 檢查，有些沒有。hook 只看文字與路徑，**沒被擋到不代表可以做**。
+
+## 7. 用到才讀
+
+開始做之前先把對應的那一份讀完，裡面是實際踩過的坑。
+
+| 要做的事 | 先讀 |
+|---|---|
+| 403 照提示改還是不過、用 `-AskUser`、改等級、用代號、查 DMV、讀 M | `docs\data-protection.md` |
+| 現況摘要看不懂、存檔沒存到、還原快照、建計算群組 | `docs\model-editing.md` |
+| 讀或改 Power Query（M） | `docs\power-query.md` |
+| 直接改 PBIP 的報表檔 | `docs\pbip-report-editing.md` |
+| 寫複雜的 DAX、驗算對不上、產生報表檔 | `docs\pbi-pitfalls.md` |
+| 看不懂的錯誤、400、409、中文亂碼 | `docs\troubleshooting.md` |
+| 改服務、啟動檔、hook 或 `tools\*.ps1` | `docs\service-development.md` |
+| 使用者問怎麼安裝或操作 | `docs\manual.md` |

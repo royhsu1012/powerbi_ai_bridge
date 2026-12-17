@@ -6,6 +6,7 @@
 
 - 在哪裡：`DataGuard.CheckResultColumns`；`CLAUDE.md`「量值參考不算欄位」的第三個例子。
 - 看到什麼：`ROW("Total Revenue", [Total Revenue])` 的別名剛好是量值的名字，程式對這種別名刻意放行，文件卻說會被擋下。
+- 處理：2026-12-17 已改正文件，現在在 `docs/data-protection.md`。例子換成判定表裡會被擋下的 `doc-alias-matches-pattern`。
 - 影響：看起來是文件過時，不是漏洞，因為量值的定義照樣會被展開檢查。判定表記的是程式實際的行為（案例 `doc-alias-same-as-measure`）。
 
 ## F-002 註解會讓掃描器認錯函式（已修）
