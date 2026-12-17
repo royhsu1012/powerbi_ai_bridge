@@ -16,7 +16,7 @@ PBI_AI_Bridge/
 │   ├── troubleshooting.md         ← 錯誤訊息與狀態碼對照
 │   ├── pbi-pitfalls.md            ← DAX／M／報表檔／PowerShell 的通用坑（症狀 → 原因 → 做法 → 驗法）
 │   └── service-development.md     ← 本文件
-├── 🚀啟動PBI終極儀表板.bat          ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
+├── PBI AI Bridge.bat                ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
 │                                     畫面文字在 tools\launcher-text.txt，.bat 只寫代號（call :SAY 代號）
 ├── PowerBI_Visualizer.html        ← 網頁儀表板：「模型結構」與「資料保護」兩個檢視（使用者在後者逐欄設定 AI 能讀什麼）。
@@ -107,7 +107,7 @@ dotnet test .\PbiBridge.sln -c GuardCheck
 2. 使用者回報關好了 → 你才跑 `dotnet build`
    （服務沒停時 DLL 被鎖住，會出現 `MSB3027 檔案鎖定者` —— 那不是程式碼有問題，
    編譯本身是過的，只是複製不進 `bin`）
-3. 建置成功 → 請使用者**雙擊 `🚀啟動PBI終極儀表板.bat`**，並保持視窗開啟
+3. 建置成功 → 請使用者**雙擊 `PBI AI Bridge.bat`**，並保持視窗開啟
 4. 使用者回報啟動了 → 你再 `Test-PbiBridge` 驗證
 
 **不要用 `Stop-Process` 停服務，也不要用 `Start-Process` 啟動剛編出來的 `.exe`。**
@@ -118,7 +118,7 @@ dotnet test .\PbiBridge.sln -c GuardCheck
 服務啟動時會 `SetCurrentDirectory(AppContext.BaseDirectory)`，讀的是
 **`bin\Release\net8.0\appsettings.json`** —— 那是建置時複製過去的副本，不是專案根目錄那份。
 
-改完設定請使用者**關掉黑窗、重新雙擊 🚀** —— 啟動檔每次啟動都會把專案根目錄那份**直接複製**到 bin（不看時間戳）。
+改完設定請使用者**關掉黑窗、重新雙擊啟動檔** —— 啟動檔每次啟動都會把專案根目錄那份**直接複製**到 bin（不看時間戳）。
 不經過啟動檔、只跑 `dotnet build` 則不保險，因為 MSBuild 是**依時間戳做增量複製**：
 如果你是還原備份或用較舊的檔案覆蓋，時間戳沒變新，建置會直接跳過複製，設定依然是舊的。
 

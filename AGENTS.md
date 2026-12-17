@@ -29,7 +29,7 @@
 3. **標準開發流程**：
    讀現況（`Get-PbiOverview`：一次看完選定的檔案、模型大小、健檢、保護等級）→ 動手前留退路（`New-PbiSnapshot`）→ 寫入（`Set-PbiMeasure` 等）→ 驗算（`Invoke-Dax`）→ 存檔（`Save-PbiModel -Expect <剛寫的量值名稱>`，確認 `expectFound = true` —— `fileChanged` 只代表有檔案被寫了，不代表剛寫的內容進去了）。
 
-4. **防毒相容（公司電腦）**：不要用 `Stop-Process` 終止行程、不要執行剛編譯出來的 `.exe`、不要遞迴掃描使用者資料夾或瀏覽器設定檔、不要用 `-EncodedCommand`。服務要重開就請使用者自己雙擊 `🚀啟動PBI終極儀表板.bat`。完整清單見 `CLAUDE.md` 的「防毒軟體相容規範」。
+4. **防毒相容（公司電腦）**：不要用 `Stop-Process` 終止行程、不要執行剛編譯出來的 `.exe`、不要遞迴掃描使用者資料夾或瀏覽器設定檔、不要用 `-EncodedCommand`。服務要重開就請使用者自己雙擊 `PBI AI Bridge.bat`。完整清單見 `CLAUDE.md` 的「防毒軟體相容規範」。
 
 5. **Windows 環境的兩個坑**：
    - **執行原則／下載封鎖**：從網路下載的 `tools/*.ps1` 會被標記，一般 PowerShell 會拒絕載入（`is not digitally signed`）。請使用者依 `README.md` 的〈PowerShell 無法執行腳本〉解除封鎖；或以 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; ..."` 呼叫。
@@ -44,4 +44,4 @@
 | **`README.md`** | 給使用者（人）的完整說明：安裝、啟動、設定 AI 能讀哪些欄位、與 AI 協作時使用者要做的事、疑難排解。 |
 | **`API_Documentation.html`** | 端點總覽。服務開著時也可從 <http://localhost:5500/API_Documentation.html> 開啟。 |
 
-> 這是通用型工具，**不預設綁定任何特定報表或資料模型**。第一次使用請依 `README.md` 的「快速開始」（雙擊 `🚀啟動PBI終極儀表板.bat` 即可）。使用者還沒在儀表板的「資料保護」分頁設定過這份模型時（`(Get-PbiProtection -Raw).configured` 是 `false`），**查資料之前先提醒他花一分鐘設定** —— 預設的通用規則只認得英文欄名。（他說看過了、都不用改的話就不要再提醒：那種情況 `configured` 會一直是 `false`。）
+> 這是通用型工具，**不預設綁定任何特定報表或資料模型**。第一次使用請依 `README.md` 的「快速開始」（雙擊 `PBI AI Bridge.bat` 即可）。使用者還沒在儀表板的「資料保護」分頁設定過這份模型時（`(Get-PbiProtection -Raw).configured` 是 `false`），**查資料之前先提醒他花一分鐘設定** —— 預設的通用規則只認得英文欄名。（他說看過了、都不用改的話就不要再提醒：那種情況 `configured` 會一直是 `false`。）

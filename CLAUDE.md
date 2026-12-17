@@ -299,7 +299,7 @@ Get-PbiSchema | ConvertTo-Json -Depth 6
 | 不要做 | 改成 |
 |---|---|
 | `Stop-Process` / `taskkill` 終止任何行程 | 請使用者到該視窗按 Ctrl+C 或自己關掉，然後回報 |
-| `Start-Process` 啟動剛編譯出來的 `.exe` | 請使用者雙擊 `🚀啟動PBI終極儀表板.bat` |
+| `Start-Process` 啟動剛編譯出來的 `.exe` | 請使用者雙擊 `PBI AI Bridge.bat` |
 | 對使用者設定檔做遞迴掃描（`-Recurse` 掃 `AppData`、`Packages`、使用者家目錄） | **指定到最末層資料夾**，不加 `-Recurse`；需要往下找就一層一層來 |
 | 讀取或列舉瀏覽器設定檔目錄（`WebView2`、`EBWebView`、`Cookies`、`Local State`、`Login Data`） | 完全不要碰。這是竊密木馬的取材位置，**列舉本身**就會觸發 |
 | 存取防毒軟體自己的目錄或紀錄檔 | 請使用者從趨勢科技的介面看，把訊息貼給你 |
@@ -343,7 +343,7 @@ Get-PbiOverview 銷售報表          # 開了多個：用檔名片段或 Port �
 
 | 回報 | 你要做的 |
 |---|---|
-| 連不上橋接服務 | 請使用者雙擊 `🚀啟動PBI終極儀表板.bat` 並**保持視窗開啟**。不要自己在背景啟動服務 |
+| 連不上橋接服務 | 請使用者雙擊 `PBI AI Bridge.bat` 並**保持視窗開啟**。不要自己在背景啟動服務 |
 | 沒有偵測到 Power BI | **停下來**請使用者先開啟檔案 —— 服務靠執行中的引擎找模型，沒開檔完全無法運作 |
 | 有多個 Power BI、還沒選定 | 用檔名片段或 Port 選。沒選之前伺服器一律拒絕（連讀取也拒絕）—— **不要為了省事隨便挑一個**，猜錯的代價是改到別的模型 |
 | 印出了完整路徑 | **確認那是你要改的那一份**。同一台機器常有多份同名的檔案（桌面一份、專案資料夾一份），改錯檔案比改錯公式難救 |
@@ -416,7 +416,7 @@ $c = Get-Content $f -Raw -Encoding UTF8
 - `tools/PBI-Bridge.ps1` 的 `Get-PbiApiKey` 會自動讀，**你不需要、也不應該自己去讀那個檔案**。
   `.claude/settings.json` 的權限規則禁止檔案工具讀寫 `%LOCALAPPDATA%\PBI_AI_Bridge\` 整個資料夾
 - **不要 echo 到主控台**，不要寫死在任何腳本或文件裡。服務的黑窗也不再印出金鑰（連開頭幾碼都不印）
-- 「找不到 API 金鑰檔」= 服務還沒用新版啟動過。請使用者關掉黑窗、重新雙擊 🚀（不要自己去建那個檔案）
+- 「找不到 API 金鑰檔」= 服務還沒用新版啟動過。請使用者關掉黑窗、重新雙擊啟動檔（不要自己去建那個檔案）
 - 金鑰擋的是別的 Windows 帳號與別的網站，**不是用來防你的** —— 你本來就拿得到。防你的是伺服器端的檢查與確認視窗
 - 「換成代號」的代號是從金鑰衍生的：金鑰重新產生（升級、或使用者刪掉金鑰檔）之後，代號會整批換新，
   先前對話裡記下的 `ID_xxxxxxxxxx` 就對不上了
@@ -598,7 +598,7 @@ Port 每次開啟都不同，所以那些快照**只在這次開啟期間找得�
 | 直接改 PBIP 的報表檔（版面、視覺） | `docs\pbip-report-editing.md` | 模型的變更先存檔；改完報表檔之後、使用者按「接受變更」之前**不准再存檔**；動手前先備份整個 `.Report` 資料夾；做頁面前先看報表風格（MOXA 模式才用 `moxa-pbi-style`） |
 | 遇到看不懂的錯誤、400、403、409 | `docs\troubleshooting.md` | 先讀回應內容再判斷，不要只看狀態碼；被確認視窗拒絕之後不要重送 |
 | 寫 DAX 或驗算查詢、請使用者改 M、寫報表檔或 PowerShell 產生器 | `docs\pbi-pitfalls.md` | 寫入回「成功」不代表公式對：寫完跑健檢再驗算；驗算對不上時先懷疑驗算查詢；改量值名稱之後跑 `Test-PbiReport` |
-| 改服務本身（`pbibridge_csharp\`、`src\`、設定、啟動檔、hook、`tools\*.ps1`） | `docs\service-development.md` | 重啟服務由使用者動手（關黑窗、雙擊 🚀）；改完 `tools\*.ps1`、hook 或啟動檔一定要跑 `tools\Test-BridgeClient.ps1` |
+| 改服務本身（`pbibridge_csharp\`、`src\`、設定、啟動檔、hook、`tools\*.ps1`） | `docs\service-development.md` | 重啟服務由使用者動手（關黑窗、雙擊啟動檔）；改完 `tools\*.ps1`、hook 或啟動檔一定要跑 `tools\Test-BridgeClient.ps1` |
 
 ---
 
@@ -606,7 +606,7 @@ Port 每次開啟都不同，所以那些快照**只在這次開啟期間找得�
 
 完整的專案結構在 README 第 12 節與 `docs\service-development.md`。平常要記得的只有這幾件：
 
-- `tools\*.ps1` 與 `.claude\hooks\*.ps1` 必須保留 **UTF-8 BOM**；`🚀啟動PBI終極儀表板.bat` 只能有 ASCII 字元、行尾必須是 CRLF（不要用 `sed` 改它）；它畫面上的中文在 `tools\launcher-text.txt`，改文字改那份
+- `tools\*.ps1` 與 `.claude\hooks\*.ps1` 必須保留 **UTF-8 BOM**；`PBI AI Bridge.bat` 只能有 ASCII 字元、行尾必須是 CRLF（不要用 `sed` 改它）；它畫面上的中文在 `tools\launcher-text.txt`，改文字改那份
 - `%LOCALAPPDATA%\PBI_AI_Bridge\`（API 金鑰與每個模型的保護設定）**整個資料夾都不要讀寫** —— 指令列與檔案工具都有規則在擋，但沒被擋到也不要碰
 - 分享給同事一律用 `tools\Build-ShareBundle.ps1`（白名單＋外洩掃描，輸出到 `dist\`），不要直接複製或壓縮資料夾；
   新增要分享的檔案時把它加進那支腳本的白名單

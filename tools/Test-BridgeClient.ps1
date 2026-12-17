@@ -81,6 +81,17 @@ foreach ($f in $scripts) {
 
 $bats = @(Get-ChildItem -LiteralPath $root -Filter *.bat)
 Check "專案根目錄有啟動檔 .bat" ($bats.Count -ge 1) "找不到任何 .bat"
+Check "啟動檔 .bat：只有一個，名稱是 PBI AI Bridge.bat" ($bats.Count -eq 1 -and $bats[0].Name -eq 'PBI AI Bridge.bat') `
+      "實際是：$($bats.Name -join '、')"
+# 舊的啟動檔名稱帶火箭圖示與「終極」。使用者照著畫面或文件找不到那個檔案，所以不能再出現。
+# 這裡用字碼寫，否則這一行自己就會被找到。
+$oldName = '🚀|終極'
+$shown   = @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -in '.md', '.html' }) +
+           @(Get-ChildItem -LiteralPath (Join-Path $root 'docs') -Filter *.md) +
+           @(Get-ChildItem -LiteralPath (Join-Path $root 'tools') -File | Where-Object { $_.Extension -in '.ps1', '.txt' })
+$stale   = @($shown | Where-Object { $_.Name -ne 'Test-BridgeClient.ps1' -and
+                                     [regex]::IsMatch([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8), $oldName) })
+Check "文件與畫面：沒有舊的啟動檔名稱" ($stale.Count -eq 0) "還在用舊名稱：$($stale.Name -join '、')"
 foreach ($b in $bats) {
     $raw = $latin1.GetString([System.IO.File]::ReadAllBytes($b.FullName))
     Check "啟動檔 .bat：只有 ASCII 字元" (-not [regex]::IsMatch($raw, '[\x80-\xFF]')) `

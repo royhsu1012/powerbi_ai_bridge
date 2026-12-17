@@ -652,7 +652,7 @@
                 .then(() => location.replace('http://localhost:5500/'))
                 .catch(() => renderState({
                     tone: 'error', icon: 'plug', title: '橋接服務沒有在執行',
-                    text: '請雙擊資料夾裡的「🚀啟動PBI終極儀表板.bat」，儀表板會自動打開。',
+                    text: '請雙擊資料夾裡的「PBI AI Bridge.bat」，儀表板會自動打開。',
                 }));
         }
 
@@ -758,7 +758,7 @@
                 renderState({
                     tone: 'error', icon: 'plug', title: '無法讀取模型',
                     checklist: [
-                        '服務的黑窗還開著嗎？關掉了的話，請雙擊資料夾裡的「🚀啟動PBI終極儀表板.bat」。',
+                        '服務的黑窗還開著嗎？關掉了的話，請雙擊資料夾裡的「PBI AI Bridge.bat」。',
                         '有沒有開啟任何一份 Power BI 檔案？',
                         '同時開了好幾個 Power BI？請在右上角選擇要看哪一個。',
                     ],
@@ -1039,7 +1039,7 @@
 
         async function fetchProtection() {
             const res = await fetch('/api/protection', { headers: apiHeaders() });
-            if (res.status === 404) throw new Error('執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「🚀啟動PBI終極儀表板.bat」。');
+            if (res.status === 404) throw new Error('執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「PBI AI Bridge.bat」。');
             if (!res.ok) throw new Error(await readError(res));
             return normalizeProt(await res.json());
         }
@@ -1539,7 +1539,7 @@
                 if (res.ok) return { ok: true, data: j || {} };
                 if (res.status === 401) return { ok: false, reason: '金鑰不符：服務可能重新啟動過，請重新整理頁面（F5）。' };
                 // 路徑不存在時沒有內容；找不到 Power BI 的 404 會帶訊息
-                if (res.status === 404 && !text) return { ok: false, reason: '執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「🚀啟動PBI終極儀表板.bat」。' };
+                if (res.status === 404 && !text) return { ok: false, reason: '執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「PBI AI Bridge.bat」。' };
                 const o = j && typeof j === 'object' ? j : null;
                 return {
                     ok: false,

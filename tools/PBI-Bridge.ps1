@@ -37,11 +37,11 @@ function Get-PbiApiKey {
     # 和服務用同一種方式找資料夾（不讀 $env:LOCALAPPDATA：那個變數可以被改掉，兩邊就對不上了）
     $keyPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PBI_AI_Bridge\api-key.txt'
     if (-not (Test-Path -LiteralPath $keyPath)) {
-        throw ("找不到 API 金鑰檔。金鑰是橋接服務啟動時產生的 —— 請雙擊 🚀啟動PBI終極儀表板.bat。" +
+        throw ("找不到 API 金鑰檔。金鑰是橋接服務啟動時產生的 —— 請雙擊 PBI AI Bridge.bat。" +
                "黑窗已經開著的話，代表跑的是舊版：請先關掉它再雙擊一次。")
     }
     $key = ([System.IO.File]::ReadAllText($keyPath)).Trim()
-    if (-not $key) { throw "API 金鑰檔是空的。請關掉服務的黑窗、重新雙擊 🚀啟動PBI終極儀表板.bat，服務會重新產生一把。" }
+    if (-not $key) { throw "API 金鑰檔是空的。請關掉服務的黑窗、重新雙擊 PBI AI Bridge.bat，服務會重新產生一把。" }
     $script:PbiApiKey = $key
     return $script:PbiApiKey
 }
@@ -107,7 +107,7 @@ function Test-PbiBridge {
         $pong = Invoke-RestMethod "$script:PbiBaseUrl/ping" -TimeoutSec 3
         if ($pong -ne 'pong') { Write-Host "⚠️ 服務回應異常: $pong" -ForegroundColor Yellow; return }
     } catch {
-        Write-Host "❌ 橋接服務未啟動 — 請雙擊 🚀啟動PBI終極儀表板.bat 並保持視窗開啟" -ForegroundColor Red
+        Write-Host "❌ 橋接服務未啟動 — 請雙擊 PBI AI Bridge.bat 並保持視窗開啟" -ForegroundColor Red
         return
     }
     Write-Host "✅ 橋接服務就緒 ($script:PbiBaseUrl)" -ForegroundColor Green
@@ -219,7 +219,7 @@ function Get-PbiOverview {
 
     try { $all = @((Invoke-PbiApi -Path "/api/instances").Instances) }
     catch {
-        "❌ 連不上橋接服務 —— 請使用者雙擊 🚀啟動PBI終極儀表板.bat 並保持視窗開啟。"
+        "❌ 連不上橋接服務 —— 請使用者雙擊 PBI AI Bridge.bat 並保持視窗開啟。"
         "   （$(& $brief $_)）"
         return
     }

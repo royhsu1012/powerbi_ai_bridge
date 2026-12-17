@@ -331,7 +331,7 @@ try {
         "打包時間：$(Get-Date -Format 'yyyy-MM-dd HH:mm')"
         $(if ($source) { "來源：$source（打包時有還沒提交的修改的話，內容會比這個版本新）" })
         ''
-        '第一次使用：雙擊根目錄的啟動檔（🚀啟動PBI終極儀表板.bat），細節見 README.md 第 3 節。'
+        '第一次使用：雙擊根目錄的啟動檔（PBI AI Bridge.bat），細節見 README.md 第 3 節。'
         ''
         "內含檔案（$($files.Count + 1) 個）："
         ($files + 'VERSION.txt' | Sort-Object | ForEach-Object { "  $_" })
