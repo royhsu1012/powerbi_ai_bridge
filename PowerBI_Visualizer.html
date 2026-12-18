@@ -10,7 +10,7 @@
             color-scheme: light;
             --bg: #F5F4EF; --surface: #FFFFFF; --surface-2: #FAF9F5; --sunken: #EFEDE6;
             --line: #E4E1D7; --line-strong: #CFCBBE;
-            --text: #1B1C1A; --muted: #62645E; --faint: #8F9088;
+            --text: #1B1C1A; --muted: #62645E; --faint: #6A6C65;
             --accent: #0A6B5C; --accent-strong: #07544A; --accent-soft: #E1F0EC; --on-accent: #FFFFFF;
             --ok: #1B7F4D; --ok-soft: #E3F3EA;
             --warn: #8F5400; --warn-soft: #FFF3DC; --warn-line: #EED6A2;
@@ -31,7 +31,7 @@
                 color-scheme: dark;
                 --bg: #0E1412; --surface: #151C1A; --surface-2: #192220; --sunken: #101715;
                 --line: #25302D; --line-strong: #364540;
-                --text: #E7ECEA; --muted: #9BA8A3; --faint: #70807A;
+                --text: #E7ECEA; --muted: #9BA8A3; --faint: #83938D;
                 --accent: #4FCFB4; --accent-strong: #7BE0CA; --accent-soft: rgba(79, 207, 180, .13); --on-accent: #06231D;
                 --ok: #5FD093; --ok-soft: rgba(95, 208, 147, .13);
                 --warn: #F0B64B; --warn-soft: rgba(240, 182, 75, .12); --warn-line: rgba(240, 182, 75, .32);
@@ -47,7 +47,7 @@
             color-scheme: dark;
             --bg: #0E1412; --surface: #151C1A; --surface-2: #192220; --sunken: #101715;
             --line: #25302D; --line-strong: #364540;
-            --text: #E7ECEA; --muted: #9BA8A3; --faint: #70807A;
+            --text: #E7ECEA; --muted: #9BA8A3; --faint: #83938D;
             --accent: #4FCFB4; --accent-strong: #7BE0CA; --accent-soft: rgba(79, 207, 180, .13); --on-accent: #06231D;
             --ok: #5FD093; --ok-soft: rgba(95, 208, 147, .13);
             --warn: #F0B64B; --warn-soft: rgba(240, 182, 75, .12); --warn-line: rgba(240, 182, 75, .32);
@@ -400,7 +400,9 @@
             body { overflow: auto; }
             .app { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100vh; }
             .rail { position: sticky; top: 0; z-index: 30; flex-direction: row; align-items: center; gap: 8px; padding: 8px 10px; }
-            .brand > div, .conn, .rail-link span, .vs .lbl { display: none; }
+            .brand > div, .conn { display: none; }
+            /* 名稱只是看不到：螢幕報讀還讀得到，滑鼠停在按鈕上有提示 */
+            .vs .lbl, .rail-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
             .nav { flex: 1; flex-direction: row; }
             .vs { width: auto; height: 38px; padding: 0 12px; }
             .vs.active::before { display: none; }
@@ -410,6 +412,9 @@
             .select-field, .search-field { flex: 1 1 100%; }
             body[data-view] .layout { grid-template-columns: minmax(0, 1fr); }
             body[data-view] .sidebar { display: none; }
+            /* 模型分頁沒有資料表清單就選不到表：清單疊在內容上面，自己捲 */
+            body[data-view="model"] .sidebar { display: flex; max-height: 36vh; border-right: 0; border-bottom: 1px solid var(--line); }
+            .prot-toolbar { top: 54px; }
             .main { overflow: visible; }
             .page { padding: 18px 14px 120px; }
             .grid, .cards3, .hero, .limits, .levels { grid-template-columns: minmax(0, 1fr); }
@@ -437,11 +442,11 @@
                     <div class="brand-sub">控制台</div>
                 </div>
             </div>
-            <nav class="nav" role="tablist" aria-label="切換分頁">
-                <button class="vs" type="button" role="tab" data-view="overview"><i data-icon="home"></i><span class="lbl">總覽</span></button>
-                <button class="vs" type="button" role="tab" data-view="protection"><i data-icon="shield"></i><span class="lbl">資料保護</span><span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>全開放</span></button>
-                <button class="vs" type="button" role="tab" data-view="model"><i data-icon="table"></i><span class="lbl">模型</span></button>
-                <button class="vs" type="button" role="tab" data-view="custom"><i data-icon="sliders"></i><span class="lbl">客製</span></button>
+            <nav class="nav" aria-label="切換分頁">
+                <button class="vs" type="button" title="總覽" data-view="overview"><i data-icon="home"></i><span class="lbl">總覽</span></button>
+                <button class="vs" type="button" title="資料保護" data-view="protection"><i data-icon="shield"></i><span class="lbl">資料保護</span><span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>全開放</span></button>
+                <button class="vs" type="button" title="模型" data-view="model"><i data-icon="table"></i><span class="lbl">模型</span></button>
+                <button class="vs" type="button" title="客製" data-view="custom"><i data-icon="sliders"></i><span class="lbl">客製</span></button>
             </nav>
             <div class="rail-foot">
                 <div class="conn" id="connState"><span class="dot"></span><span id="connText">連線中…</span></div>
@@ -563,6 +568,8 @@
         let protFilter = 'all';
         let protNotice = null;           // 頁面頂端的一則訊息：{ tone: 'warn' | 'ok', text }
         let saving = false;              // 正在送出（或正在等確認視窗）：這段時間不接受任何點擊
+        let loading = false;             // 正在讀模型：這段時間沒有資料表，畫面上要是「讀取中」，不是上一頁留下的內容
+        let protError = null;            // 在背景讀保護設定失敗的原因。沒有它，總覽的卡片會一直停在「讀取中」
         let retryAt = 0;                 // 剛被拒絕或逾時：這個時間以前伺服器不會再跳確認視窗
         let guideOpen = null;            // 說明區塊：使用者手動開關過就照他的，否則沒設定過才展開
         let loadGen = 0;                 // 每次重新讀模型加一；晚到的舊回應靠它認出來丟掉
@@ -606,7 +613,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('i[data-icon]').forEach(el => { el.outerHTML = svg(el.dataset.icon); });
             // 網址的 # 記著目前在哪個分頁：重新整理會留在原地，也可以直接連到某一頁
-            if (PAGE_TITLE[location.hash.slice(1)]) view = location.hash.slice(1);
+            if (Object.hasOwn(PAGE_TITLE, location.hash.slice(1))) view = location.hash.slice(1);
             window.addEventListener('hashchange', () => setView(location.hash.slice(1)));
             document.title = PAGE_TITLE[view];
             markNav();
@@ -636,6 +643,32 @@
                 if (e.key === '/' && !typing) { e.preventDefault(); $('searchInput').focus(); }
                 if (e.key === 'Escape' && document.activeElement === $('searchInput')) { $('searchInput').value = ''; handleSearch(); }
             });
+
+            // 方向鍵在一組選項裡移動。只移動、不選取：等級不能因為按了方向鍵就改掉
+            document.addEventListener('keydown', e => {
+                const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+                const group = step && e.target.closest?.('[role="radiogroup"]');
+                if (!group) return;
+                const items = [...group.querySelectorAll('[role="radio"]:not([disabled])')];
+                const at = items.indexOf(e.target.closest('[role="radio"]'));
+                if (at < 0) return;
+                e.preventDefault();
+                items[(at + step + items.length) % items.length].focus();
+            });
+            // 對話框開著或正在儲存時，後面的頁面不能操作。只擋滑鼠不夠：鍵盤還走得到檔案選單，
+            // 等確認視窗的那幾輪就會送到另一份檔案。結束之後把焦點放回原本的地方
+            const shell = document.querySelector('.app');
+            let focusBefore = null;
+            const syncBusy = () => {
+                const busy = document.body.classList.contains('saving') || !$('waiting').hidden || !$('confirmBox').hidden;
+                if (busy === shell.inert) return;
+                if (busy) focusBefore = document.activeElement;
+                shell.inert = busy;
+                if (!busy && focusBefore?.isConnected && shell.contains(focusBefore)) focusBefore.focus({ preventScroll: true });
+                if (!busy) focusBefore = null;
+            };
+            new MutationObserver(syncBusy).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+            [$('waiting'), $('confirmBox')].forEach(el => new MutationObserver(syncBusy).observe(el, { attributes: true, attributeFilter: ['hidden'] }));
 
             if (!servedByBridge) { handleNotServed(); return; }
             fetchSchema();
@@ -670,8 +703,7 @@
             }
             // 服務只能從 Power BI 的啟動參數得知檔案路徑。先開 Power BI 再從裡面選檔案的話拿不到路徑，
             // 但還是認得出名字（視窗標題）—— 照樣可以瀏覽、設定資料保護
-            const kindLabel = i => (i.kind === 'Unknown' ? '路徑不明' : i.kind);
-            list.forEach(i => picker.append(new Option(`${i.fileName || '（未命名）'} · ${kindLabel(i)} · :${i.port}`, i.port)));
+            list.forEach(i => picker.append(new Option(`${i.fileName || '（未命名）'} · ${kindOf(i)} · :${i.port}`, i.port)));
             // 盡量保留原本的選擇，避免重新掃描後跳回第一個
             if (previous && list.some(i => String(i.port) === previous)) picker.value = previous;
             return list;
@@ -714,13 +746,19 @@
         }
 
         function setLoading(on) {
+            loading = on;
             $('refreshBtn').disabled = on;
             $('refreshBtn').querySelector('svg')?.classList.toggle('spin', on);
         }
 
+        const LOADING_STATE = { icon: 'refresh', spin: true, title: '正在讀取模型結構', text: '從執行中的 Power BI 取得資料表、欄位與量值…' };
+
         async function fetchSchema() {
             const gen = ++loadGen;
             setLoading(true);
+            $('instancePicker').dataset.prev = $('instancePicker').value;      // 之後取消切換時，選單要改回「現在載入的這一份」
+            // 上一份模型到這裡為止。不等新的讀完才換：還在讀或讀取失敗的時候，搜尋不能把上一份的資料表畫出來
+            tables = []; activeTable = null; exportTime = null; protError = null;
             // 換模型或重新掃描：上一份模型還沒儲存的變更到這裡為止（呼叫端已經問過要不要放棄）。
             // 現在就清掉，不等新模型讀完 —— 還在讀、或讀取失敗的時候，儲存列上不能還掛著上一份模型的變更
             prot = null; pending.clear(); protNotice = null; tableOpen.clear(); guideOpen = null;
@@ -730,11 +768,12 @@
             updateProtDot();
             $('sidebar').replaceChildren();
             $('tableCount').textContent = '';
-            renderState({ icon: 'refresh', spin: true, title: '正在讀取模型結構', text: '從執行中的 Power BI 取得資料表、欄位與量值…' });
+            renderState(LOADING_STATE);
             try {
                 // 每次掃描前先更新實例清單 —— 使用者可能剛開了新檔案，或關掉了舊的
                 const list = await refreshInstances();
                 if (gen !== loadGen) return;         // 等回應的時候使用者又按了一次：讓比較新的那一次接手
+                $('instancePicker').dataset.prev = $('instancePicker').value;
                 reached = true;
                 setConn(true);
                 if (list.length === 0) {
@@ -905,9 +944,9 @@
                         ${exportTime ? `<div class="sync"><span class="dot"></span>讀取於 ${esc(formatTime(exportTime))}</div>` : ''}
                     </div>
                     <div class="tabs" role="tablist">
-                        <button class="tab${activeTab === 'structure' ? ' active' : ''}" type="button" role="tab" data-tab="structure">${svg('rows')}結構</button>
-                        <button class="tab${activeTab === 'm' ? ' active' : ''}" type="button" role="tab" data-tab="m">${svg('code')}Power Query</button>
-                        <button class="tab${activeTab === 'rel' ? ' active' : ''}" type="button" role="tab" data-tab="rel">${svg('link')}關聯${rels ? `<span class="badge">${rels.length}</span>` : ''}</button>
+                        <button class="tab${activeTab === 'structure' ? ' active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'structure'}" data-tab="structure">${svg('rows')}結構</button>
+                        <button class="tab${activeTab === 'm' ? ' active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'm'}" data-tab="m">${svg('code')}Power Query</button>
+                        <button class="tab${activeTab === 'rel' ? ' active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'rel'}" data-tab="rel">${svg('link')}關聯${rels ? `<span class="badge">${rels.length}</span>` : ''}</button>
                     </div>
                     <section data-pane="structure"${activeTab === 'structure' ? '' : ' hidden'}>
                         <div class="grid">
@@ -937,7 +976,7 @@
             const tab = e.target.closest('[data-tab]');
             if (tab) {
                 activeTab = tab.dataset.tab;
-                document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === tab));
+                document.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', String(b === tab)); });
                 document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== activeTab; });
                 return;
             }
@@ -948,6 +987,7 @@
 
         // ── 搜尋 ────────────────────────────────────────────────────────
         function handleSearch() {
+            if (tables.length === 0) return;        // 還在讀或讀取失敗：畫面上是狀態說明，不拿空的清單蓋上去
             const q = currentQuery();
             const list = q
                 ? tables.filter(t => tableName(t).toLowerCase().includes(q) || countMatches(t, q) > 0)
@@ -1018,13 +1058,13 @@
             document.querySelectorAll('.vs[data-view]').forEach(b => {
                 const on = b.dataset.view === view;
                 b.classList.toggle('active', on);
-                b.setAttribute('aria-selected', String(on));
+                if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
             $('searchInput').placeholder = view === 'protection' ? '搜尋欄位，例如：客戶、金額' : '搜尋資料表、欄位或量值';
         }
 
         function setView(v) {
-            if (v === view || !PAGE_TITLE[v]) return;
+            if (v === view || !Object.hasOwn(PAGE_TITLE, v)) return;
             view = v;                                        // 切換分頁不會丟掉還沒儲存的變更
             document.title = PAGE_TITLE[v];
             try { history.replaceState(null, '', '#' + v); } catch (e) { }
@@ -1098,7 +1138,11 @@
                 updateProtDot();
                 if (view === 'protection') handleSearch();
                 else if (view === 'overview' || view === 'custom') showView();
-            }).catch(() => { });
+            }).catch(e => {
+                if (gen !== loadGen || prot) return;
+                protError = e.message || String(e);
+                if (view === 'overview' || view === 'custom') showView();
+            });
         }
 
         function updateProtDot() {
@@ -1333,7 +1377,7 @@
                             <li>按「儲存」。收緊馬上生效；放寬會跳出 Windows 確認視窗，你按「是」才算數。</li>
                         </ol>
                         <p class="fine">為什麼放寬要多按一次：AI 和這個頁面用的是同一把鑰匙，少了你親手按的那一下，AI 可以自己把保護關掉。確認視窗是服務自己跳出來的，只有坐在電腦前的人按得到 —— 所以你沒有按儲存卻跳出視窗時，請按「否」。<br>
-                        整個模型都不需要保護（全新的報表、沒有敏感資料）？用下面的「一鍵關閉保護」：在這個頁面按、看過說明再確認，就不用再跳視窗；同樣的請求從 API 送來（AI、腳本）照樣會跳視窗。<br>
+                        整個模型都不需要保護（全新的報表、沒有敏感資料）？用這一頁的「一鍵關閉保護」：在這個頁面按、看過說明再確認，就不用再跳視窗；同樣的請求從 API 送來（AI、腳本）照樣會跳視窗。<br>
                         做不到的事：「只能計數」擋的是列出與分組，AI 仍然可以問「有沒有叫某某的客戶」這種答案是數字的問題。</p>
                     </details>
                     <div class="prot-toolbar">${chipsHtml(n)}</div>
@@ -1403,9 +1447,11 @@
             protNotice = null;
             if (li) {
                 if (li.nextElementSibling?.classList.contains('samehint')) li.nextElementSibling.remove();
+                const hadFocus = li.contains(document.activeElement);
                 li.insertAdjacentHTML('afterend', rowHtml(t, c, currentQuery()));
                 const fresh = li.nextElementSibling;
                 li.remove();
+                if (hadFocus) fresh.querySelector(`[data-level="${level}"]`)?.focus({ preventScroll: true });     // 用鍵盤改等級：焦點留在同一顆按鈕上
                 // 同名的欄位散在別張表：只設這一欄的話，其他表的照樣讀得到
                 const twins = level === 'open' ? [] : sameNameOpen(tName, c);
                 if (twins.length) {
@@ -1446,7 +1492,7 @@
 
         function scrollToProtTable(name) {
             const el = [...document.querySelectorAll('.ptable')].find(d => d.dataset.table === name);
-            if (!el) return;
+            if (!el) { showToast('這張表沒有符合目前篩選或搜尋的欄位'); return; }
             if (!el.open) el.open = true;        // 會觸發 toggle，由 onProtToggle 補上欄位列
             el.scrollIntoView({ block: 'start', behavior: 'smooth' });
         }
@@ -1824,7 +1870,8 @@
         function showView() {
             if (view === 'custom') { renderCustom(); return; }
             if (modelProblem) { renderState(modelProblem); return; }
-            if (tables.length === 0 || view === 'protection') return;
+            if (tables.length === 0) { if (loading) renderState(LOADING_STATE); return; }      // 還在讀：蓋掉上一個分頁留下的內容
+            if (view === 'protection') return;
             if (view === 'overview') { renderOverview(); return; }
             handleSearch();
             selectTable(activeTable || tables[0]);
@@ -1875,7 +1922,9 @@
 
         // 資料保護現在的狀態，一句話。判斷的順序和「資料保護」分頁的提醒一致，最嚴重的先講
         function protState() {
-            if (!prot) return { tone: '', label: '讀取中…', text: '' };
+            if (!prot) return protError
+                ? { tone: 'warn', label: '讀不到', text: '讀不到這份模型的保護設定：' + protError, cta: '到資料保護看看' }
+                : { tone: '', label: '讀取中…', text: '' };
             if (prot.problem) return { tone: 'bad', label: '設定檔讀不出來', text: '為了安全，AI 的查詢現在全部被擋下。到「資料保護」分頁重設。', cta: '去處理' };
             if (!prot.enabled) return { tone: 'bad', label: '整個關閉', text: '設定檔把資料保護關掉了，AI 讀得到任何欄位的內容。', cta: '看怎麼開啟' };
             if (prot.allOpen) return { tone: 'bad', label: '全開放', text: '這份模型的保護已關閉，AI 讀得到每一欄的內容。', cta: '去恢復' };
@@ -2002,7 +2051,7 @@
         }
 
         function relationshipsHtml(list) {
-            if (list == null) return `<div class="card"><div class="empty-row">${side.rels?.error ? '讀不到關聯：' + esc(side.rels.error) : '讀取中…'}</div></div>`;
+            if (list == null) return `<div class="card"><div class="empty-row">${side.rels?.error ? '讀不到關聯：' + esc(side.rels.error) : side.rels?.missing ? '這個版本的服務還不會列出關聯。請關掉服務的黑窗，再雙擊「PBI AI Bridge.bat」重新啟動。' : '讀取中…'}</div></div>`;
             if (list.length === 0) return `<div class="state" style="margin-top:6vh">
                        <div class="state-icon">${svg('link')}</div>
                        <h2>這張表沒有關聯</h2>
@@ -2022,7 +2071,8 @@
         // ── 客製 ────────────────────────────────────────────────────────
         // 每一項可以改的東西：現在是什麼、存在哪裡、怎麼改。這一頁能直接改的只有報表風格。
         // 設定檔由使用者自己改 —— 服務沒有寫設定檔的端點，所以 AI 也改不了。
-        const TAG_HERE = ['here', '在這一頁點'], TAG_NOW = ['here', '立刻生效'], TAG_FILE = ['', '改設定檔'], TAG_RESTART = ['restart', '要重新啟動'];
+        const TAG_HERE = ['here', '在這一頁點'], TAG_NOW = ['here', '立刻生效'], TAG_FILE = ['', '改設定檔'], TAG_RESTART = ['restart', '要重新啟動'],
+              TAG_ELSEWHERE = ['', '到資料保護分頁改'], TAG_SAVED = ['', '儲存後生效'];
         function ccard({ icon, title, sub, tags, body }) {
             return `<section class="card ccard">
                         <div class="ccard-head">
@@ -2051,14 +2101,14 @@
             const n = levelCounts();
 
             const cardLevels = ccard({
-                icon: 'shield', title: '每個欄位 AI 能不能讀', sub: '這一份模型。逐欄設定優先於通用規則。', tags: [TAG_HERE, TAG_NOW],
+                icon: 'shield', title: '每個欄位 AI 能不能讀', sub: '這一份模型。逐欄設定優先於通用規則。', tags: [TAG_ELSEWHERE, TAG_SAVED],
                 body: prot ? `
                     <dl class="kv">
                         <dt>目前</dt><dd>開放 ${fmt(n.open)}　換成代號 ${fmt(n.pseudonym)}　只能計數 ${fmt(n.countOnly)}　只能彙總 ${fmt(n.aggregateOnly)}</dd>
                         <dt>存在</dt><dd>這台電腦的使用者資料夾，跟著模型走。檔案搬家或改名之後仍然認得。</dd>
                     </dl>
                     <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-go="protection">到資料保護${svg('arrow')}</button></div>`
-                    : '<p class="fine">先開啟一份 Power BI 檔案。</p>',
+                    : `<p class="fine">${protError ? '讀不到這份模型的保護設定：' + esc(protError) : tables.length ? '讀取中…' : '先開啟一份 Power BI 檔案。'}</p>`,
             });
 
             const pats = (k, cls) => {

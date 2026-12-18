@@ -277,6 +277,21 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
     $marked   = @($pairs | Where-Object { $_.Title.Contains($mark) } | ForEach-Object { $_.View })
     Check "儀表板：只有「資料保護」分頁的標題帶著服務認的那一串" ($mark -ne '' -and $pairs.Count -ge 2 -and $marked.Count -eq 1 -and $marked[0] -eq 'protection') `
           "服務認的是「$mark」，帶著它的分頁：$($marked -join '、')"
+
+    # 下面四件事壞掉時畫面看起來正常，要到特定操作才出錯（問題紀錄 P-026）
+    $loadStart  = [regex]::Match($dash, '(?s)async function fetchSchema\(\) \{(.*?)\bawait\b').Groups[1].Value
+    Check "儀表板：讀新的模型之前先清掉上一份" ($loadStart -match 'tables\s*=\s*\[\]' -and $loadStart -match 'activeTable\s*=\s*null') `
+          "換檔案失敗或還在讀的時候，搜尋會把上一份模型的資料表畫出來"
+    $loose      = @([regex]::Matches($dash, '(?:if \(|!)\s*PAGE_TITLE\[') | ForEach-Object { $_.Value })
+    Check "儀表板：網址的 # 只認自己的分頁名稱" ($loose.Count -eq 0 -and $dash.Contains('Object.hasOwn(PAGE_TITLE')) "#constructor 這類字會被當成分頁"
+    Check "儀表板：對話框開著或儲存中，後面的頁面不能操作" ($dash -match '\.inert\s*=') "鍵盤還走得到檔案選單，等確認的那幾輪會送到另一份檔案"
+    $narrow     = [regex]::Match($dash, '(?s)@media \(max-width: 900px\) \{(.*?)\n        \}').Groups[1].Value
+    $hiddenOnes = @([regex]::Matches($narrow, '([^{}]+)\{[^}]*display:\s*none[^}]*\}') | ForEach-Object { $_.Groups[1].Value })
+    $navButtons = @([regex]::Matches($dash, '<button class="vs"[^>]*>') | ForEach-Object { $_.Value })
+    Check "儀表板：窄螢幕的分頁按鈕還有名稱，模型分頁選得到資料表" (
+        $narrow -ne '' -and @($hiddenOnes | Where-Object { $_ -match '\.vs \.lbl' }).Count -eq 0 -and
+        $navButtons.Count -ge 4 -and @($navButtons | Where-Object { $_ -notmatch 'title="' }).Count -eq 0 -and
+        $narrow -match 'data-view="model"\] \.sidebar') "按鈕只剩圖示、沒有名稱，或資料表清單被整個藏起來"
 }
 
 # 報表風格是「風格文件」，不綁任何一家公司（2026-12-17 的決定）。程式、頁面與給 AI 的規範裡不該再出現公司名稱；
