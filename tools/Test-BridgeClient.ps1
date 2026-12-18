@@ -259,6 +259,26 @@ $help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').
 $unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
 Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
 
+# 儀表板（PowerBI_Visualizer.html）。這三件事壞掉的時候沒有任何錯誤訊息：頁面連到外面去（這是管資料外流的工具）、
+# 呼叫了服務沒有的端點、「資料保護」分頁的標題和服務認的那一串對不上
+# （服務靠視窗標題判斷「一鍵關閉保護」是不是使用者本人在那一頁按的）。
+$dashFile = Join-Path $root 'PowerBI_Visualizer.html'
+if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
+    $dash     = [System.IO.File]::ReadAllText($dashFile)
+    $outside  = @([regex]::Matches($dash, '(?i)(?:src|href)\s*=\s*["'']\s*(?:https?:)?//(?!localhost[:/])[^"'']+|@import|url\(\s*["'']?https?:') | ForEach-Object { $_.Value })
+    Check "儀表板：不載入任何外部資源" ($outside.Count -eq 0) "找到：$($outside -join '、')"
+    $called   = @([regex]::Matches($dash, '[''"`](/api/[a-z][a-z/-]*[a-z])') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $missing  = @($called | Where-Object { $inCode -notcontains $_ })
+    Check "儀表板：呼叫的端點服務都有（$($called.Count) 個）" ($called.Count -gt 0 -and $missing.Count -eq 0) "服務沒有：$($missing -join '、')"
+    $presence = [System.IO.File]::ReadAllText((Join-Path $root 'pbibridge_csharp\Approval\HumanPresence.cs'))
+    $mark     = [regex]::Match($presence, 'DashboardTitleMark\s*=\s*"([^"]+)"').Groups[1].Value
+    $titles   = [regex]::Match($dash, '(?s)const PAGE_TITLE = \{(.*?)\};').Groups[1].Value
+    $pairs    = @([regex]::Matches($titles, "(\w+):\s*'([^']*)'") | ForEach-Object { [pscustomobject]@{ View = $_.Groups[1].Value; Title = $_.Groups[2].Value } })
+    $marked   = @($pairs | Where-Object { $_.Title.Contains($mark) } | ForEach-Object { $_.View })
+    Check "儀表板：只有「資料保護」分頁的標題帶著服務認的那一串" ($mark -ne '' -and $pairs.Count -ge 2 -and $marked.Count -eq 1 -and $marked[0] -eq 'protection') `
+          "服務認的是「$mark」，帶著它的分頁：$($marked -join '、')"
+}
+
 # .NET 的版本也寫在好幾個地方。啟動檔的輸出路徑沒跟著改，會一直跑舊版的服務而沒有任何錯誤訊息。
 $projects = @('pbibridge_csharp\pbibridge_csharp.csproj', 'src\Core\Core.csproj', 'src\Connectors\Desktop\Desktop.csproj', 'tests\Core.Tests\Core.Tests.csproj' |
     ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })

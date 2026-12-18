@@ -3,7 +3,7 @@ namespace PBIBridgeCSharp {
     partial class Program {
 
         /// <summary>
-        /// 報表風格：AI 做頁面與視覺時照哪一套風格。每份報表各一個，使用者在儀表板上方切換。
+        /// 報表風格：AI 做頁面與視覺時照哪一套風格。每份報表各一個，使用者在儀表板的「客製」分頁切換。
         ///   default ＝ 照原報表（沿用報表既有頁面的寫法）；moxa ＝ MOXA 模式（.claude\skills\moxa-pbi-style）。
         ///
         /// 存在 %LOCALAPPDATA%\PBI_AI_Bridge\report-style.json。不是機密，但它是這台電腦使用者的偏好，

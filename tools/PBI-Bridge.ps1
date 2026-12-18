@@ -885,7 +885,7 @@ function Set-PbiProtection {
 
 function Get-PbiReportStyle {
     <#
-      這份報表做頁面與視覺時用哪一套風格。每份報表各自記住，使用者在儀表板上方的「照原報表｜MOXA 模式」切換。
+      這份報表做頁面與視覺時用哪一套風格。每份報表各自記住，使用者在儀表板的「客製」分頁切換。
 
         mode = default  照原報表：沿用這份報表既有頁面的版面、配色、字級（預設）
         mode = moxa     MOXA 模式：新頁面與視覺照 .claude\skills\moxa-pbi-style
