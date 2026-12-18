@@ -11,7 +11,7 @@ namespace PBIBridgeCSharp {
 
         /// <summary>
         /// 從執行檔位置往上找專案根 —— 判斷依據是「這一層底下有 pbibridge_csharp 資料夾」。
-        /// 用途是讓快照落在專案根，而不是 bin\Release\net8.0（那裡會被 dotnet clean 清掉）。
+        /// 用途是讓快照落在專案根，而不是 bin\Release\net10.0（那裡會被 dotnet clean 清掉）。
         /// 找不到就回 null，呼叫端自行退回 BaseDirectory。
         /// </summary>
         static string? FindProjectRoot() {
@@ -60,7 +60,7 @@ namespace PBIBridgeCSharp {
 
             // 快照資料夾。留空是常態（複製給別人時 template 就是留空）——
             // 此時落在專案根的 snapshots\，不是 AppContext.BaseDirectory。
-            // 後者是 bin\Release\net8.0，dotnet clean 或手動刪 bin 會把所有退路一起清掉。
+            // 後者是 bin\Release\net10.0，dotnet clean 或手動刪 bin 會把所有退路一起清掉。
             // 設定裡若給相對路徑，也一律相對專案根解析，理由相同。
             var projectRoot  = FindProjectRoot() ?? AppContext.BaseDirectory;
             var snapshotPath = config["PowerBI:SnapshotPath"];

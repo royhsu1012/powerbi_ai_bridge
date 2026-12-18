@@ -33,7 +33,8 @@ set "PROJECT=%ROOT%pbibridge_csharp"
 set "CONFIG=%PROJECT%\appsettings.json"
 set "TEMPLATE=%PROJECT%\appsettings.template.json"
 set "ASSETS=%PROJECT%\obj\project.assets.json"
-set "BIN=%PROJECT%\bin\Release\net8.0"
+set "TFM=net10.0"
+set "BIN=%PROJECT%\bin\Release\%TFM%"
 set "DLL=%BIN%\pbibridge_csharp.dll"
 set "STAMP=%BIN%\build.stamp"
 set "URL=http://localhost:5500/"
@@ -113,6 +114,8 @@ call :SAYN STEP4
 if not exist "%ASSETS%" goto LIBS_NEED
 rem After an update the old restore result is still there, for the old version.
 findstr /l /c:"Microsoft.AnalysisServices/%LIBVER%" "%ASSETS%" >nul
+if errorlevel 1 goto LIBS_NEED
+findstr /l /c:"%TFM%" "%ASSETS%" >nul
 if errorlevel 1 goto LIBS_NEED
 call :SAY R_OK
 goto LIBS_OK
@@ -206,13 +209,13 @@ rem Windows can list the SDK as installed while its files are gone: an
 rem automatic update that stopped halfway leaves it like that. winget then
 rem treats an install as "already installed" and does nothing, and this
 rem window could only ever say "still not found". Reinstall it instead.
-winget list --id Microsoft.DotNet.SDK.8 --exact --source winget --accept-source-agreements --disable-interactivity 2>nul | findstr /l /i /c:"Microsoft.DotNet.SDK.8" >nul
+winget list --id Microsoft.DotNet.SDK.10 --exact --source winget --accept-source-agreements --disable-interactivity 2>nul | findstr /l /i /c:"Microsoft.DotNet.SDK.10" >nul
 if not errorlevel 1 goto SDK_BROKEN
 call :SAY SDK_OFFER
 call :ASK ASK_SDK_INSTALL YN
 if errorlevel 2 goto SDK_MANUAL
 echo.
-winget install --id Microsoft.DotNet.SDK.8 --exact --source winget --accept-package-agreements --accept-source-agreements
+winget install --id Microsoft.DotNet.SDK.10 --exact --source winget --accept-package-agreements --accept-source-agreements
 call :FIND_DOTNET
 if defined DOTNET goto SDK_READY
 call :SAY SDK_INSTALL_FAILED
@@ -223,7 +226,7 @@ call :SAY SDK_MANUAL
 call :ASK ASK_SDK_MANUAL ORQ
 if errorlevel 3 exit /b 1
 if errorlevel 2 goto SDK_RECHECK
-start "" "https://dotnet.microsoft.com/download/dotnet/8.0"
+start "" "https://dotnet.microsoft.com/download/dotnet/10.0"
 goto SDK_WAIT
 :SDK_RECHECK
 call :FIND_DOTNET
@@ -236,8 +239,8 @@ call :SAY SDK_BROKEN
 call :ASK ASK_SDK_REINSTALL YN
 if errorlevel 2 goto SDK_REPAIR_MANUAL
 echo.
-winget uninstall --id Microsoft.DotNet.SDK.8 --exact --source winget --accept-source-agreements
-winget install --id Microsoft.DotNet.SDK.8 --exact --source winget --accept-package-agreements --accept-source-agreements
+winget uninstall --id Microsoft.DotNet.SDK.10 --exact --source winget --accept-source-agreements
+winget install --id Microsoft.DotNet.SDK.10 --exact --source winget --accept-package-agreements --accept-source-agreements
 call :FIND_DOTNET
 if defined DOTNET goto SDK_READY
 call :SAY SDK_REINSTALL_FAILED
@@ -348,7 +351,7 @@ exit /b 0
 :TRY_DOTNET
 set "SDK_OK_FLAG="
 "%~1" --list-sdks > "%SDKLIST%" 2>nul
-for /f "usebackq tokens=1 delims=." %%V in ("%SDKLIST%") do if %%V GEQ 8 set "SDK_OK_FLAG=1"
+for /f "usebackq tokens=1 delims=." %%V in ("%SDKLIST%") do if %%V GEQ 10 set "SDK_OK_FLAG=1"
 del "%SDKLIST%" >nul 2>&1
 if defined SDK_OK_FLAG set "DOTNET=%~1"
 exit /b 0

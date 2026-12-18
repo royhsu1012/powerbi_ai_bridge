@@ -257,6 +257,20 @@ $help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').
 $unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
 Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
 
+# .NET 的版本也寫在好幾個地方。啟動檔的輸出路徑沒跟著改，會一直跑舊版的服務而沒有任何錯誤訊息。
+$projects = @('pbibridge_csharp\pbibridge_csharp.csproj', 'src\Core\Core.csproj', 'src\Connectors\Desktop\Desktop.csproj', 'tests\Core.Tests\Core.Tests.csproj' |
+    ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
+if ($projects.Count -gt 0) {
+    $tfms  = @($projects | ForEach-Object { [regex]::Match((Get-Content -LiteralPath $_ -Raw -Encoding UTF8), '<TargetFramework>net(\d+)\.0<').Groups[1].Value } | Sort-Object -Unique)
+    $major = $tfms[0]
+    $named = @([regex]::Matches($batText, 'DotNet\.SDK\.(\d+)|GEQ (\d+) set|"TFM=net(\d+)\.0"|download/dotnet/(\d+)\.0') |
+        ForEach-Object { @($_.Groups[1].Value, $_.Groups[2].Value, $_.Groups[3].Value, $_.Groups[4].Value) -ne '' })
+    $ci    = Join-Path $root '.github\workflows\check.yml'
+    if (Test-Path -LiteralPath $ci) { $named += [regex]::Match((Get-Content -LiteralPath $ci -Raw -Encoding UTF8), 'dotnet-version: (\d+)\.0\.x').Groups[1].Value }
+    $other = @($named | Where-Object { $_ -ne $major } | Sort-Object -Unique)
+    Check ".NET 版本：專案、啟動檔與 CI 一致（.NET $major，$($named.Count) 處）" ($tfms.Count -eq 1 -and $named.Count -ge 4 -and $other.Count -eq 0) "專案檔是 $($tfms -join '、')，其他地方還有 $($other -join '、')"
+}
+
 # AGENTS.md 是所有代理共用的規範，每次對話都會載入，所以有上限；其餘章節在 docs\ 讓 AI 用到才讀。
 # 指過去的路徑不能是斷的，否則那一類工作的規範等於不存在。
 # 位元組上限是 Antigravity 的：規則檔超過 24,000 位元組的部分會被截掉，後面的規則就等於沒有。

@@ -122,7 +122,7 @@ dotnet test .\PbiBridge.sln -c GuardCheck
 ### ⚠️ 改 `appsettings.json` 不會立刻生效
 
 服務啟動時會 `SetCurrentDirectory(AppContext.BaseDirectory)`，讀的是
-**`bin\Release\net8.0\appsettings.json`** —— 那是建置時複製過去的副本，不是專案根目錄那份。
+**`bin\Release\net10.0\appsettings.json`** —— 那是建置時複製過去的副本，不是專案根目錄那份。
 
 改完設定請使用者**關掉黑窗、重新雙擊啟動檔** —— 啟動檔每次啟動都會把專案根目錄那份**直接複製**到 bin（不看時間戳）。
 不經過啟動檔、只跑 `dotnet build` 則不保險，因為 MSBuild 是**依時間戳做增量複製**：
@@ -132,7 +132,7 @@ dotnet test .\PbiBridge.sln -c GuardCheck
 
 ```powershell
 (Get-Item .\pbibridge_csharp\appsettings.json).LastWriteTime = Get-Date
-Copy-Item .\pbibridge_csharp\appsettings.json .\pbibridge_csharp\bin\Release\net8.0\ -Force
+Copy-Item .\pbibridge_csharp\appsettings.json .\pbibridge_csharp\bin\Release\net10.0\ -Force
 ```
 
 **驗證方式**：比對兩份的 `Get-FileHash`，或看服務啟動時印出的設定摘要。

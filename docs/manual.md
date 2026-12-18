@@ -55,7 +55,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 |---|---|
 | Windows 10 / 11 | 只支援 Windows |
 | Power BI Desktop | 要開著至少一份檔案才有東西可以連 |
-| .NET SDK 8 以上 | 沒有的話，啟動檔會問你要不要安裝（約 210 MB，可能要系統管理員權限）。只裝 Runtime 不夠 |
+| .NET SDK 10 以上 | 沒有的話，啟動檔會問你要不要安裝（可能要系統管理員權限）。只裝 Runtime 不夠 |
 | 網路 | 只有第一次需要，從 nuget.org 下載約 53 MB 的套件 |
 | AI 代理 | 任何能執行 PowerShell 的代理，見[第 5 節](#5-跟-ai-協作) |
 
@@ -74,8 +74,8 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 ### 啟動檔問你要不要安裝 .NET SDK
 
 - 按 **Y**：用 Windows 內建的 `winget` 從微軟下載安裝，裝好自動繼續。
-- 按 **N** 或安裝失敗：按 **O** 開啟下載頁，安裝「SDK 8.0.x」的 Windows x64 版，回到黑窗按 **R** 重新檢查。
-- 畫面說 SDK「已經安裝，但它的檔案不見了」：SDK 被更新弄壞了，再裝一次不會有動作。按 **Y** 會先移除再重裝。也可以到「已安裝的應用程式」找到 Microsoft .NET SDK 8.0.x，選修改 → 修復，再按 **R**。
+- 按 **N** 或安裝失敗：按 **O** 開啟下載頁，安裝「SDK 10.0.x」的 Windows x64 版，回到黑窗按 **R** 重新檢查。
+- 畫面說 SDK「已經安裝，但它的檔案不見了」：SDK 被更新弄壞了，再裝一次不會有動作。按 **Y** 會先移除再重裝。也可以到「已安裝的應用程式」找到 Microsoft .NET SDK 10.0.x，選修改 → 修復，再按 **R**。
 
 ### 套件下載失敗
 
@@ -89,7 +89,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 |---|---|---|
 | Microsoft.AnalysisServices | 19.120.4 | 19.8 MB |
 | Microsoft.AnalysisServices.AdomdClient | 19.120.4 | 5.9 MB |
-| System.Management | 8.0.0 | 0.8 MB |
+| System.Management | 10.0.16 | 0.8 MB |
 | Microsoft.Identity.Client.NativeInterop | 0.20.4 | 20.2 MB |
 | Microsoft.Identity.Client | 4.83.3 | 4.4 MB |
 | System.Reflection.Metadata | 1.6.0 | 0.9 MB |
@@ -100,7 +100,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 | Microsoft.Identity.Client.Broker | 4.83.3 | 0.1 MB |
 | System.Runtime.CompilerServices.Unsafe | 6.0.0 | 0.1 MB |
 
-來源是 `https://api.nuget.org/v3/index.json`，存進 `%USERPROFILE%\.nuget\packages`，之後不再下載。只裝了 .NET 9 或 10 SDK 的電腦，還會多下載 .NET 8 的參考套件。
+來源是 `https://api.nuget.org/v3/index.json`，存進 `%USERPROFILE%\.nuget\packages`，之後不再下載。只裝了更新版 SDK 的電腦，還會多下載 .NET 10 的參考套件。
 
 </details>
 

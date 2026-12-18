@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- 連到執行中的 Power BI Desktop：TOM 寫入、ADOMD 查詢、多實例探索 -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>PbiBridge.Connectors.Desktop</AssemblyName>
     <RootNamespace>PBIBridgeCSharp</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,7 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AnalysisServices.AdomdClient" Version="19.120.4" />
     <PackageReference Include="Microsoft.AnalysisServices" Version="19.120.4" />
-    <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Core\Core.csproj" />

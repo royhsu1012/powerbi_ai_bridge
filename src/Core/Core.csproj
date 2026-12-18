@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- 核心：不引用任何套件或其他專案。tools/guard/accept.sh 與 tests/Core.Tests 會檢查 -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>PbiBridge.Core</AssemblyName>
     <RootNamespace>PBIBridgeCSharp</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>

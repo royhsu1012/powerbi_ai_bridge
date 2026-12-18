@@ -34,13 +34,13 @@ namespace PBIBridgeCSharp {
             foreach (var m in t.Measures) {
                 string path = $"'{t.Name}'[{m.Name}]";
                 Add(path, "Measure", m.Expression, v => m.Expression = v);
-                Add(path + " (格式)",      "MeasureFormat", m.FormatStringDefinition?.Expression, v => m.FormatStringDefinition.Expression = v);
-                Add(path + " (明細資料列)", "DetailRows",    m.DetailRowsDefinition?.Expression,   v => m.DetailRowsDefinition.Expression = v);
-                Add(path + " (KPI 目標)",  "KPI", m.KPI?.TargetExpression, v => m.KPI.TargetExpression = v);
-                Add(path + " (KPI 狀態)",  "KPI", m.KPI?.StatusExpression, v => m.KPI.StatusExpression = v);
-                Add(path + " (KPI 趨勢)",  "KPI", m.KPI?.TrendExpression,  v => m.KPI.TrendExpression = v);
+                Add(path + " (格式)",      "MeasureFormat", m.FormatStringDefinition?.Expression, v => m.FormatStringDefinition!.Expression = v);
+                Add(path + " (明細資料列)", "DetailRows",    m.DetailRowsDefinition?.Expression,   v => m.DetailRowsDefinition!.Expression = v);
+                Add(path + " (KPI 目標)",  "KPI", m.KPI?.TargetExpression, v => m.KPI!.TargetExpression = v);
+                Add(path + " (KPI 狀態)",  "KPI", m.KPI?.StatusExpression, v => m.KPI!.StatusExpression = v);
+                Add(path + " (KPI 趨勢)",  "KPI", m.KPI?.TrendExpression,  v => m.KPI!.TrendExpression = v);
             }
-            Add($"'{t.Name}' (明細資料列)", "DetailRows", t.DefaultDetailRowsDefinition?.Expression, v => t.DefaultDetailRowsDefinition.Expression = v);
+            Add($"'{t.Name}' (明細資料列)", "DetailRows", t.DefaultDetailRowsDefinition?.Expression, v => t.DefaultDetailRowsDefinition!.Expression = v);
 
             foreach (var c in t.Columns.OfType<CalculatedColumn>())
                 Add($"'{t.Name}'[{c.Name}]", "CalculatedColumn", c.Expression, v => c.Expression = v, t.Name);

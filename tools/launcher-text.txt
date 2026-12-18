@@ -75,13 +75,13 @@ ONEDRIVE|      按任意鍵繼續。
 
 # ── [2/5] .NET SDK ───────────────────────────────────────────────────────────
 SDK_NEEDED|
-SDK_NEEDED|      這個工具需要 .NET SDK 8 以上。
+SDK_NEEDED|      這個工具需要 .NET SDK 10 以上。
 SDK_NEEDED|      只裝 .NET Runtime 不夠 —— Runtime 不能編譯程式。
 SDK_NEEDED|
 
 SDK_OFFER|      可以直接在這裡用 Windows 內建的安裝工具 winget 安裝：
-SDK_OFFER|        套件    Microsoft .NET SDK 8（代號 Microsoft.DotNet.SDK.8）
-SDK_OFFER|        來源    微軟官方，約 210 MB
+SDK_OFFER|        套件    Microsoft .NET SDK 10（代號 Microsoft.DotNet.SDK.10）
+SDK_OFFER|        來源    微軟官方，下載需要幾分鐘
 SDK_OFFER|        注意    Windows 可能會問「是否允許此 App 變更你的裝置」，
 SDK_OFFER|                請按「是」
 SDK_OFFER|
@@ -93,20 +93,20 @@ SDK_INSTALL_FAILED|      [錯誤] 安裝沒有完成，或是被取消了。
 SDK_MANUAL|
 SDK_MANUAL|      手動安裝的步驟：
 SDK_MANUAL|        1. 按 O 打開微軟的下載頁面
-SDK_MANUAL|        2. 在「SDK 8.0.x」那一欄，選 Windows 的 x64 Installer
+SDK_MANUAL|        2. 在「SDK 10.0.x」那一欄，選 Windows 的 x64 Installer
 SDK_MANUAL|        3. 執行下載的安裝程式，裝好之後回到這個視窗按 R
 SDK_MANUAL|
 ASK_SDK_MANUAL|　　　O = 打開下載頁　R = 重新檢查　Q = 離開：
 
 SDK_STILL_MISSING|      還是找不到。安裝程式如果還在跑，等它跑完再按一次 R。
 
-SDK_BROKEN|      Windows 顯示 .NET SDK 8 已經安裝，但它的檔案不見了。
+SDK_BROKEN|      Windows 顯示 .NET SDK 10 已經安裝，但它的檔案不見了。
 SDK_BROKEN|      通常是自動更新做到一半中斷造成的：Windows 以為已經裝好，
 SDK_BROKEN|      所以「再裝一次」不會有任何動作。
 SDK_BROKEN|
 SDK_BROKEN|      可以直接在這裡修好 —— 先移除壞掉的那份，再重新安裝：
-SDK_BROKEN|        套件    Microsoft .NET SDK 8（代號 Microsoft.DotNet.SDK.8）
-SDK_BROKEN|        來源    微軟官方，約 210 MB
+SDK_BROKEN|        套件    Microsoft .NET SDK 10（代號 Microsoft.DotNet.SDK.10）
+SDK_BROKEN|        來源    微軟官方，下載需要幾分鐘
 SDK_BROKEN|        注意    Windows 可能會問兩次「是否允許此 App 變更你的裝置」，
 SDK_BROKEN|                兩次都請按「是」
 SDK_BROKEN|
@@ -118,7 +118,7 @@ SDK_REINSTALL_FAILED|      [錯誤] 重新安裝沒有完成，或是被取消�
 SDK_REPAIR_MANUAL|
 SDK_REPAIR_MANUAL|      手動修復的步驟：
 SDK_REPAIR_MANUAL|        1. 按 O 打開「設定 → 應用程式 → 已安裝的應用程式」
-SDK_REPAIR_MANUAL|        2. 找到「Microsoft .NET SDK 8.0.x (x64)」，按右邊的 ⋯ → 修改
+SDK_REPAIR_MANUAL|        2. 找到「Microsoft .NET SDK 10.0.x (x64)」，按右邊的 ⋯ → 修改
 SDK_REPAIR_MANUAL|        3. 在跳出來的視窗按「修復」，等它跑完，再回到這個視窗按 R
 SDK_REPAIR_MANUAL|
 ASK_SDK_REPAIR|　　　O = 打開已安裝的應用程式　R = 重新檢查　Q = 離開：

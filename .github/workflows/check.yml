@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # Judge with the script from the base branch first, so a pull request cannot relax the script that judges it.
       - name: Rules against the base branch (script from the base branch)
