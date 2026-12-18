@@ -35,5 +35,6 @@
 | [decisions/plan-change-requests.md](decisions/plan-change-requests.md) | 計畫要改的地方，以及使用者的決定 |
 | [decisions/phase-0-retro.md](decisions/phase-0-retro.md)、[phase0-findings.md](decisions/phase0-findings.md) | 階段 0 的結果，以及還沒處理的發現 |
 | [decisions/loosening-approvals.md](decisions/loosening-approvals.md) | 使用者核准放寬保護的記錄，CI 會讀 |
+| [decisions/desktop-reload-and-screenshot.md](decisions/desktop-reload-and-screenshot.md) | 微軟 Desktop Bridge 的調查：讓 AI 自己重新載入報表與截圖，要不要接進來 |
 
 產品化計畫 `plan/productization-plan.md` 只放在維護者的電腦，不進這個公開的 repo。用完的開工指示與基準在階段結束後刪除，需要時從 git 歷史找。

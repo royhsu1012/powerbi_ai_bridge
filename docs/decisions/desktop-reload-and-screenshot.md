@@ -1,0 +1,127 @@
+# 讓 AI 自己重新載入報表與截圖：微軟的 Desktop Bridge
+
+2026-12-18 調查。狀態：只有建議，還沒實作。同一天在實機試過四個方法，都能用。
+
+要解決的兩個痛點：AI 改完 PBIP 報表檔之後，使用者要自己在 Power BI Desktop 按「接受變更」；AI 看不到畫面，要靠使用者截圖。
+
+## 結論
+
+1. 微軟有這個功能，但不在 MCP 裡。它是 Power BI Desktop 內建的「Desktop Bridge」，可以從磁碟重新載入開著的專案，也可以擷取報表頁面的 PNG。
+2. 微軟官方的 Authoring MCP server 只改語意模型，沒有重新載入與截圖的工具，文件也沒有提到 Desktop Bridge。
+3. 建議接進這個工具：先做「查狀態」與「重新載入」。截圖放第二段，預設關閉，由服務把關。
+
+## 查到的事實
+
+這一節除了最後一小節，都來自微軟的文件（Microsoft Learn 與微軟的 GitHub）。方括號是來源編號，連結在文件最後；日期是該頁的更新日期。
+
+### Desktop Bridge（[1]，2026-11-20）
+
+| 項目 | 內容 |
+|---|---|
+| 用途 | 讓本機的外部程式與 AI 代理和執行中的 Power BI Desktop 溝通：不重開就重新載入變更，截圖來檢查成果 |
+| 開關 | 「檔案」→「選項及設定」→「選項」→「安全性」→ Desktop Bridge 底下的「Enable external tool access to Power BI Desktop through secure local APIs」。預設開啟 |
+| 管理者停用 | 登錄機碼 `HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Power BI Desktop`，值 `DesktopNamedPipeBridge`（1 啟用、0 停用） |
+| 連線方式 | 本機具名管道 `pbi-desktop-bridge-{processId}`，JSON-RPC 2.0，用 Content-Length 分隔訊息。不支援遠端 |
+| 多個視窗 | 每個 Power BI Desktop 視窗各有一條管道 |
+| 同時執行 | 可以有多個用戶端連線，但一次只跑一個操作。操作進行中再送會回錯誤 |
+
+四個方法：
+
+| 方法 | 參數 | 回傳 |
+|---|---|---|
+| `bridge.manifest` | 無 | 所有方法的名稱、說明、參數與回傳格式 |
+| `application.state.get/v1` | 無 | `currentFilePath`、`hasUnsavedChanges` |
+| `file.reload/v1` | `reloadModelDefinition`：預設 true，報表與模型定義都重新載入；false 只載入報表 | `success` |
+| `report.snapshot.capture/v1` | `pageId`：必填，PBIR 的頁面 ID。`scale`：1.0 到 3.0，預設 1.0 | Base64 的 PNG、`pageId`、`pageDisplayName` |
+
+微軟另外提供命令列工具：npm 套件 `@microsoft/powerbi-desktop-bridge-cli`，指令是 `powerbi-desktop`，子指令有 `status`、`manifest`、`open`、`reload`、`screenshot <page-id>`、`screenshot-all`。
+
+### 官方的 MCP（[2]，2026-12-04；[3]，2026-12-10；[4]）
+
+- 現在的名稱是 Power BI Authoring MCP server，原本叫 Modeling。套件是 `@microsoft/powerbi-modeling-mcp`。本機版已正式發行，託管版是預覽。
+- 工具都是語意模型的操作：資料表、量值、關聯、DAX 查詢、交易、連線。文件明講它不能改報表頁面。
+- 工具清單裡沒有重新載入與截圖。文件沒有提到 Desktop Bridge 或具名管道。
+
+### 專案檔（[5]，2026-11-23；[6]，2026-10-02）
+
+- 文件已經更新：外部改了專案檔，Power BI Desktop 會偵測到，並提示使用者按一下套用。這和我們現在的流程一致（`docs/pbip-report-editing.md`）。
+- 微軟的報表撰寫技能說：磁碟上的 PBIR 檔是準則。代理動手之前，使用者要先把 Desktop 裡手動改的內容存檔。
+
+### 社群專案怎麼做（[7][8]，不是微軟的說法）
+
+- `sulaiman013/powerbi-mcp` 用的就是同一條具名管道，不是操控畫面，也不是重開 Desktop。它包成 `bridge_open`、`bridge_status`、`bridge_reload`、`bridge_screenshot` 幾個工具。
+- 它的 README 說：需要 2026 年 6 月以後的 Power BI Desktop；Desktop Bridge 是預覽功能，協定在 2.159 版改過一次；有未存檔的變更時，重新載入會拒絕，除非強制；橋接不能點擊、停留或存檔。這幾點微軟的文件都沒寫，算未證實。
+
+### 實機試的結果（2026-12-18）
+
+- 用 PowerShell 內建的 `System.IO.Pipes` 連到 `pbi-desktop-bridge-{行程 ID}`，三秒內連上。行程 ID 用服務回報的那一個。同一個使用者連線，沒有額外的驗證步驟。
+- 每個方法都要帶 `params`，不帶會回 `-32602`。帶空物件 `{}` 就能查方法清單與查狀態。完整的格式是 `{ client, clientActivityId, args }`，方法自己的參數放在 `args` 裡。
+- 方法清單回了四個方法：`application.state.get/v1`、`report.snapshot.capture/v1`、`report.snapshot.capture/v2`、`file.reload/v1`。`bridge.manifest` 自己不在清單裡。
+- `report.snapshot.capture/v2` 是微軟文件沒寫的。它多一個 `region` 參數（`x`、`y`、`width`、`height`，單位是 PBIR 的頁面座標），可以只截頁面的一塊。
+- 查狀態除了檔案路徑與有沒有未存檔的變更，還回 `serverName`（含連接埠）與 `databaseName`。
+- 當時開的是 PBIP 專案，沒有未存檔的變更。有沒有被防毒記錄，要請使用者從防毒軟體的介面確認。
+- 重新載入（`reloadModelDefinition` 設 false）：改了一個視覺的檔案之後呼叫，一秒內回 `success`。接著截圖，看到的已經是新內容，沒有人按「接受變更」。連做三次都一樣。重新載入之後 `hasUnsavedChanges` 還是 false，不需要再存檔。
+- 截圖（v2 加 `region`）：一秒內回來，是 PNG。`scale` 給 1.0 時，1280 寬的區域回來是 976 像素，大約 0.76 倍。原因沒有確認，可能跟著畫面上的縮放比例。
+- 截圖會把 Power BI 自己跳出來的提示框一起截進去，蓋住報表內容。橋接沒辦法關掉它，要使用者自己按。
+- 回傳的圖是 Base64 文字。這次用 Git Bash 的 perl 解開，沒有在 PowerShell 裡解。做進服務之後由服務處理。
+
+## 對這個工具的建議
+
+**要接。** 它補上現在流程裡兩個要人動手的步驟，而且不需要操控畫面、不需要終止行程、不需要下載東西。
+
+| 順序 | 做什麼 | 為什麼 |
+|---|---|---|
+| 1 | 查狀態（`application.state.get/v1`） | 知道開的是哪個檔、有沒有未存檔的變更。重新載入與存檔之前都該先看 |
+| 2 | 重新載入（`file.reload/v1`） | 取代「請使用者按接受變更」。順序錯誤造成的問題也會少，例如使用者先匯入主題、後接受變更，主題就不見了 |
+| 3 | 截圖（`report.snapshot.capture/v1`） | 取代「請使用者截圖」。風險最高，放最後，預設關閉 |
+
+怎麼接：
+
+- **做在服務裡，不要用微軟的命令列工具。** 命令列工具要另外裝 Node.js 與 npm 套件，和「不下載、不新增套件」的規則衝突。具名管道用 .NET 內建的 `System.IO.Pipes` 就能連，不需要新套件。服務本來就知道每個 Power BI 的行程 ID，管道名稱可以直接組出來。
+- **不要讓用戶端腳本自己連管道。** 那樣會繞過服務，沒有紀錄，也沒辦法把關。和現在「不要自己直連引擎」是同一個道理。
+- **先問 `bridge.manifest` 再呼叫。** 方法不存在、管道連不上、或公司用登錄機碼停用時，退回現在的做法（請使用者按接受變更、請使用者截圖），並把原因講清楚。
+- **重新載入之前一定先查狀態。** `hasUnsavedChanges` 是 true 就不載入，先回報，讓使用者決定要存檔還是放棄。重新載入會用磁碟上的內容取代記憶體裡的，沒存的修改會不見。
+- **模型的變更要先存檔，並逐一驗證。** 只在記憶體裡的量值，重新載入之後會消失。2026-12-18 實際發生過：只驗了一個量值名稱就當成全部存好，結果有三個量值不見。
+
+截圖要另外把關，因為它和資料保護直接衝突：
+
+- 截圖會把畫面上的值直接送給雲端模型，欄位等級管不到像素（`AGENTS.md` 第 1 節、`docs/pbi-pitfalls.md` 第 16 條）。
+- 建議的條件：
+  - 每個模型預設關閉，由使用者在儀表板打開。
+  - 服務先讀那一頁的 `visual.json`。只要用到不是「開放」等級的欄位就拒絕，量值要展開來看。
+  - 比例預設 1.0。
+  - 用 v2 的 `region` 只截需要的那一塊，避開明細表。
+  - 每一次都寫進稽核紀錄。
+  - 圖存到暫存資料夾，不放進工具資料夾。
+- 沒有這個功能時，代理可能改用通用的螢幕擷取，那條路完全沒有把關（2026-12-18 就是這樣做的）。做進服務反而比較管得住。
+- 截圖只能確認版面，不能確認數字。數字還是要用 DAX 驗算。
+
+四個方法都在實機試過，結果在上面。還有三種情況沒試，實作時要補：
+
+- 有未存檔的變更時呼叫重新載入會怎樣。
+- `reloadModelDefinition` 設成 true 時，模型要不要重新整理、要花多久。
+- 重新載入之後，Power BI 畫面上還會不會出現「接受變更」的提示。這要使用者看畫面才知道。
+
+新增端點，以及動到 `src/Core/Guard/`，都在需要使用者核准的範圍內。
+
+## 還不確定的地方
+
+- Desktop Bridge 是正式功能還是預覽、從哪一版開始有：微軟的文件沒寫。社群專案說是預覽、2026 年 6 月以後的版本。
+- 有未存檔的變更時重新載入會怎樣：微軟的文件沒寫，只建議先查 `hasUnsavedChanges`。實測只試過沒有未存檔變更的情況，那時不用按任何東西。
+- 管道有沒有驗證機制：文件沒寫。實測同一個使用者不需要額外步驟，其他使用者能不能連沒試。
+- 截圖的 v2 方法微軟的文件沒寫，之後可能會變。每次先問方法清單，不要把方法名稱寫死。
+- 截圖裡有資料這件事，微軟的文件沒有任何說明或管控。
+- 微軟 2026 年 9 月的功能摘要 [9] 據稱宣布了這套功能，但那一頁讀不到（回 403），只看到搜尋結果的摘要。
+- 這份文件的事實是代理讀網頁後整理的，沒有逐字核對原文。動手實作之前請再對一次 [1]。
+
+## 來源
+
+1. [Power BI Desktop Bridge overview（Microsoft Learn）](https://learn.microsoft.com/power-bi/developer/agentic/power-bi-desktop-bridge-overview)
+2. [Power BI MCP servers overview（Microsoft Learn）](https://learn.microsoft.com/power-bi/developer/mcp/mcp-servers-overview)
+3. [Power BI Authoring MCP server（Microsoft Learn）](https://learn.microsoft.com/power-bi/developer/mcp/power-bi-authoring-mcp)
+4. [microsoft/powerbi-modeling-mcp（GitHub）](https://github.com/microsoft/powerbi-modeling-mcp)
+5. [Power BI Desktop projects overview（Microsoft Learn）](https://learn.microsoft.com/power-bi/developer/projects/projects-overview)
+6. [Power BI report authoring skill overview（Microsoft Learn）](https://learn.microsoft.com/power-bi/developer/agentic/power-bi-report-authoring-skill-overview)
+7. [sulaiman013/powerbi-mcp（GitHub，社群專案）](https://github.com/sulaiman013/powerbi-mcp)
+8. [Power BI Desktop Bridge and Authoring MCP: How the Agent Loop Works（Nixi Consulting，第三方）](https://www.nixiconsulting.com/blog/power-bi-desktop-bridge-authoring-mcp)
+9. [Power BI September 2026 Feature Summary（微軟部落格，未能讀取）](https://community.fabric.microsoft.com/blog/fbc_pbiupdatesblog/power-bi-september-2026-feature-summary/5325831)
