@@ -15,6 +15,7 @@ namespace PBIBridgeCSharp {
                     return Results.BadRequest("❌ Operations 不可為空");
                 if (req.Operations.Length > 200)
                     return Results.BadRequest("❌ 單次批次上限 200 個操作");
+                if (BatchRunner.Problem(req.Operations) is string problem) return Results.BadRequest(problem);
 
                 bool stopOnError = req.StopOnError ?? true;
                 bool savePerOp   = req.SavePerOp   ?? false;

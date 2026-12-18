@@ -71,4 +71,44 @@ public class BatchTests {
         Assert.Equal(0, engine.Saves);
         Assert.True(report.GetProperty("DryRun").GetBoolean());
     }
+    static string? NameOf(BatchOp op) => op.Args.GetProperty("MeasureName").GetString();
+
+    /// <summary>
+    /// 存進去之後的處理（把保護等級釘回改名後的欄位）失敗時，這一步已經在模型裡了。
+    /// 不能說成這一步失敗、也不能去丟棄變更，否則使用者以為沒改，其實改了而且保護沒跟上。
+    /// </summary>
+    [Fact]
+    public void AFailureAfterTheSaveIsReportedAsWrittenAndNothingIsDiscarded() {
+        var model = SampleModel.Create();
+        var engine = new Engine(model);
+
+        var report = System.Text.Json.JsonSerializer.SerializeToElement(BatchRunner.Run(model, new[] { Measure("a"), Measure("b") },
+            stopOnError: false, savePerOp: true, dryRun: false, engine.Save, engine.Undo,
+            op => { if (NameOf(op) == "a") throw new IOException("settings file is locked"); }));
+
+        Assert.Equal(new[] { "error", "ok" }, Statuses(report));
+        Assert.Equal(0, engine.Undos);
+        Assert.Contains("已經寫入", report.GetProperty("Results")[0].GetProperty("Result").GetString());
+        Assert.NotNull(model.Tables["Sales"].Measures.Find("a"));
+    }
+
+    [Fact]
+    public void WhenStoppingAfterSuchAFailureTheCountIncludesThatStep() {
+        var model = SampleModel.Create();
+        var engine = new Engine(model);
+
+        var ex = Assert.Throws<OpException>(() => BatchRunner.Run(model, new[] { Measure("a"), Measure("b") },
+            stopOnError: true, savePerOp: true, dryRun: false, engine.Save, engine.Undo,
+            op => throw new IOException("settings file is locked")));
+
+        Assert.Contains("共 1 個操作已寫入", ex.Message);
+        Assert.Equal(0, engine.Undos);
+    }
+
+    /// <summary>清單裡夾著空的項目，在動到模型之前就要擋下來並說是第幾個。</summary>
+    [Fact]
+    public void AnEmptyOperationIsPointedOutBeforeAnythingRuns() {
+        Assert.Null(BatchRunner.Problem(new[] { Measure("a") }));
+        Assert.Contains("第 1 個", BatchRunner.Problem(new[] { Measure("a"), null! }));
+    }
 }

@@ -33,6 +33,9 @@ namespace PBIBridgeCSharp {
     /// </summary>
     public static class StylePacks {
         public const string ManifestName = "pack.yaml";
+        /// <summary>AI 每次做頁面都要讀完 guide.md，服務每次請求也會掃一遍。超過這個大小就不收，並告訴使用者。</summary>
+        public const int MaxGuideBytes = 1024 * 1024;
+        const int MaxManifestBytes = 64 * 1024;
         public const string GuideName    = "guide.md";
         /// <summary>沒有選風格文件：沿用報表既有頁面的寫法。這個字不能當成風格文件的 id。</summary>
         public const string FollowReport = "default";
@@ -89,6 +92,8 @@ namespace PBIBridgeCSharp {
             string manifest = Path.Combine(folder, ManifestName);
             if (!File.Exists(manifest)) { reason = $"沒有 {ManifestName}"; return null; }
 
+            if (new FileInfo(manifest).Length > MaxManifestBytes) { reason = $"{ManifestName} 超過 {MaxManifestBytes / 1024} KB，不像是一份風格文件的設定"; return null; }
+
             var m = ReadManifest(File.ReadAllText(manifest));
             if (!m.TryGetValue("kind", out var kind)) { reason = $"{ManifestName} 沒有寫 kind（風格文件要寫 kind: style）"; return null; }
             if (!kind.Equals("style", StringComparison.OrdinalIgnoreCase)) return null;      // 其他種類的包不歸這裡管
@@ -103,6 +108,7 @@ namespace PBIBridgeCSharp {
 
             string guide = Path.Combine(folder, GuideName);
             if (!File.Exists(guide)) { reason = $"沒有 {GuideName}（AI 要讀的那一份）"; return null; }
+            if (new FileInfo(guide).Length > MaxGuideBytes) { reason = $"{GuideName} 超過 {MaxGuideBytes / 1024 / 1024} MB。AI 每次做頁面都要讀完它，請縮短"; return null; }
             int length = File.ReadAllText(guide).Trim().Length;
             if (length == 0) { reason = $"{GuideName} 是空的"; return null; }
 
@@ -126,15 +132,28 @@ namespace PBIBridgeCSharp {
                 if (colon <= 0) continue;
                 string key = line[..colon].Trim();
                 if (!KeyShape.IsMatch(key)) continue;
-                string value = Unquote(line[(colon + 1)..].Trim());
+                string rest = line[(colon + 1)..].Trim();
+                if (BlockMarker.IsMatch(rest)) continue;        // 多行寫法（| 或 >）：內容在後面縮排的幾行，這裡不讀，也不把符號當成內容
+                string value = Unquote(rest);
                 if (value.Length > 0 && !map.ContainsKey(key)) map[key] = value;
             }
             return map;
         }
 
+        static readonly System.Text.RegularExpressions.Regex BlockMarker = new(@"^[|>][-+0-9]{0,2}$");
+
         static string Unquote(string v) {
             if (v.Length == 0 || v[0] == '#') return "";
-            if (v[0] == '"' || v[0] == '\'') {
+            if (v[0] == '\'') {                                 // 單引號裡連寫兩個單引號代表一個
+                var text = new System.Text.StringBuilder();
+                for (int i = 1; i < v.Length; i++) {
+                    if (v[i] != '\'') { text.Append(v[i]); continue; }
+                    if (i + 1 < v.Length && v[i + 1] == '\'') { text.Append('\''); i++; continue; }
+                    break;
+                }
+                return text.ToString();
+            }
+            if (v[0] == '"') {
                 int end = v.IndexOf(v[0], 1);
                 return end > 0 ? v[1..end] : v[1..];
             }

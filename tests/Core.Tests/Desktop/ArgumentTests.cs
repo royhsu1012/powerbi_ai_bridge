@@ -65,4 +65,10 @@ public class ArgumentTests {
     [InlineData("\"x\"")]
     public void ArgumentsMustBeAnObject(string args) =>
         Assert.Throws<OpException>(() => SampleModel.Create().Do("upsert-measure", Json(args)));
+    /// <summary>整個 Args 沒寫時要講清楚少了什麼，不能變成一個看不出原因的 500。</summary>
+    [Fact]
+    public void Leaving_out_the_arguments_is_a_clear_error() {
+        var ex = Assert.Throws<OpException>(() => ModelOperations.Args<UpsertMeasureRequest>(default));
+        Assert.Contains("Args", ex.Message);
+    }
 }

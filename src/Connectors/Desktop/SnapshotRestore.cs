@@ -13,6 +13,15 @@ namespace PBIBridgeCSharp {
 
         public sealed record Outcome(object Report, List<RenameRequest> Renames);
 
+        /// <summary>
+        /// 快照只能從這個模型自己的資料夾拿，所以檔名要是一個單純的檔名。
+        /// 不是列舉幾個壞字元就好：<c>C:name.json</c> 沒有任何斜線，系統卻會把它當成另一個位置。
+        /// </summary>
+        public static bool IsPlainFileName(string? name) =>
+            !string.IsNullOrWhiteSpace(name) && !name.Contains("..") && name.IndexOfAny(NotInAFileName) < 0
+            && !name.Any(char.IsControl) && name == Path.GetFileName(name);
+        static readonly char[] NotInAFileName = { '/', '\\', ':', '*', '?', '"', '<', '>', '|' };
+
         readonly Model _snap, _live;
         readonly ISet<string> _scope;
         readonly List<object> _done = new();

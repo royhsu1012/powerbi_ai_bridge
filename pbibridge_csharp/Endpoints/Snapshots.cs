@@ -93,8 +93,10 @@ namespace PBIBridgeCSharp {
             // PBI Desktop 太危險）。預設 DryRun=false，但強烈建議先跑一次 DryRun 看差異。
             app.MapPost("/api/restore", async (RestoreRequest req, HttpContext ctx) => {
                 if (string.IsNullOrWhiteSpace(req.File)) return Results.BadRequest("❌ File 不可為空");
-                if (req.File.Contains("..") || req.File.Contains('/') || req.File.Contains('\\'))
+                if (!SnapshotRestore.IsPlainFileName(req.File))
                     return Results.BadRequest("❌ File 只接受快照資料夾內的檔名，不可含路徑");
+                if (req.Scope != null && req.Scope.Any(string.IsNullOrWhiteSpace))
+                    return Results.BadRequest("❌ Scope 裡有空的項目");
 
                 PbiInstance inst;
                 try { inst = ResolveInstance(ctx); }

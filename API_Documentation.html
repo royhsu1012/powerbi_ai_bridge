@@ -407,7 +407,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <h3>/api/refresh</h3>
                         <h4>重新整理資料</h4>
                         <p>不指定 <code>TableName</code> 就是整個模型。<code>RefreshType</code> 可用
-                           <code>full</code>／<code>calculate</code>／<code>dataOnly</code>／<code>automatic</code>／<code>add</code>／<code>clearValues</code>／<code>defragment</code>。</p>
+                           <code>full</code>／<code>calculate</code>／<code>dataOnly</code>／<code>automatic</code>／<code>add</code>／<code>clearValues</code>／<code>defragment</code>。沒寫就是 <code>full</code>；寫了卻不在這份清單裡的回 400，不會自己改成完整重新整理。</p>
                         <p><code>calculate</code> 只重算 DAX、不重抓資料源，很便宜 —— 結構性變更後直接跑一次就好。</p>
                         <span class="code">{ "TableName": "銷售", "RefreshType": "calculate" }</span>
                         <span class="note"><i data-icon="info"></i><span><strong>跑完才回應</strong>：<code>message</code> 是「已完成」，<code>elapsedMs</code> 是實際耗時 —— 收到回應就可以直接驗算。失敗會是錯誤回應。</span></span>

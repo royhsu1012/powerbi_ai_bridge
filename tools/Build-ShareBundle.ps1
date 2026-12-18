@@ -101,6 +101,7 @@ $Whitelist = @(
     'src\Connectors\Desktop\ModelValidation.cs'
     'src\Connectors\Desktop\PbiInstance.cs'
     'src\Connectors\Desktop\QueryRunner.cs'
+    'src\Connectors\Desktop\RefreshKinds.cs'
     'src\Connectors\Desktop\SchemaReader.cs'
     'src\Connectors\Desktop\SnapshotRestore.cs'
     'src\Core\Core.csproj'
@@ -117,6 +118,7 @@ $Whitelist = @(
     'src\Core\Operations\OpException.cs'
     'src\Core\Operations\QueryProtection.cs'
     'src\Core\Operations\Requests.cs'
+    'src\Core\Packs\StyleChoiceFile.cs'
     'src\Core\Packs\StylePacks.cs'
     'pbibridge_csharp\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
     '.claude\settings.json'

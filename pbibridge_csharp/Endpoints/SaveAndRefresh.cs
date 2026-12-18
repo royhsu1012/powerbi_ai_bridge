@@ -139,16 +139,9 @@ namespace PBIBridgeCSharp {
 
             // 重新整理資料。回應在重新整理「做完之後」才送出 —— SaveChanges 會等引擎跑完。
             app.MapPost("/api/refresh", (RefreshRequest? req, HttpContext ctx) => {
-                var rt = (req?.RefreshType ?? "full").ToLower() switch {
-                    "full"        => RefreshType.Full,
-                    "calculate"   => RefreshType.Calculate,
-                    "dataonly"    => RefreshType.DataOnly,
-                    "automatic"   => RefreshType.Automatic,
-                    "add"         => RefreshType.Add,
-                    "clearvalues" => RefreshType.ClearValues,
-                    "defragment"  => RefreshType.Defragment,
-                    _             => RefreshType.Full
-                };
+                RefreshType rt;
+                try { rt = RefreshKinds.Parse(req?.RefreshType); }
+                catch (OpException ex) { return Results.BadRequest(ex.Message); }       // 不認得的種類：不自己改成完整重新整理
                 string label = string.IsNullOrWhiteSpace(req?.TableName)
                     ? $"重新整理整個模型（{rt}）"
                     : $"重新整理表格 '{req!.TableName}'（{rt}）";

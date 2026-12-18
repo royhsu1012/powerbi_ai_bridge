@@ -130,4 +130,17 @@ public class RestoreTests {
         Assert.Equal("SUM(Sales[amount])", model.Formula("Total Sales Amount"));
         Assert.Equal("let a = 2 in a", ((MPartitionSource)model.Tables["Sales"].Partitions[0].Source).Expression);
     }
+    /// <summary>快照只能從這個模型自己的資料夾拿。檔名要是單純的檔名，任何能指到別處的寫法都不收。</summary>
+    [Theory]
+    [InlineData("2026-12-18_101500_before-rename.json", true)]
+    [InlineData("快照 1.json", true)]
+    [InlineData("C:other.json", false)]            // 磁碟機相對路徑：三種斜線都沒有，卻不在快照資料夾裡
+    [InlineData("snap.json:hidden", false)]
+    [InlineData("..\\snap.json", false)]
+    [InlineData("sub/snap.json", false)]
+    [InlineData("sub\\snap.json", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Only_a_plain_file_name_is_accepted_as_a_snapshot(string? name, bool accepted) =>
+        Assert.Equal(accepted, SnapshotRestore.IsPlainFileName(name));
 }

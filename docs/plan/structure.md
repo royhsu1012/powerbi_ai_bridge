@@ -28,7 +28,7 @@
 | PowerShell 指令 | `tools/PBI-Bridge.ps1` | `src/Surfaces/PowerShell/`，只維持相容 | 1 之後凍結，4 搬 |
 | 等級解析與通用規則 | `pbibridge_csharp/Stores/ProtectionStore.cs`、`appsettings.json` | `src/Core/Policy/`，規則內容移到政策包 | 2 |
 | 確認的規則 | `pbibridge_csharp/Approval/` | 規則在 `src/Core/Approval/`，視窗在 `src/Host/` | 2 |
-| 報表風格 | `src/Core/Packs/StylePacks.cs`（讀取與檢查）、`pbibridge_csharp/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包。第一步已完成：`packs/` 裡一個資料夾一份 | 2 |
+| 報表風格 | `src/Core/Packs/StylePacks.cs`（讀取與檢查）、`src/Core/Packs/StyleChoiceFile.cs`（每份報表的選擇）、`pbibridge_csharp/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包。第一步已完成：`packs/` 裡一個資料夾一份 | 2 |
 | 模型健檢 | `src/Connectors/Desktop/ModelValidation.cs` | 檢查項目移到規則包 | 2 |
 | 報表健檢 | `pbibridge_csharp/ReportValidation/` | `src/Connectors/Pbip/` 與規則包 | 2、3 |
 | 快照、稽核 | `Endpoints/Snapshots.cs`、`DataGuard.Audit` | `src/Core/Snapshot/`、`src/Core/Audit/` | 1 |

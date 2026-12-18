@@ -124,6 +124,7 @@ namespace PBIBridgeCSharp {
         }
 
         public static T Args<T>(System.Text.Json.JsonElement el) {
+            if (el.ValueKind == System.Text.Json.JsonValueKind.Undefined) throw new OpException("❌ 沒有給 Args（這個操作的參數）");
             var problems = new List<string>();
             RejectUnknown(el, typeof(T), "", problems);
             if (problems.Count > 0) throw new OpException($"❌ 不認得的參數：{string.Join("；", problems)}");

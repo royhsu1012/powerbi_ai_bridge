@@ -55,6 +55,8 @@ namespace PBIBridgeCSharp {
                     return Results.Ok(new { Mode = mode, Guide = pack?.Guide, Message = $"報表風格已切換為{(pack == null ? "「照原報表」" : label)}" });
                 } catch (OpException ex) {
                     return ex.StatusCode == 404 ? Results.NotFound(ex.Message) : Results.BadRequest(ex.Message);
+                } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    return Results.Problem(detail: $"❌ 沒有切換：{ex.Message}", statusCode: 503);       // 設定檔暫時讀寫不了，原本的選擇都還在
                 } catch (Exception ex) {
                     return Results.Problem(detail: ex.Message, statusCode: 500);
                 }

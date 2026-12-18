@@ -171,4 +171,24 @@ public class StylePackTests : IDisposable {
         using var theme = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(pack.Folder, "theme.json")));
         Assert.Equal(8, theme.RootElement.GetProperty("dataColors").GetArrayLength());
     }
+    /// <summary>AI 每次做頁面都要讀 guide.md，服務每次請求也會掃一遍。大到不合理的要講，不能照讀。</summary>
+    [Fact]
+    public void A_guide_too_large_to_read_every_time_is_reported() {
+        Pack("style.huge", "id: huge\nkind: style\n", new string('x', StylePacks.MaxGuideBytes + 1));
+
+        var scan = StylePacks.Scan(_root);
+
+        Assert.Empty(scan.Packs);
+        Assert.Contains(StylePacks.GuideName, Assert.Single(scan.Problems).Reason);
+    }
+
+    /// <summary>pack.yaml 只讀單行的「名稱: 值」。多行寫法讀不到內容，但不能把那個符號當成內容顯示出來。</summary>
+    [Fact]
+    public void A_multi_line_value_is_left_out_and_doubled_quotes_are_read() {
+        var m = StylePacks.ReadManifest("id: acme\ndescription: >\n  第一行\n  第二行\nversion: |-\n  1\nname: 'It''s ours'\n");
+
+        Assert.False(m.ContainsKey("description"));
+        Assert.False(m.ContainsKey("version"));
+        Assert.Equal("It's ours", m["name"]);
+    }
 }
