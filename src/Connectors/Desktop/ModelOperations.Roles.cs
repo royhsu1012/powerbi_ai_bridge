@@ -40,6 +40,7 @@ namespace PBIBridgeCSharp {
         }
 
         public static string OpDeleteRole(Model model, RoleRefRequest req) {
+            if (string.IsNullOrWhiteSpace(req.RoleName)) throw new OpException("❌ RoleName 不可為空");
             var role = model.Roles.Find(req.RoleName) ?? throw new OpException($"找不到角色: {req.RoleName}", 404);
             model.Roles.Remove(role);
             return $"角色 [{req.RoleName}] 已刪除";

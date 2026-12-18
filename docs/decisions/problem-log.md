@@ -125,3 +125,10 @@
 - 症狀：快照之後改過名的資料行或資料表，還原後名稱沒有改回來，還原的公式卻引用舊名稱，變成壞的。搬過的量值會同時出現在兩張表。量值只改說明、資料夾或隱藏時不還原；動態格式、KPI 與關聯線的方向、啟用狀態不還原。角色、計算項目、被刪除的資料表有差異時，回應沒有列出來。
 - 根本原因：只用名稱比對物件，沒有用不會變的 `LineageTag`；比對時只看公式與格式；「沒有還原的項目」只檢查新增的資料表與角色。
 - 檢查：tests/Core.Tests/Desktop/RestoreTests.cs
+
+## P-018 批次裡寫錯名稱的參數被略過，而且回報成功
+
+- 日期：2026-12-18
+- 症狀：批次的 `Args` 把 `FormatString` 寫成 `Format`、`IsHidden` 寫成 `Hidden` 時，操作照做並回報成功，只是那個設定沒有套上。角色的 `FilterExpression` 寫成 `Filter` 時，會建出沒有篩選條件的角色。另外 `move-measure`、`delete-role`、`delete-expression` 少了必要參數時回的是看不懂的內部錯誤。
+- 根本原因：JSON 解析預設會略過不認得的欄位。現在每個名稱都要是那個操作認得的，巢狀的也檢查。單一指令送出的欄位是固定的，改由 `tools/Test-BridgeClient.ps1` 直接比對兩邊的原始碼。
+- 檢查：tests/Core.Tests/Desktop/ArgumentTests.cs

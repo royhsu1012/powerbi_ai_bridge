@@ -602,7 +602,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <p>更關鍵的是<span class="hl">失敗語意</span>：預設 <code>StopOnError: true</code> 且最後才存檔 ——
                            任一步失敗，<strong>整批變更全部丟棄，模型維持原狀</strong>。只有在後續操作依賴前面結果「已生效」時才需要
                            <code>SavePerOp: true</code>（此時失敗不會回滾，回應會明確告訴你前幾個已經寫進去了）。</p>
-                        <p>單次上限 200 個操作。支援 <code>DryRun</code>。</p>
+                        <p>單次上限 200 個操作。支援 <code>DryRun</code>。<code>Args</code> 的欄位和對應的單一端點相同，寫錯名稱會回 400 並列出可用的名稱，不會略過。</p>
                         <span class="code">{ "Operations": [
     { "Op": "upsert-measure", "Args": { "TableName": "量值", "MeasureName": "銷售總額",
                                         "Expression": "SUM(f[Amount])", "FormatString": "#,0" } },

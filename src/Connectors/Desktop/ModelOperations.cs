@@ -48,6 +48,8 @@ namespace PBIBridgeCSharp {
         }
 
         public static string OpMoveMeasure(Model model, MoveMeasureRequest req) {
+            if (string.IsNullOrWhiteSpace(req.FromTable) || string.IsNullOrWhiteSpace(req.MeasureName) || string.IsNullOrWhiteSpace(req.ToTable))
+                throw new OpException("❌ FromTable、MeasureName、ToTable 都不可為空");
             var fromTable = model.Tables.Find(req.FromTable)
                             ?? throw new OpException($"找不到來源表格: {req.FromTable}", 404);
             var measure = fromTable.Measures.Find(req.MeasureName)
@@ -100,7 +102,31 @@ namespace PBIBridgeCSharp {
         static readonly System.Text.Json.JsonSerializerOptions JsonOpts =
             new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
+        /// <summary>
+        /// 名稱寫錯的參數，JSON 解析預設會直接略過，操作照做而且回報成功。格式沒套上只是難看，
+        /// 安全性規則的篩選條件沒套上就是資料外洩。所以每個名稱都要是這個操作認得的，
+        /// 巢狀的也算（資料行定義、角色的資料表權限）。
+        /// </summary>
+        static void RejectUnknown(System.Text.Json.JsonElement el, Type type, string path, List<string> problems) {
+            if (el.ValueKind == System.Text.Json.JsonValueKind.Array && type.IsArray) {
+                int i = 0;
+                foreach (var item in el.EnumerateArray()) RejectUnknown(item, type.GetElementType()!, $"{path}[{i++}]", problems);
+                return;
+            }
+            if (el.ValueKind != System.Text.Json.JsonValueKind.Object || type.Namespace != typeof(BatchOp).Namespace) return;
+            var known = type.GetProperties();
+            string prefix = path.Length > 0 ? path + "." : "";
+            foreach (var p in el.EnumerateObject()) {
+                var match = known.FirstOrDefault(k => k.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
+                if (match == null) problems.Add($"{prefix}{p.Name}（這裡可用的名稱：{string.Join("、", known.Select(k => k.Name))}）");
+                else RejectUnknown(p.Value, match.PropertyType, prefix + match.Name, problems);
+            }
+        }
+
         public static T Args<T>(System.Text.Json.JsonElement el) {
+            var problems = new List<string>();
+            RejectUnknown(el, typeof(T), "", problems);
+            if (problems.Count > 0) throw new OpException($"❌ 不認得的參數：{string.Join("；", problems)}");
             try {
                 // 用完全限定呼叫，避免為了 JsonElement.Deserialize 擴充方法而 using System.Text.Json
                 // ——那會讓 JsonSerializer 與 Tabular 的同名型別撞在一起

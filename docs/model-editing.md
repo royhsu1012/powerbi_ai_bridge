@@ -165,6 +165,9 @@ Invoke-Dax 'EVALUATE ROW("對照", SUMX(FactSales, [Amount]))' -Text
 寫 20 個量值不要呼叫 20 次：`Invoke-PbiBatch` 一次連線、一次存檔，模型只重算一次。
 預設任一步失敗就**整批不套用**，模型維持原狀；只有後面的步驟依賴前面「已經生效」時才加 `-SavePerOp`（那時失敗不會回滾）。
 
+`Args` 裡的名稱和對應的單一指令送出的相同，例如 `FormatString`、`IsHidden`、`TablePermissions` 裡的 `FilterExpression`。
+名稱寫錯會被拒絕，錯誤訊息會列出那個操作可用的名稱；不分大小寫。先加 `-DryRun` 可以在不寫入的情況下檢查。
+
 ---
 
 ## 安全守則

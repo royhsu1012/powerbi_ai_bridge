@@ -1352,6 +1352,9 @@ function Invoke-PbiBatch {
                 upsert-calc-item / delete-calc-item / upsert-role / delete-role /
                 upsert-expression / delete-expression / update-m / set-model-props
 
+      Args 的名稱和對應的單一指令送出的相同（FormatString、IsHidden、FilterExpression…）。
+      寫錯名稱會被拒絕，錯誤訊息會列出可用的名稱。
+
       update-m 也可以放進批次，但寫入只改模型那一份、不會重抓資料 —— 之後仍要讓它生效
       （Desktop 有提示就請使用者按「套用」，沒有就 Invoke-PbiRefresh -Table），再確認留下的版本。
     #>

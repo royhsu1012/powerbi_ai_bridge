@@ -65,6 +65,7 @@ namespace PBIBridgeCSharp {
         }
 
         public static string OpDeleteExpression(Model model, ExpressionRefRequest req) {
+            if (string.IsNullOrWhiteSpace(req.Name)) throw new OpException("❌ Name 不可為空");
             var expr = model.Expressions.Find(req.Name) ?? throw new OpException($"找不到共用運算式: {req.Name}", 404);
             model.Expressions.Remove(expr);
             return $"共用運算式 [{req.Name}] 已刪除";

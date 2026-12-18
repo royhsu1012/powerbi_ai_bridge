@@ -861,6 +861,56 @@ $null = Use-PbiInstance 6>$null
 foreach ($p in '/api/instances', '/api/schema', '/api/validate', '/api/protection', '/api/report-style') { $script:Canned.Remove($p) }
 
 # =============================================================================
+# ②-c 指令送出的欄位，服務都要認得
+# =============================================================================
+# 服務解析請求時會略過不認得的欄位，不會報錯：指令這邊改了名稱而服務沒跟著改，那個參數就悄悄失效。
+# 這裡直接讀兩邊的原始碼核對，不靠上面的測試有沒有剛好用到那個參數。
+$recordFields = @{}
+foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $root 'src\Core\Operations\Requests.cs')), '(?s)public record (\w+)\((.*?)\);')) {
+    $recordFields[$m.Groups[1].Value] = @([regex]::Matches($m.Groups[2].Value, '(\w+)\s*(?:=[^,]*)?(?:,|$)') | ForEach-Object { $_.Groups[1].Value })
+}
+$routeRecord = @{}
+foreach ($f in Get-ChildItem (Join-Path $root 'pbibridge_csharp\Endpoints') -Filter *.cs) {
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), 'MapPost\("(/api/[a-z-]+)",\s*(?:async\s*)?\((\w+)\??\s+\w+')) {
+        $routeRecord[$m.Groups[1].Value] = $m.Groups[2].Value
+    }
+}
+$clientAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'PBI-Bridge.ps1'), [ref]$null, [ref]$null)
+$senders = 0; $unknownFields = @()
+foreach ($fn in $clientAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+    foreach ($call in $fn.FindAll({ param($n) ($n -is [System.Management.Automation.Language.CommandAst]) -and $n.GetCommandName() -eq 'Invoke-PbiApi' }, $true)) {
+        $path = $null; $body = $null; $el = $call.CommandElements
+        for ($i = 1; $i -lt $el.Count - 1; $i++) {
+            if ($el[$i] -is [System.Management.Automation.Language.CommandParameterAst]) {
+                if ($el[$i].ParameterName -eq 'Path') { $path = $el[$i + 1] } elseif ($el[$i].ParameterName -eq 'Body') { $body = $el[$i + 1] }
+            }
+        }
+        if (-not $body -or -not ($path -is [System.Management.Automation.Language.StringConstantExpressionAst])) { continue }
+        $keys = @()
+        if ($body -is [System.Management.Automation.Language.HashtableAst]) { $keys += $body.KeyValuePairs | ForEach-Object { "$($_.Item1)" } }
+        elseif ($body -is [System.Management.Automation.Language.VariableExpressionAst]) {
+            $v = $body.VariablePath.UserPath
+            foreach ($as in $fn.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+                $left = $as.Left
+                if (($left -is [System.Management.Automation.Language.VariableExpressionAst]) -and $left.VariablePath.UserPath -eq $v) {
+                    $table = $as.Right.Find({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $false)
+                    if ($table) { $keys += $table.KeyValuePairs | ForEach-Object { "$($_.Item1)" } } else { $keys += "（看不懂的寫法：$($as.Right.Extent.Text)）" }
+                }
+                elseif (($left -is [System.Management.Automation.Language.IndexExpressionAst]) -and "$($left.Target)" -eq "`$$v") { $keys += "$($left.Index.Value)" }
+                elseif (($left -is [System.Management.Automation.Language.MemberExpressionAst]) -and "$($left.Expression)" -eq "`$$v") { $keys += "$($left.Member.Value)" }
+            }
+        } else { $keys += "（看不懂的寫法：$($body.Extent.Text)）" }
+        $senders++
+        $record = $routeRecord[$path.Value]
+        if (-not $record) { $unknownFields += "$($fn.Name)：$($path.Value) 沒有對應的請求型別"; continue }
+        foreach ($k in ($keys | Select-Object -Unique)) {
+            if ($recordFields[$record] -notcontains $k) { $unknownFields += "$($fn.Name) 送出 $k，$record 沒有這個欄位" }
+        }
+    }
+}
+Check "指令送出的欄位服務都認得（$senders 個會送資料的指令）" ($senders -ge 25 -and $unknownFields.Count -eq 0) ($unknownFields -join '；')
+
+# =============================================================================
 # ③ 涵蓋率：PBI-Bridge.ps1 裡的每個函式都要有人管
 # =============================================================================
 # 新增函式卻沒在這裡加檢查的話，下面這項會失敗 —— 這份自我檢查才不會隨著時間變成擺設。
