@@ -279,6 +279,15 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
           "服務認的是「$mark」，帶著它的分頁：$($marked -join '、')"
 }
 
+# 報表風格是「風格文件」，不綁任何一家公司（2026-12-17 的決定）。程式、頁面與給 AI 的規範裡不該再出現公司名稱；
+# 說明書裡交代舊版模式怎麼接續的那幾句不在這裡檢查。
+$neutralFiles = @('PowerBI_Visualizer.html', 'API_Documentation.html', 'AGENTS.md', 'tools\PBI-Bridge.ps1', 'tools\Build-ShareBundle.ps1',
+                  'packs\README.md', 'packs\style.neutral\pack.yaml', 'packs\style.neutral\guide.md', 'packs\style.neutral\theme.json') +
+                 @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints'), (Join-Path $root 'pbibridge_csharp\Stores'), (Join-Path $root 'src\Core\Packs') -Filter *.cs |
+                   ForEach-Object { $_.FullName.Substring($root.Length).TrimStart('\') })
+$named = @($neutralFiles | Where-Object { $p = Join-Path $root $_; (Test-Path -LiteralPath $p) -and [System.IO.File]::ReadAllText($p) -match '(?i)moxa' })
+Check "報表風格：程式、頁面與規範不出現公司名稱（$($neutralFiles.Count) 個檔案）" ($neutralFiles.Count -gt 12 -and $named.Count -eq 0) "出現在：$($named -join '、')"
+
 # .NET 的版本也寫在好幾個地方。啟動檔的輸出路徑沒跟著改，會一直跑舊版的服務而沒有任何錯誤訊息。
 $projects = @('pbibridge_csharp\pbibridge_csharp.csproj', 'src\Core\Core.csproj', 'src\Connectors\Desktop\Desktop.csproj', 'tests\Core.Tests\Core.Tests.csproj' |
     ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
@@ -322,7 +331,7 @@ function Get-HeadingAnchors([string]$Path) {
     }
 }
 $knownNames = @($docFiles | ForEach-Object { Split-Path -Leaf $_ }) + @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\decisions') -Filter *.md -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
-$otherNames = @('GEMINI.md', 'SKILL.md', 'productization-plan.md')      # 別的工具的檔案，以及不進 repo 的計畫
+$otherNames = @('GEMINI.md', 'SKILL.md', 'productization-plan.md', 'guide.md')      # 別的工具的檔案、不進 repo 的計畫，以及每份風格文件裡的指南
 $broken = @(); $linkCount = 0
 foreach ($file in $docFiles) {
     $text = Get-Content -LiteralPath $file -Raw -Encoding UTF8
@@ -597,10 +606,11 @@ $null = Set-PbiProtection -Table '客戶' -Column '電話', '地址' -Level pseu
 Check 'Set-PbiProtection：多個欄位各一筆變更' ($script:Calls[$script:Calls.Count - 1].Json.Changes.Count -eq 2) ""
 Expect-Throw Set-PbiProtection '不認得的等級 → 本機先擋下' { Set-PbiProtection -Table T -Column c -Level readable }
 
-# ── 報表風格（MOXA 模式）────────────────────────────────────────────────────
+# ── 報表風格（風格文件）──────────────────────────────────────────────────────
 Expect-Call  Get-PbiReportStyle '端點' { Get-PbiReportStyle } '/api/report-style'
-Expect-Call  Set-PbiReportStyle '送出模式' { Set-PbiReportStyle moxa } '/api/report-style' -Has @{ Mode = 'moxa' }
-Expect-Throw Set-PbiReportStyle '不認得的模式 → 本機先擋下' { Set-PbiReportStyle fancy }
+Expect-Call  Set-PbiReportStyle '送出選的那一份' { Set-PbiReportStyle acme } '/api/report-style' -Has @{ Mode = 'acme' }
+Expect-Call  Set-PbiReportStyle '-Style 是同一個參數' { Set-PbiReportStyle -Style default } '/api/report-style' -Has @{ Mode = 'default' }
+Expect-Throw Set-PbiReportStyle '不像 id 的值 → 本機先擋下' { Set-PbiReportStyle '..\secret' }
 
 # ── 資料表剖析（改 M 前後的量化比對）─────────────────────────────────────────
 $script:Covered['Get-PbiTableProfile']     = $true
@@ -785,16 +795,23 @@ Check 'Get-PbiOverview：各等級的欄數，並提醒「還沒設定過」與�
     $o.Contains('開放 2／換成代號 1／只能計數 1／只能彙總 0') -and $o.Contains('還沒設定過') -and $o.Contains('路徑不明')) $o
 Check 'Get-PbiOverview：不輸出 M 腳本、公式與引擎的錯誤訊息' (
     -not $o.Contains('機密連線字串') -and -not $o.Contains('COUNTROWS') -and -not $o.Contains('語法錯誤')) ""
-Check 'Get-PbiOverview：報表風格沒設過 → 照原報表' ($o.Contains('報表風格：照原報表') -and -not $o.Contains('MOXA 模式')) $o
+Check 'Get-PbiOverview：報表風格沒設過 → 照原報表' ($o.Contains('報表風格：照原報表') -and -not $o.Contains('風格文件「')) $o
 
 $script:Canned['/api/protection'].configured = $true
 $script:Canned['/api/protection'].inheritedFrom = 'C:\舊位置\週報.pbix'
-$script:Canned['/api/report-style'] = [PSCustomObject]@{ mode = 'moxa' }
+$script:Canned['/api/report-style'] = [PSCustomObject]@{ mode = 'acme'; style = [PSCustomObject]@{ id = 'acme'; found = $true; name = 'Acme 風格'; guide = 'C:\tools\packs\style.acme\guide.md' } }
 $o = @(Get-PbiOverview -Tables 1) -join "`n"
 Check 'Get-PbiOverview：設定是靠內容認回來的時候會講；-Tables 限制清單長度' (
     $o.Contains('C:\舊位置\週報.pbix') -and -not $o.Contains('還沒設定過') -and
     $o.Contains('還有 1 張') -and -not $o.Contains('訂單：')) $o
-Check 'Get-PbiOverview：MOXA 模式時指向 moxa-pbi-style' ($o.Contains('報表風格：MOXA 模式') -and $o.Contains('moxa-pbi-style')) $o
+Check 'Get-PbiOverview：選了風格文件 → 指向要先讀的那一份' ($o.Contains('報表風格：照風格文件「Acme 風格」') -and $o.Contains('C:\tools\packs\style.acme\guide.md')) $o
+# 選過的那一份不見了，或服務是舊版只回模式名稱：都要講出來，不能悄悄當成照原報表
+foreach ($gone in ([PSCustomObject]@{ mode = 'legacy'; style = [PSCustomObject]@{ id = 'legacy'; found = $false; name = 'legacy' } }), ([PSCustomObject]@{ mode = 'legacy' })) {
+    $script:Canned['/api/report-style'] = $gone
+    $o = @(Get-PbiOverview -Tables 1) -join "`n"
+    Check "Get-PbiOverview：選的風格文件找不到 → 講出來（$(if ($gone.style) { '服務說找不到' } else { '舊版服務' })）" (
+        $o.Contains('風格文件「legacy」') -and $o.Contains('找不到') -and -not $o.Contains('報表風格：照原報表')) $o
+}
 
 # ── 給 AI 讀的文字輸出（Get-PbiMap、-Text）────────────────────────────────────
 # PowerShell 預設的表格只印多行公式的第一行，查詢結果只印前幾列，而且都不會說少了什麼。

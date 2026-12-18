@@ -3,8 +3,10 @@ namespace PBIBridgeCSharp {
     partial class Program {
 
         /// <summary>
-        /// 報表風格：AI 做頁面與視覺時照哪一套風格。每份報表各一個，使用者在儀表板的「客製」分頁切換。
-        ///   default ＝ 照原報表（沿用報表既有頁面的寫法）；moxa ＝ MOXA 模式（.claude\skills\moxa-pbi-style）。
+        /// 報表風格：AI 做頁面與視覺時照哪一份風格文件。每份報表各一個，使用者在儀表板的「客製」分頁切換。
+        ///   default ＝ 照原報表（沿用報表既有頁面的寫法）；其他 ＝ 一份風格文件的 id（見 StylePacks）。
+        /// 這裡只記使用者選了什麼，不檢查那一份風格文件還在不在：檔案暫時不見時設定要留著，
+        /// 放回來就接著用。舊版存下來的模式名稱也照這個規則處理。
         ///
         /// 存在 %LOCALAPPDATA%\PBI_AI_Bridge\report-style.json。不是機密，但它是這台電腦使用者的偏好，
         /// 不該跟著專案資料夾被複製給別人。以完整路徑認報表（不知道路徑時用視窗標題）：
@@ -12,9 +14,8 @@ namespace PBIBridgeCSharp {
         /// 檔案讀不出來就當成全部是預設，下次切換時整份重寫。
         /// </summary>
         static class ReportStyleStore {
-            public static readonly string[] Modes = { "default", "moxa" };
             sealed class Item {
-                public string Mode { get; set; } = "default";
+                public string Mode { get; set; } = StylePacks.FollowReport;
                 public string? File { get; set; }
                 public string? SavedAt { get; set; }
             }
@@ -47,13 +48,13 @@ namespace PBIBridgeCSharp {
             }
 
             public static string Get(PbiInstance inst) {
-                lock (_lock) return Items().TryGetValue(KeyOf(inst), out var it) && Modes.Contains(it.Mode) ? it.Mode : "default";
+                lock (_lock) return Items().TryGetValue(KeyOf(inst), out var it) ? StylePacks.NormalizeMode(it.Mode) : StylePacks.FollowReport;
             }
 
             public static void Set(PbiInstance inst, string mode) {
                 lock (_lock) {
                     var items = Items();
-                    if (mode == "default") items.Remove(KeyOf(inst));
+                    if (mode == StylePacks.FollowReport) items.Remove(KeyOf(inst));
                     else items[KeyOf(inst)] = new Item { Mode = mode, File = inst.FilePath ?? inst.FileName, SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") };
                     Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
                     var tmp = FilePath + ".tmp";

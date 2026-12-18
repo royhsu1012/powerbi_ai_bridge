@@ -29,7 +29,7 @@ namespace PBIBridgeCSharp {
     //   Ticket  儀表板在使用者看過說明之後拿到的一次性票；從 API 用戶端送來的請求用不到它（會改走確認視窗）
     public record AllOpenRequest(bool? AllOpen, string? Ticket = null);
 
-    // 報表風格（MOXA 模式）
+    // 報表風格：Mode 是 default（照原報表）或一份風格文件的 id
     public record ReportStyleRequest(string? Mode);
 
     // 快照 / 還原

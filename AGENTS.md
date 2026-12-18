@@ -80,7 +80,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 - **路徑不明**：讀寫與查詢照常，但不能存檔與檢查報表檔，存檔請使用者自己按。
 - **全開放**：使用者自己關掉了保護。不要替他恢復。
 - **有壞掉的公式**：先告訴使用者那是既有的問題。
-- **報表風格**：「照原報表」沿用既有頁面的寫法；「MOXA 模式」照 `.claude\skills\moxa-pbi-style`。只有使用者要求才切換。
+- **報表風格**：「照原報表」沿用既有頁面的寫法；摘要說照風格文件時，做頁面與視覺之前先讀它指的那份 `guide.md`；說找不到時先告訴使用者。只有使用者要求才切換。
 - **腳本載入被拒**（`is not digitally signed`）：請使用者照 `docs\manual.md` 第 14 節解除封鎖，或用 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; …"` 呼叫。
 
 其他常用：`Get-PbiMap`（整個模型的欄位、等級、量值名稱、關聯）、`Get-PbiMeasures -Name <量值> -Text`（完整公式）、`Test-PbiModel -Text`、`Get-PbiHelp`。**要讀的輸出都加 `-Text`**：PowerShell 預設的表格會把多行公式與查詢結果截斷，而且不提醒。

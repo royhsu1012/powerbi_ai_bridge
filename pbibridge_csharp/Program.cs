@@ -84,6 +84,8 @@ namespace PBIBridgeCSharp {
             DataGuard.InitPseudonymKey(apiKey);
 
             var auditDir = Path.Combine(projectRoot, "audit");
+            // 風格文件：一個資料夾一份，每次請求現讀（見 StylePacks）
+            var packsRoot = Path.Combine(projectRoot, "packs");
             Directory.CreateDirectory(auditDir);
             DataGuard.AuditPath = Path.Combine(auditDir, $"query-audit-{DateTime.Now:yyyyMM}.tsv");
 
@@ -209,10 +211,10 @@ namespace PBIBridgeCSharp {
             MapProtection(app);
             MapAllOpen(app);
             MapQuery(app);
-            MapReportStyle(app);
+            MapReportStyle(app, packsRoot);
             MapSaveAndRefresh(app);
             MapSnapshots(app, snapshotPath);
-            MapSettings(app, projectRoot, snapshotPath);
+            MapSettings(app, projectRoot, snapshotPath, packsRoot);
             MapWrites(app);
             MapBatch(app);
 

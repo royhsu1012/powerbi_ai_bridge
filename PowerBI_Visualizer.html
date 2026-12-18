@@ -289,11 +289,17 @@
         .limit b { display: block; font: 600 22px/1.2 var(--display); font-variant-numeric: tabular-nums; }
         .limit span { display: block; font-size: 12.5px; color: var(--muted); }
         .limit code { display: inline-block; margin-top: 4px; padding: 0; background: transparent; font-size: 11.5px; color: var(--faint); }
-        .pick { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunken); }
+        .pick { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunken); }
         .pick button { height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
         .pick button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .10); }
         .pick button:disabled { cursor: not-allowed; opacity: .5; }
         .pick + .fine { margin-top: 10px; }
+        .pick ~ .notice, .pick ~ .kv { margin-top: 12px; }
+        .styles { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+        .styles li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+        .styles li > span:not(.fine) { color: var(--muted); }
+        .styles li > .fine { flex-basis: 100%; }
+        .notice ul { margin: 6px 0 0; padding-left: 18px; }
         .how { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
         .how > summary { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--accent); cursor: pointer; list-style: none; }
         .how > summary::-webkit-details-marker { display: none; }
@@ -549,7 +555,8 @@
         let view = 'overview';
         let instances = [];              // /api/instances 的清單
         let modelProblem = null;         // 讀不到模型時要顯示的畫面（沒開 Power BI、連不上…）；null 表示模型讀到了
-        let reportStyle = null;          // 這份報表的風格；null 表示讀不到（沒有模型，或服務是舊版）
+        let reportStyle = null;          // 這份報表的風格：'default' 或一份風格文件的 id；null 表示讀不到（沒有模型，或服務是舊版）
+        let styleInfo = null;            // /api/report-style 的整份回應：有哪些風格文件、哪些資料夾不能用
         const side = { health: null, snaps: null, rels: null, settings: null };   // 用到才讀的資料，見 lazy()
         let prot = null;                 // /api/protection 的回應（整理過）
         const pending = new Map();       // 還沒儲存的變更：表 + SEP + 欄 → 等級
@@ -670,18 +677,23 @@
             return list;
         }
 
-        // ── 報表風格（照原報表 / MOXA 模式）：AI 做頁面時照哪一套風格，每份報表各記一份 ─────────
+        // ── 報表風格：AI 做頁面時照原報表，或照一份風格文件。每份報表各記一份 ─────────────────
         // 切換的地方在「客製」分頁。舊版服務沒有這個端點：讀不到就當成沒有，其他功能照常
         async function loadReportStyle() {
             const gen = loadGen;
-            let mode = null;
+            let mode = null, info = null;
             try {
                 const res = await fetch('/api/report-style', { headers: apiHeaders() });
-                if (res.ok) mode = pick(await res.json(), 'mode', 'Mode') || 'default';
+                if (res.ok) { info = await res.json(); mode = pick(info, 'mode', 'Mode') || 'default'; }
             } catch (e) { }
             if (gen !== loadGen) return;
-            reportStyle = mode;
+            reportStyle = mode; styleInfo = info;
             if (view === 'custom') renderCustom();
+        }
+        // 目前認得的風格文件：開著模型時 /api/report-style 有，沒有模型時 /api/settings 有
+        function stylesKnown() {
+            const fromSettings = side.settings?.data && field(side.settings.data, 'stylePacks');
+            return (styleInfo && field(styleInfo, 'styles')) || (fromSettings && field(fromSettings, 'styles')) || [];
         }
         async function setReportStyle(mode) {
             try {
@@ -690,10 +702,12 @@
                 });
                 if (!res.ok) throw new Error(await readError(res));
                 reportStyle = pick(await res.json(), 'mode', 'Mode') || 'default';
+                const chosen = stylesKnown().find(s => field(s, 'id') === reportStyle);
                 if (view === 'custom') renderCustom();
-                showToast(mode === 'moxa'
-                    ? 'MOXA 模式：AI 幫這份報表做頁面與視覺時，照 MOXA 報表風格'
-                    : '照原報表：AI 沿用這份報表既有頁面的寫法', 2600);
+                showToast(reportStyle === 'default'
+                    ? '照原報表：AI 沿用這份報表既有頁面的寫法'
+                    : `照「${chosen ? field(chosen, 'name') : reportStyle}」：AI 幫這份報表做頁面與視覺之前，會先讀這份風格文件`, 3000);
+                loadReportStyle();
             } catch (e) {
                 showToast('無法切換報表風格：' + e.message, 4000);
             }
@@ -710,7 +724,7 @@
             // 換模型或重新掃描：上一份模型還沒儲存的變更到這裡為止（呼叫端已經問過要不要放棄）。
             // 現在就清掉，不等新模型讀完 —— 還在讀、或讀取失敗的時候，儲存列上不能還掛著上一份模型的變更
             prot = null; pending.clear(); protNotice = null; tableOpen.clear(); guideOpen = null;
-            reportStyle = null; modelProblem = null; side.health = side.snaps = side.rels = side.settings = null;
+            reportStyle = null; styleInfo = null; modelProblem = null; side.health = side.snaps = side.rels = side.settings = null;
             let reached = false;                 // 服務有沒有回應：連不上服務和讀不到模型是兩回事
             $('saveBar').hidden = true;
             updateProtDot();
@@ -2078,14 +2092,44 @@
                     <details class="how"><summary>怎麼改</summary>${howFile(file)}<p>改 <code>DataProtection</code> 裡同名的三個數字。</p></details>`,
             });
 
-            const styleBtn = (mode, label) => `<button type="button" role="radio" aria-checked="${reportStyle === mode}" data-style="${mode}"`
-                + ` class="${reportStyle === mode ? 'active' : ''}"${reportStyle == null ? ' disabled' : ''}>${label}</button>`;
+            // 風格文件：開著模型時用 /api/report-style 的清單，沒有模型時用 /api/settings 的（兩邊都是服務現讀的）
+            const packInfo = (st?.data && field(st.data, 'stylePacks')) || null;
+            const styles = stylesKnown();
+            const styleProblems = (styleInfo && field(styleInfo, 'problems')) || (packInfo && field(packInfo, 'problems')) || [];
+            const packsFolder = (styleInfo && field(styleInfo, 'packsFolder')) || (packInfo && field(packInfo, 'folder')) || 'packs';
+            const stylesRead = (styleInfo && field(styleInfo, 'styles')) || packInfo;      // 舊版服務兩邊都沒有
+            const missing = reportStyle != null && reportStyle !== 'default' && !styles.some(s => field(s, 'id') === reportStyle);
+            const leaf = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+            const styleBtn = (mode, label, title) => `<button type="button" role="radio" aria-checked="${reportStyle === mode}" data-style="${esc(mode)}"`
+                + `${title ? ` title="${esc(title)}"` : ''} class="${reportStyle === mode ? 'active' : ''}"${reportStyle == null ? ' disabled' : ''}>${esc(label)}</button>`;
             const cardStyle = ccard({
-                icon: 'palette', title: 'AI 做報表時照哪一套風格', sub: '這一份報表。切換不會改動報表，只影響 AI 之後怎麼做頁面與視覺。', tags: [TAG_HERE, TAG_NOW],
+                icon: 'palette', title: 'AI 做報表時照哪一份風格文件', sub: '這一份報表。切換不會改動報表，只影響 AI 之後怎麼做頁面與視覺。', tags: [TAG_HERE, TAG_NOW],
                 body: `
-                    <div class="pick" role="radiogroup" aria-label="報表風格">${styleBtn('default', '照原報表')}${styleBtn('moxa', 'MOXA 模式')}</div>
-                    <p class="fine">${reportStyle == null ? '先開啟一份 Power BI 檔案。'
-                        : '「照原報表」沿用既有頁面的版面與配色。「MOXA 模式」需要公司內部另外提供的風格檔，沒有那些檔案時沒有作用。現在只有這兩種，還不能加自己的風格。'}</p>`,
+                    <div class="pick" role="radiogroup" aria-label="報表風格">${styleBtn('default', '照原報表')}${
+                        styles.map(s => styleBtn(field(s, 'id'), field(s, 'name') || field(s, 'id'), field(s, 'description'))).join('')}${
+                        missing ? styleBtn(reportStyle, reportStyle + '（找不到）') : ''}</div>
+                    <p class="fine">${reportStyle == null ? '先開啟一份 Power BI 檔案，才能替它選。'
+                        : '「照原報表」沿用既有頁面的版面與配色。選了風格文件，AI 做頁面與視覺之前會先讀那一份。'}</p>
+                    ${missing ? `<div class="notice warn">${svg('alert')}<span class="grow">這份報表選的是 <code>${esc(reportStyle)}</code>，但風格資料夾裡沒有這一份。設定會留著：把它放回去就接著用。在那之前 AI 會先告訴你，並照原報表做。</span></div>` : ''}
+                    <dl class="kv">
+                        <dt>有哪幾份</dt><dd>${!stylesRead ? '<span class="fine">重新啟動服務之後，這裡會列出來。</span>'
+                            : styles.length ? `<ul class="styles">${styles.map(s => `<li><b>${esc(field(s, 'name') || field(s, 'id'))}</b><code>${esc(field(s, 'id'))}</code>`
+                                + `<span>${esc(field(s, 'description') || '')}</span><span class="fine">${esc(leaf(field(s, 'folder')))}　guide.md ${fmt(field(s, 'guideCharacters'))} 字元</span></li>`).join('')}</ul>`
+                            : '<span class="fine">還沒有。照下面的步驟做一份。</span>'}</dd>
+                        <dt>放在</dt><dd>${pathHtml(packsFolder, '路徑')}</dd>
+                    </dl>
+                    ${styleProblems.length ? `<div class="notice warn">${svg('alert')}<span class="grow">有 ${fmt(styleProblems.length)} 個資料夾不能用：`
+                        + `<ul>${styleProblems.map(p => `<li><code>${esc(leaf(field(p, 'folder')))}</code>　${esc(field(p, 'reason') || '')}</li>`).join('')}</ul></span></div>` : ''}
+                    <details class="how"><summary>怎麼做自己的</summary>
+                        <ol>
+                            <li>到上面那個資料夾，複製 <code>style.neutral</code> 整個資料夾，改名成 <code>style.你取的名字</code>。</li>
+                            <li>用記事本打開裡面的 <code>pack.yaml</code>，改 <code>id</code> 和 <code>name</code>。<code>id</code> 只能有小寫英數字、點、底線與連字號，不能和別份重複。</li>
+                            <li>把 <code>guide.md</code> 改成你的規格：頁面怎麼排、用什麼顏色、選哪種圖。這一份是寫給 AI 看的，要寫得具體。</li>
+                            <li>有 Power BI 主題檔的話，換掉 <code>theme.json</code>。主題檔要你自己在 Power BI 匯入一次。</li>
+                            <li>按上方的「重新掃描」，新的那一份會出現在這裡。不用重新啟動服務。</li>
+                        </ol>
+                        <p class="fine">公司內部的風格也是這樣放。自己加的資料夾不會被 Git 提交，也不會被打包進分享版。<code>guide.md</code> 越長，AI 每次做頁面花的 token 越多。</p>
+                    </details>`,
             });
 
             const agents = (st?.data && field(st.data, 'agentsFile')) || {};
@@ -2126,7 +2170,7 @@
                     ${cardLevels}${cardRules}${cardLimits}${cardStyle}${cardAgents}${cardSnap}
                     <section class="card ccard later"><div class="ccard-body">
                         <h2>還不能改的</h2>
-                        <ul><li>自己的報表風格。</li><li>檢查模型與報表的規則。</li><li>把逐欄設定套用到另一份模型。</li></ul>
+                        <ul><li>依風格文件自動檢查報表有沒有照做。</li><li>檢查模型與報表的規則。</li><li>把逐欄設定套用到另一份模型。</li></ul>
                     </div></section>
                 </div>`;
             const again = () => { if (view === 'custom') renderCustom(); };

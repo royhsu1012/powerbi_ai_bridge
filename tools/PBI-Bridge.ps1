@@ -334,15 +334,16 @@ function Get-PbiOverview {
     $style = $null
     try { $style = Get-PbiReportStyle } catch { }
     if ($style) {
-        if ("$($style.mode)" -eq 'moxa') {
-            # 這份 skill 公司內部另外提供，公開版裡沒有
-            if (Test-Path -LiteralPath (Join-Path (Get-PbiRootPath) '.claude\skills\moxa-pbi-style\SKILL.md')) {
-                "報表風格：MOXA 模式 —— 新頁面與視覺照 .claude\skills\moxa-pbi-style（使用者在儀表板切換）"
+        $mode = "$($style.mode)"
+        if ($mode -and $mode -ne 'default') {
+            # 選了一份風格文件。服務說找不到（或服務是舊版，只回模式名稱）時要講出來，不能當成照原報表
+            if ($style.style -and $style.style.found -and $style.style.guide) {
+                "報表風格：照風格文件「$($style.style.name)」—— 做頁面與視覺之前先讀 $($style.style.guide)（使用者在儀表板切換）"
             } else {
-                "報表風格：MOXA 模式，但這台電腦沒有 .claude\skills\moxa-pbi-style（公司內部另外提供）—— 先告訴使用者，在那之前照原報表的風格做"
+                "報表風格：選了風格文件「$mode」，但這台電腦找不到這一份 —— 先告訴使用者，在那之前照原報表的風格做"
             }
         } else {
-            "報表風格：照原報表 —— 沿用這份報表既有的風格（要用 MOXA 風格，使用者在儀表板切換）"
+            "報表風格：照原報表 —— 沿用這份報表既有的風格（要照風格文件做，使用者在儀表板切換）"
         }
     }
 
@@ -880,16 +881,18 @@ function Set-PbiProtection {
 }
 
 # ---------------------------------------------------------------------------
-# 報表風格（MOXA 模式）
+# 報表風格（照原報表，或照一份風格文件）
 # ---------------------------------------------------------------------------
 
 function Get-PbiReportStyle {
     <#
-      這份報表做頁面與視覺時用哪一套風格。每份報表各自記住，使用者在儀表板的「客製」分頁切換。
+      這份報表做頁面與視覺時照什麼。每份報表各自記住，使用者在儀表板的「客製」分頁切換。
 
         mode = default  照原報表：沿用這份報表既有頁面的版面、配色、字級（預設）
-        mode = moxa     MOXA 模式：新頁面與視覺照 .claude\skills\moxa-pbi-style
+        mode = 其他     一份風格文件的 id。style.guide 是做之前要先讀的檔案。
+                        style.found 是 false 代表那一份現在找不到：先告訴使用者，照原報表做
 
+      styles 是這台電腦上所有的風格文件（放在 packsFolder），problems 是不能用的資料夾與原因。
       做頁面、加視覺之前看一眼。Get-PbiOverview 也會印出來。
     #>
     Invoke-PbiApi -Path "/api/report-style"
@@ -897,14 +900,15 @@ function Get-PbiReportStyle {
 
 function Set-PbiReportStyle {
     <#
-      切換這份報表的風格模式。平常由使用者在儀表板切換 —— 使用者明確要求時才用這個。
+      切換這份報表的風格。平常由使用者在儀表板切換 —— 使用者明確要求時才用這個。
+      給 default（照原報表），或 Get-PbiReportStyle 的 styles 裡的一個 id。
 
       範例：
-        Set-PbiReportStyle moxa
+        Set-PbiReportStyle neutral
         Set-PbiReportStyle default
     #>
-    param([Parameter(Mandatory, Position=0)][ValidateSet('default','moxa')][string]$Mode)
-    Invoke-PbiApi -Path "/api/report-style" -Method POST -Body @{ Mode = $Mode }
+    param([Parameter(Mandatory, Position=0)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$')][Alias('Style')][string]$Mode)
+    Invoke-PbiApi -Path "/api/report-style" -Method POST -Body @{ Mode = $Mode.ToLowerInvariant() }
 }
 
 function Invoke-PbiDmv {
@@ -1458,7 +1462,7 @@ function Get-PbiHelp {
     Write-Host "   讀取  Get-PbiMeasures -Name <量值> -Text / Get-PbiRelationships / Get-PbiSchema / Get-PbiRoles / Get-PbiExpressions" -ForegroundColor Gray
     Write-Host "   查詢  Invoke-Dax -Text / Invoke-PbiDmv / Get-PbiModelStats" -ForegroundColor Gray
     Write-Host "   保護  Get-PbiProtection / Set-PbiProtection   ← 每個欄位 AI 讀不讀得到（使用者在儀表板設定）" -ForegroundColor Gray
-    Write-Host "   風格  Get-PbiReportStyle / Set-PbiReportStyle  ← 做頁面時照原報表或 MOXA 模式（使用者在儀表板切換）" -ForegroundColor Gray
+    Write-Host "   風格  Get-PbiReportStyle / Set-PbiReportStyle  ← 做頁面時照原報表，或照一份風格文件（使用者在儀表板切換）" -ForegroundColor Gray
     Write-Host "   PQ    Get-PbiMQuery / Set-PbiMQuery / Get-PbiTableProfile / Compare-PbiTableProfile" -ForegroundColor Gray
     Write-Host "   安全  New-PbiSnapshot / Get-PbiSnapshots / Restore-PbiSnapshot" -ForegroundColor Gray
     Write-Host "   生效  Save-PbiModel / Invoke-PbiRefresh" -ForegroundColor Gray
