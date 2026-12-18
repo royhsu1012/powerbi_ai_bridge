@@ -441,6 +441,9 @@ function Get-PbiMap {
     }
 
     $links = @($links | Where-Object { -not $Table -or $_.FromTable -like $Table -or $_.ToTable -like $Table })
+    # Power BI 替每個日期欄位自動建一張表，名稱是一長串代碼。寫 DAX 用不到那些名稱，只留下是哪些欄位
+    $autoLinks = @($links | Where-Object { "$($_.ToTable)" -like 'LocalDateTable_*' -or "$($_.ToTable)" -like 'DateTableTemplate_*' })
+    $links     = @($links | Where-Object { $autoLinks -notcontains $_ })
     if ($links.Count -gt 0) {
         "關聯（多 → 一，單向；例外寫在括號裡）："
         foreach ($r in $links) {
@@ -451,6 +454,14 @@ function Get-PbiMap {
             if ("$($r.Cardinality)" -ne 'Many -> One') { $odd += "$($r.Cardinality)" }
             "$(Format-PbiName $r.FromTable $r.FromColumn) → $(Format-PbiName $r.ToTable $r.ToColumn)$(if ($odd.Count -gt 0) { "（$($odd -join '、')）" })"
         }
+    }
+    if ($autoLinks.Count -gt 0) {
+        $dated = [ordered]@{}
+        foreach ($r in $autoLinks) {
+            if (-not $dated.Contains($r.FromTable)) { $dated[$r.FromTable] = @() }
+            $dated[$r.FromTable] += (Format-PbiName '' $r.FromColumn)
+        }
+        "接到自動日期表的日期欄位（Power BI 自動建立，表名不用寫進 DAX）：$(@($dated.Keys | ForEach-Object { "$(Format-PbiName $_ '') $($dated[$_] -join ' ')" }) -join '、')"
     }
 }
 
@@ -536,7 +547,19 @@ function Test-PbiModel {
     foreach ($k in $lists.Keys) {
         $items = @($lists[$k] | Where-Object { $null -ne $_ } | ForEach-Object {
             if ($_ -is [string]) { $_ } elseif ($_.path) { $_.path } else { "[$($_.measure)]（$(@($_.tables) -join '、')）" } })
-        if ($items.Count -gt 0) { "$k $($items.Count)：$($items -join '、')" }
+        if ($items.Count -eq 0) { continue }
+        # 同一張表的項目只寫一次表名：一張表有 57 個資料行，就少寫 56 次
+        $grouped = [ordered]@{}; $plain = $false
+        foreach ($item in $items) {
+            $part = [regex]::Match($item, "^('(?:[^']|'')*')(\[.+\])$")
+            if (-not $part.Success) { $plain = $true; break }
+            if (-not $grouped.Contains($part.Groups[1].Value)) { $grouped[$part.Groups[1].Value] = @() }
+            $grouped[$part.Groups[1].Value] += $part.Groups[2].Value
+        }
+        if (-not $plain) {
+            $items = @($grouped.Keys | ForEach-Object { if ($grouped[$_].Count -eq 1) { "$_$($grouped[$_][0])" } else { "$_ $($grouped[$_] -join ' ')" } })
+        }
+        "$k $(@($lists[$k] | Where-Object { $null -ne $_ }).Count)：$($items -join '、')"
     }
     if ([int]$f.autoDateTableCount -gt 0) { "自動日期表 $($f.autoDateTableCount)" }
 }

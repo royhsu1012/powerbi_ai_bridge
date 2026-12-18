@@ -841,6 +841,20 @@ $script:Canned['/api/validate'].findings.brokenObjects[0].error = "無法將類�
 $hc = @(Test-PbiModel -Text) -join "`n"
 Check 'Test-PbiModel：-Text 的錯誤訊息遮掉引號裡的內容' (-not $hc.Contains('機密客戶') -and $hc.Contains('轉換為類型 Number')) $hc
 $script:Canned['/api/validate'].findings.brokenObjects[0].error = '語法錯誤'
+# 實機看到的兩種多餘內容：自動日期表的關聯線（每條都帶一長串代碼）、同一張表的名稱重複幾十次
+$script:Canned['/api/relationships'] = [PSCustomObject]@{ Relationships = @(
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'k'; ToTable = "客戶's"; ToColumn = 'k'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = '下單日'; ToTable = 'LocalDateTable_2ef85ea3-925a-4be7-bc85-1bde45257e4e'; ToColumn = 'Date'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = '出貨日'; ToTable = 'LocalDateTable_e793c1f5-d96c-4c18-a756-0c94391a9577'; ToColumn = 'Date'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' }) }
+$auto = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：自動日期表的關聯線合併成一行，不列出那些表的名稱' (
+    -not $auto.Contains('LocalDateTable_') -and $auto.Contains("'訂單' [下單日] [出貨日]") -and $auto.Contains("'訂單'[k] → '客戶''s'[k]")) $auto
+$unusedBefore = $script:Canned['/api/validate'].findings.possiblyUnusedColumns
+$script:Canned['/api/validate'].findings.possiblyUnusedColumns = @(
+    [PSCustomObject]@{ path = "'客戶''s'[a]" }, [PSCustomObject]@{ path = "'客戶''s'[b]]c]" }, [PSCustomObject]@{ path = "'訂單'[x]" })
+$hc = @(Test-PbiModel -Text) -join "`n"
+Check 'Test-PbiModel：-Text 同一張表的項目只寫一次表名' ($hc.Contains("3：'客戶''s' [a] [b]]c]、'訂單'[x]")) $hc
+$script:Canned['/api/validate'].findings.possiblyUnusedColumns = $unusedBefore
 foreach ($k in $before.Keys) { if ($null -eq $before[$k]) { $script:Canned.Remove($k) } else { $script:Canned[$k] = $before[$k] } }
 
 # 規範與說明書教的寫法不能用會把公式截斷的那一種
