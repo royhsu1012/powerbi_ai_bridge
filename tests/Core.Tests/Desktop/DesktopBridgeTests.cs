@@ -172,14 +172,30 @@ public class DesktopBridgeTests {
         Assert.Equal(3, bridge.Calls.Count);
     }
 
-    [Theory]
-    [InlineData("me", 1, "p", 0, "me", false)]      // 只有自己在跑
-    [InlineData("me", 1, "p", 1, "me", true)]       // 別人也在跑
-    [InlineData("a", 1, "b", 0, "me", false)]       // 認不出自己：一個在跑的當成自己
-    [InlineData("a", 1, "b", 1, "me", true)]        // 認不出自己：兩個在跑就是有別人
-    [InlineData("a", 0, "b", 0, null, false)]
-    public void The_engine_is_busy_only_when_someone_else_is_running_a_command(string id1, int s1, string id2, int s2, string? self, bool busy) =>
-        Assert.Equal(busy, EngineActivity.AnyOtherActive(new (string?, int)[] { (id1, s1), (id2, s2) }, self));
+    // P-035：狀態欄位分不出「連線開著」和「查詢正在跑」，要看最近一次指令的開始與結束時間
+    static readonly DateTime Now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    static EngineActivity.Session Session(string id, double startedAgo, double? endedAgo) =>
+        new(id, 1, Now.AddSeconds(-startedAgo), endedAgo == null ? null : Now.AddSeconds(-endedAgo.Value), 1);
+    static bool Busy(string? self, params EngineActivity.Session[] sessions) => EngineActivity.AnyOtherRunning(sessions, self);
+
+    [Fact]
+    public void A_command_that_started_and_has_not_ended_means_the_engine_is_busy() =>
+        Assert.True(Busy("me", Session("me", 0, 5), Session("pbi", 2, 9)));           // 2 秒前開始，上一次結束是 9 秒前
+
+    [Fact]
+    public void Commands_that_have_ended_do_not_count() =>
+        Assert.False(Busy("me", Session("me", 0, 5), Session("pbi", 2, 1)));
+
+    [Fact]
+    public void A_session_that_has_looked_active_for_minutes_is_not_a_query_being_drawn() =>
+        Assert.False(Busy("me", Session("me", 0, 5), Session("always-on", 900, null), Session("old", 600, 800)));
+
+    [Fact]
+    public void The_asking_connection_is_not_counted_even_when_it_cannot_be_recognised() =>
+        Assert.False(Busy("someone-else", Session("x", 0, 5), Session("y", 30, 20)));  // 最新開始的那一個就是問這句話的連線
+
+    [Fact]
+    public void No_sessions_at_all_is_not_busy() => Assert.False(Busy("me"));
 
     // 截過一張穩定的圖之後不用每次都等；重新載入之後要重新等
     [Fact]

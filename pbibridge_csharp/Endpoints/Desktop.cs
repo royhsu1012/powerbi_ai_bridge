@@ -18,9 +18,12 @@ namespace PBIBridgeCSharp {
                     var inst = ResolveInstance(ctx);
                     try {
                         var state = await DesktopBridge.GetStateAsync(DesktopBridge.PipeName(inst.PbiPid));
-                        // EngineBusy：Power BI 的查詢還在跑（畫面還沒畫完）。問不到是 null
+                        // EngineBusy：Power BI 的查詢還在跑（畫面還沒畫完）。問不到是 null。
+                        // 加 ?detail=1 多列每個工作階段的數字，核對這個判斷用（P-035）
+                        var engine = EngineActivity.Read(inst.Port);
                         return Results.Ok(new { Available = true, File = state.FilePath ?? inst.FilePath, inst.Kind, state.HasUnsavedChanges,
-                                                EngineBusy = EngineActivity.Busy(inst.Port) });
+                                                EngineBusy = engine.Busy,
+                                                EngineSessions = ctx.Request.Query.ContainsKey("detail") ? EngineActivity.Describe(engine) : null });
                     } catch (OpException ex) when (ex.StatusCode == 503) {
                         return Results.Ok(new { Available = false, File = inst.FilePath, inst.Kind, Reason = ex.Message });
                     }
