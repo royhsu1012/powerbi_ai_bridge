@@ -53,7 +53,7 @@
   - 選了風格文件時，AI 去讀使用者指定的那一份，路徑不寫死在程式裡。MOXA 的風格只是其中一份，由公司內部另外提供。
   - 已經存成 `moxa` 的報表設定要能接著用，不能悄悄變回預設。
 - 連帶要改：`ReportStyleStore` 與 `/api/report-style`、`tools/PBI-Bridge.ps1`、`PowerBI_Visualizer.html`、`tools/Build-ShareBundle.ps1` 的 `-IncludeMoxaSkill`、`CLAUDE.md`、`README.md`、`docs/`、`API_Documentation.html`。
-- 處理結果：階段 0 不改行為，這裡先記下需求，階段 2 照做。
+- 處理結果：階段 0 不改行為，這裡先記下需求，階段 2 照做。2026-12-18 提前完成第一步，見同一天「檢視頁面改版與客製化教學」那一項。
 
 ## 2026-12-17 名稱標準化，向正式產品靠近
 
@@ -138,4 +138,9 @@
   - 新增唯讀端點 `/api/settings`，「客製」分頁用它列出目前的通用規則。沒有對應的寫入端點。
   - 不再從外部載入字型，改用系統字型。`tools/Test-BridgeClient.ps1` 多三項檢查：頁面不載入外部資源、呼叫的端點服務都有、只有「資料保護」分頁的標題帶著服務認的那一串。三項都用改壞的頁面確認過會失敗。
   - 在執行中的服務上實際開頁面看過：四個分頁、淺色與深色、寬螢幕與手機寬度。`/api/settings` 要重新啟動服務之後才有，「通用規則」那一張卡片還沒有實機看過。儲存與確認視窗的流程沒有實際操作，只看過畫面。
-  - 第二步（風格文件）還沒開始。
+  - 第二步（風格文件）同一天完成，使用者補充：畫面上不該是「MOXA 風格」，MOXA 只是我們拿來用的一份。
+    - `packs\` 裡一個資料夾就是一份風格文件，要有 `pack.yaml`（身分）和 `guide.md`（AI 要讀的規格）。隨產品附一份中性的範例 `style.neutral`。自己加的資料夾不進版控，也不進分享版，公司的風格照計畫不進公開的 repo。
+    - `/api/report-style` 的 `mode` 欄位沿用：`default`，或風格文件的 `id`。先前存成 `moxa` 的設定留著，找不到那一份時摘要與頁面都會講，不會變回預設。
+    - 程式、頁面與文件不再出現公司名稱。`Build-ShareBundle.ps1` 的 `-IncludeMoxaSkill` 換成 `-IncludeStyle <資料夾名稱>`。
+    - 和計畫不一樣的地方：`pack.yaml` 目前只讀最外層的「名稱: 值」，因為完整的 YAML 解析需要新增套件。四層的分層、`layout.yaml`、`templates/`、`lint.yaml` 與相容版本的檢查都還沒做，留在階段 2。
+    - 還沒確認的：新的 `/api/report-style` 要重新啟動服務才有，頁面上的清單只用範例資料看過。`theme.json` 沒有在 Power BI 裡實際匯入過。

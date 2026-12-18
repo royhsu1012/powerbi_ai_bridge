@@ -28,7 +28,7 @@
 | PowerShell 指令 | `tools/PBI-Bridge.ps1` | `src/Surfaces/PowerShell/`，只維持相容 | 1 之後凍結，4 搬 |
 | 等級解析與通用規則 | `pbibridge_csharp/Stores/ProtectionStore.cs`、`appsettings.json` | `src/Core/Policy/`，規則內容移到政策包 | 2 |
 | 確認的規則 | `pbibridge_csharp/Approval/` | 規則在 `src/Core/Approval/`，視窗在 `src/Host/` | 2 |
-| 報表風格 | `pbibridge_csharp/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包 | 2 |
+| 報表風格 | `src/Core/Packs/StylePacks.cs`（讀取與檢查）、`pbibridge_csharp/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包。第一步已完成：`packs/` 裡一個資料夾一份 | 2 |
 | 模型健檢 | `src/Connectors/Desktop/ModelValidation.cs` | 檢查項目移到規則包 | 2 |
 | 報表健檢 | `pbibridge_csharp/ReportValidation/` | `src/Connectors/Pbip/` 與規則包 | 2、3 |
 | 快照、稽核 | `Endpoints/Snapshots.cs`、`DataGuard.Audit` | `src/Core/Snapshot/`、`src/Core/Audit/` | 1 |
@@ -48,7 +48,7 @@
 |---|---|---|---|
 | 政策包 | `appsettings.template.json` 的欄名樣式，只認得英文 | `packs/policy.default/`、`packs/policy.zh-tw/` | 2 |
 | 規則包 | 健檢的檢查項目，寫在程式裡 | `packs/rules.*/` | 2 |
-| 風格包 | 「MOXA 模式」，寫在程式與介面文字裡 | 公開版只附中性的 `packs/style.neutral/`。公司專屬的風格放各自的私有 repo | 2 |
+| 風格包 | `packs/style.neutral/`：`pack.yaml`、`guide.md`、`theme.json`。服務只讀身分與指南的長度 | 公開版只附這份中性的範例，公司專屬的風格放各自的私有 repo。還要加：四層的分層、`layout.yaml`、`templates/`、`lint.yaml`、相容版本的檢查 | 2 |
 | 代理包 | `AGENTS.md`、`CLAUDE.md`、`.claude/` | `packs/agent.*/`，安裝時產生各家的設定檔 | 1 |
 
 ## 套件

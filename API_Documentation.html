@@ -696,13 +696,14 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             </section>
 
             <section class="part" id="p11">
-                <div class="part-head"><h2><span class="n">拾壹</span>報表風格</h2><span class="sub">照原報表或 MOXA 模式 · 每份報表各一個，由使用者在儀表板切換</span></div>
+                <div class="part-head"><h2><span class="n">拾壹</span>報表風格</h2><span class="sub">照原報表，或照一份風格文件 · 每份報表各一個，由使用者在儀表板切換</span></div>
                 <div class="api-grid">
                     <div class="api-card">
                         <div class="badges"><span class="tag get">GET</span></div>
                         <h3>/api/report-style</h3>
-                        <h4>這份報表做頁面時照哪一套風格</h4>
-                        <p>回傳 <code>mode</code>：<code>default</code> 照原報表（沿用報表既有頁面的寫法，預設）／<code>moxa</code> MOXA 模式（照 <code>.claude/skills/moxa-pbi-style</code>，公司內部另外提供，不在公開版）；另有 <code>file</code> 與可用的 <code>modes</code>。
+                        <h4>這份報表做頁面時照什麼，以及有哪些風格文件</h4>
+                        <p>回傳 <code>mode</code>：<code>default</code> 照原報表（沿用報表既有頁面的寫法，預設），或一份風格文件的 <code>id</code>。選了風格文件時另有 <code>style</code>：<code>guide</code> 是 AI 要先讀的檔案，<code>found</code> 是 <code>false</code> 代表那一份現在找不到（設定會留著）。
+                           <code>styles</code> 列出 <code>packsFolder</code> 裡所有的風格文件，<code>problems</code> 是不能用的資料夾與原因，每次請求現讀。另有 <code>file</code> 與可用的 <code>modes</code>。
                            以完整路徑認報表（不知道路徑時用視窗標題），搬家或改名之後回到預設。</p>
                     </div>
                     <div class="api-card">
@@ -710,7 +711,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <h3>/api/report-style</h3>
                         <h4>切換報表風格</h4>
                         <p>只影響 AI 之後怎麼做頁面，不會改動報表。設定存在 <code>%LOCALAPPDATA%\PBI_AI_Bridge\report-style.json</code>，不跟專案資料夾走。</p>
-                        <span class="code">{ "Mode": "moxa" }      // 或 "default"</span>
+                        <span class="code">{ "Mode": "neutral" }   // 風格文件的 id，或 "default"。找不到那一份時回 400，並列出可以用的</span>
                         <span class="note"><i data-icon="info"></i><span>給 AI 代理：平常由使用者在儀表板切換；使用者明確要求時才用 <code>Set-PbiReportStyle</code> 改。做頁面之前看 <code>Get-PbiOverview</code> 的「報表風格」那一行。</span></span>
                     </div>
                 </div>
@@ -723,7 +724,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag get">GET</span></div>
                         <h3>/api/settings</h3>
                         <h4>目前生效的通用規則、筆數上限與檔案位置</h4>
-                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>。
+                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>，以及 <code>stylePacks</code>（風格文件的資料夾、清單與不能用的資料夾；只有這一項是每次請求現讀）。
                            不需要指定 Power BI。不含金鑰，也不含任何模型的逐欄設定。</p>
                         <span class="note"><i data-icon="info"></i><span>沒有對應的寫入端點。設定檔由使用者自己修改，改完要重新啟動服務。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
                     </div>

@@ -62,9 +62,8 @@ PBI_AI_Bridge/
 │                                     那些字串（提交訊息、heredoc 寫文件）也會被擋，那種情況改用 Write／Edit／Grep 工具
 │                                     ⚠️ stdin 必須以 UTF-8 讀取：用系統碼頁（cp950）讀，專案路徑的中文會讓
 │                                        JSON 解析失敗，而腳本解析失敗時是放行 —— hook 會變成全部放行而且毫無徵兆
-│   └── skills/moxa-pbi-style/     ← MOXA 報表風格的 skill（規範、主題檔、PBIR 產生器 MoxaPbirKit.ps1 ⚠️ UTF-8 BOM）。
-│                                     只在報表風格是「MOXA 模式」時用（使用者在儀表板切換，/api/report-style）。
-│                                     公司內部另外提供，不進公開的 GitHub（本機用 .git/info/exclude 排除）
+├── packs/                         ← 風格文件：一個資料夾一份（pack.yaml ＋ guide.md），服務每次請求現讀（src/Core/Packs/StylePacks.cs）。
+│                                     只有 README.md 與 style.neutral 進版控與分享版；自己加的資料夾被 .gitignore 排除
 ├── audit/                         ← 查詢稽核記錄（每月一檔，TSV，服務自動建立）
 │                                     只記查詢文字與判定結果，不記回傳值
 ├── snapshots/                     ← 模型快照，每個模型一個子資料夾（服務自動建立）
@@ -82,7 +81,7 @@ PBI_AI_Bridge/
                                      設定跟著「模型」走：先比完整路徑，對不上就靠資料行的固定代號（LineageTag）認，
                                      所以搬家、改名、另存新檔、從 Power BI 裡面開啟都還在
 %LOCALAPPDATA%\PBI_AI_Bridge\report-style.json
-                                   ← 每份報表的報表風格（照原報表／MOXA 模式），使用者在儀表板切換。
+                                   ← 每份報表選的報表風格（default，或一份風格文件的 id），使用者在儀表板切換。
                                      只照完整路徑認（不知道路徑時用視窗標題）：搬家、改名之後回到預設 —— 這只是偏好，不做內容比對
 ```
 
