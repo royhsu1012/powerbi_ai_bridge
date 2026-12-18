@@ -143,4 +143,5 @@
     - `/api/report-style` 的 `mode` 欄位沿用：`default`，或風格文件的 `id`。先前存成 `moxa` 的設定留著，找不到那一份時摘要與頁面都會講，不會變回預設。
     - 程式、頁面與文件不再出現公司名稱。`Build-ShareBundle.ps1` 的 `-IncludeMoxaSkill` 換成 `-IncludeStyle <資料夾名稱>`。
     - 和計畫不一樣的地方：`pack.yaml` 目前只讀最外層的「名稱: 值」，因為完整的 YAML 解析需要新增套件。四層的分層、`layout.yaml`、`templates/`、`lint.yaml` 與相容版本的檢查都還沒做，留在階段 2。
+    - 使用者再補充：之後別人要改一份風格時，要看得到規範或指引。每一份風格文件因此多一份給維護者的 `README.md`（檔案分工、修改規則、檢查步驟、修改紀錄），範例裡有範本；`packs\README.md` 與說明書寫了規範、主題檔、腳本各放哪裡。
     - 還沒確認的：新的 `/api/report-style` 要重新啟動服務才有，頁面上的清單只用範例資料看過。`theme.json` 沒有在 Power BI 裡實際匯入過。

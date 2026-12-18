@@ -282,7 +282,7 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
 # 報表風格是「風格文件」，不綁任何一家公司（2026-12-17 的決定）。程式、頁面與給 AI 的規範裡不該再出現公司名稱；
 # 說明書裡交代舊版模式怎麼接續的那幾句不在這裡檢查。
 $neutralFiles = @('PowerBI_Visualizer.html', 'API_Documentation.html', 'AGENTS.md', 'tools\PBI-Bridge.ps1', 'tools\Build-ShareBundle.ps1',
-                  'packs\README.md', 'packs\style.neutral\pack.yaml', 'packs\style.neutral\guide.md', 'packs\style.neutral\theme.json') +
+                  'packs\README.md', 'packs\style.neutral\pack.yaml', 'packs\style.neutral\guide.md', 'packs\style.neutral\theme.json', 'packs\style.neutral\README.md') +
                  @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints'), (Join-Path $root 'pbibridge_csharp\Stores'), (Join-Path $root 'src\Core\Packs') -Filter *.cs |
                    ForEach-Object { $_.FullName.Substring($root.Length).TrimStart('\') })
 $named = @($neutralFiles | Where-Object { $p = Join-Path $root $_; (Test-Path -LiteralPath $p) -and [System.IO.File]::ReadAllText($p) -match '(?i)moxa' })

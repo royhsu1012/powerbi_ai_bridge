@@ -164,6 +164,10 @@ public class StylePackTests : IDisposable {
         Assert.False(string.IsNullOrWhiteSpace(pack.Name));
         Assert.False(string.IsNullOrWhiteSpace(pack.Description));
         Assert.Contains("theme.json", pack.Files);
+        // 給維護者的說明：之後有人要改這份風格時照它做。它也是使用者複製去改的範本
+        string notes = File.ReadAllText(Path.Combine(pack.Folder, "README.md"));
+        Assert.Contains("## 修改規則", notes);
+        Assert.Contains("## 修改紀錄", notes);
         using var theme = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(pack.Folder, "theme.json")));
         Assert.Equal(8, theme.RootElement.GetProperty("dataColors").GetArrayLength());
     }
