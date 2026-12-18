@@ -390,7 +390,7 @@ AI 在刪除、改名等動作之前會先存快照。你也可以要求「先�
 - 資料夾少了檔案或 `id` 重複時，「客製」分頁會列出是哪一個資料夾、原因是什麼。
 - 選過的風格文件後來不見了，設定會留著。「客製」分頁會顯示找不到，AI 也會先告訴你，在那之前照原報表做。放回去就接著用。
 - 舊版的「MOXA 模式」已經改成風格文件。先前選了它的報表會顯示找不到 `moxa`：把公司的風格做成一份 `id: moxa` 的風格文件放進 `packs\`，就會接著用。
-- `packs\` 裡只有 `README.md` 和 `style.neutral` 會進版本控制與分享版。自己加的資料夾留在這台電腦，所以公司內部的風格可以放在這裡。要連同它一起打包給同事，用 `.\tools\Build-ShareBundle.ps1 -IncludeStyle style.<名字>`。
+- `packs\` 裡只有 `README.md` 和 `style.neutral` 會進版本控制與分享版。自己加的資料夾留在這台電腦，所以公司內部的風格可以放在這裡。要連同它一起打包給同事，用 `.\tools\Build-ShareBundle.ps1 -IncludeStyle style.<名字>`。風格用到的腳本放在 `.claude\skills\` 底下時，再加 `-IncludeSkill <資料夾名稱>`。
 
 ### 給 AI 的工作規範
 

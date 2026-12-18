@@ -4,6 +4,7 @@
 # 用法（在專案根目錄）：
 #   .\tools\Build-ShareBundle.ps1                     # → dist\PBI_AI_Bridge_<yyyyMMdd>.zip
 #   .\tools\Build-ShareBundle.ps1 -IncludeStyle style.acme   # 連同 packs\ 裡自己加的風格文件（例如公司內部的風格）
+#   .\tools\Build-ShareBundle.ps1 -IncludeSkill my-skill      # 連同 .claude\skills\ 裡自己加的資料夾（例如風格文件用到的腳本）
 #   .\tools\Build-ShareBundle.ps1 -Version 1.2        # 自訂版本字串
 #   .\tools\Build-ShareBundle.ps1 -SelfTest           # 只測外洩掃描本身有沒有效，不打包
 #
@@ -15,7 +16,7 @@
 #      白名單外、但在工具資料夾裡的檔案會列出來，提醒你有沒有漏掉該分享的
 #   2. 複製完再做一次外洩掃描，命中就中止、刪掉暫存、不產生 zip。
 #      只印「檔名:行號:規則名」，絕不印出命中的內容 —— 掃描本身不該變成外洩管道
-#   3. 防毒相容：只讀專案資料夾裡指定的檔案；遞迴只發生在 docs\、packs\ 裡要帶走的資料夾與 dist\ 的暫存區；
+#   3. 防毒相容：只讀專案資料夾裡指定的檔案；遞迴只發生在 docs\、packs\ 裡要帶走的資料夾、明確要求的 skill 資料夾與 dist\ 的暫存區；
 #      不啟動任何程式（版本來源直接讀 .git 的檔案，不呼叫 git）
 #
 # 參考另一份 PBI AI Bridge 分支的同名腳本（2026-10-21 版）的做法。
@@ -24,6 +25,7 @@
 param(
     [string]$Version = (Get-Date -Format 'yyyyMMdd'),
     [string[]]$IncludeStyle = @(),
+    [string[]]$IncludeSkill = @(),
     [switch]$SelfTest
 )
 # 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
@@ -130,6 +132,11 @@ $PrivateFiles = @('docs\plan\productization-plan.md')
 foreach ($name in $IncludeStyle) {
     if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "-IncludeStyle 要給 packs\ 底下的資料夾名稱（例如 style.acme），不是路徑：$name" }
     if ($WhitelistDirs -notcontains "packs\$name") { $WhitelistDirs += "packs\$name" }
+}
+# 自己加的 skill 資料夾（例如風格文件用到的產生器腳本）也一樣：明確要求才帶，只收資料夾名稱
+foreach ($name in $IncludeSkill) {
+    if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "-IncludeSkill 要給 .claude\skills\ 底下的資料夾名稱，不是路徑：$name" }
+    if ($WhitelistDirs -notcontains ".claude\skills\$name") { $WhitelistDirs += ".claude\skills\$name" }
 }
 # 根目錄的啟動檔用萬用字元找：檔名含 emoji，寫成字串常值容易在編碼轉換中損毀
 $BatPattern   = '*.bat'
@@ -389,7 +396,8 @@ try {
 
     Write-Host ""
     Write-Host "✅ $zip（$([math]::Round((Get-Item -LiteralPath $zip).Length / 1KB)) KB，$($files.Count + 1) 個檔案）" -ForegroundColor Green
-    if ($IncludeStyle.Count -gt 0) { Write-Host "   含自己加的風格文件（$($IncludeStyle -join '、')）：只給該看到的人" -ForegroundColor Yellow }
+    $ownContent = @($IncludeStyle) + @($IncludeSkill)
+    if ($ownContent.Count -gt 0) { Write-Host "   含自己加的內容（$($ownContent -join '、')）：只給該看到的人" -ForegroundColor Yellow }
     if ($missed.Count -gt 0) {
         Write-Host "   以下檔案不在白名單、沒有打包（該分享的話加進本腳本的白名單）：" -ForegroundColor Gray
         $missed | ForEach-Object { Write-Host "     $_" -ForegroundColor Gray }
