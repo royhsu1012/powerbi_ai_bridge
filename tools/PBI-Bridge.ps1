@@ -664,8 +664,9 @@ function Get-PbiScreenshot {
       截圖會把畫面上的值原樣帶進對話，資料保護遮不到圖裡的內容。先想能不能不截；
       要截就只截需要的那一塊，圖越小也越省。看版面用截圖，看數字用 Invoke-Dax。
 
-      服務會先從磁碟重新載入報表（所以改完檔案可以直接截，不用另外 Update-PbiReport），
-      再檢查那一塊的視覺用到的欄位：都是「開放」才直接截；用到受限欄位回 403，照回應的 hint 處理。
+      一個指令做完三件事：報表健檢（有錯誤就停，-SkipCheck 跳過）→ 從磁碟重新載入報表 → 截圖。
+      所以改完檔案可以直接截，不用另外 Update-PbiReport。
+      服務會檢查那一塊的視覺用到的欄位：都是「開放」才直接截；用到受限欄位回 403，照回應的 hint 處理。
 
       -Page    頁面的顯示名稱或 ID
       -Visual  只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
@@ -676,11 +677,17 @@ function Get-PbiScreenshot {
         Get-PbiScreenshot -Page 總覽 -Region 0,480,1280,300
     #>
     param([Parameter(Mandatory)][string]$Page, [string]$Visual, [double[]]$Region,
-          [double]$Scale = 1.0, [switch]$AskUser)
+          [double]$Scale = 1.0, [switch]$AskUser, [switch]$SkipCheck)
+    if (-not $SkipCheck) {
+        $check = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+        if ([int]$check.errorCount -gt 0) {
+            throw "沒有截圖：報表健檢有 $($check.errorCount) 個錯誤，截圖之前會重新載入，壞掉的檔案不該載入。先跑 Test-PbiReport -Text 看是哪些，修好再截。"
+        }
+    }
     $body = @{ Page = $Page; Scale = $Scale }
-    if ($Visual)  { $body.Visual = $Visual }
-    if ($Region)  { $body.Region = @($Region) }
-    if ($AskUser) { $body.AskUser = $true }
+    if ($Visual)  { $body['Visual']  = $Visual }
+    if ($Region)  { $body['Region']  = @($Region) }
+    if ($AskUser) { $body['AskUser'] = $true }
     $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
     "$($r.file)"
     $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '整頁' }

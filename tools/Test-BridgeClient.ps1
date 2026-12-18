@@ -516,8 +516,12 @@ $n = $script:Calls.Count; $thrown = $null
 try { $null = Update-PbiReport } catch { $thrown = "$_" }
 Check 'Update-PbiReport：報表健檢有錯誤就不重新載入' (
     $thrown -match '2 個錯誤' -and @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-reload' }).Count -eq 0) "例外：$thrown"
+$n = $script:Calls.Count; $thrown = $null
+try { $null = Get-PbiScreenshot -Page 總覽 } catch { $thrown = "$_" }
+Check 'Get-PbiScreenshot：報表健檢有錯誤就不截圖' (
+    $thrown -match '2 個錯誤' -and @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-screenshot' }).Count -eq 0) "例外：$thrown"
 $script:Canned.Remove('/api/validate-report')
-$script:Canned['/api/desktop-reload'] = [PSCustomObject]@{ message = '已從磁碟重新載入報表（模型沒有動）'; seconds = 0.9 }
+$script:Canned['/api/desktop-reload'] =[PSCustomObject]@{ message = '已從磁碟重新載入報表（模型沒有動）'; seconds = 0.9 }
 $line = @(Update-PbiReport)
 Check 'Update-PbiReport：成功時只回一行' ($line.Count -eq 1 -and $line[0] -match '重新載入' -and $line[0] -match '0\.9 秒' -and $line[0] -match '報表健檢 0 個錯誤') "輸出：$($line -join ' | ')"
 $script:Canned.Remove('/api/desktop-reload')
