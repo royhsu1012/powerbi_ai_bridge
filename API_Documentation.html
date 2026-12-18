@@ -260,7 +260,7 @@
                         <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span><span class="tag">給人用</span></div>
                         <h3>/</h3>
                         <h4>網頁儀表板</h4>
-                        <p>四個分頁：「總覽」看現況；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「客製」列出可以改的設定；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
+                        <p>四個分頁：「總覽」看現況；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「客製」列出可以改的設定。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
                         <span class="note"><i data-icon="key"></i><span>金鑰由服務在第一次啟動時產生，存在這台電腦的 <code>%LOCALAPPDATA%\PBI_AI_Bridge\api-key.txt</code> —— 不在工具資料夾裡，也不會印在主控台。<code>tools\PBI-Bridge.ps1</code> 會自己讀；自己寫用戶端時從那個檔案取值，放進 <code>X-API-Key</code> 標頭。</span></span>
                         <span class="note warn"><i data-icon="shield"></i><span>所有請求只接受 Host 為 <code>localhost</code>／<code>127.0.0.1</code>（擋 DNS rebinding），CORS 也不允許 <code>null</code> 來源 —— 其他網站拿不到這個頁面裡的金鑰。</span></span>
                     </div>

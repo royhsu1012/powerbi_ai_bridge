@@ -137,7 +137,7 @@ PROTECTION|
 PROTECTION|      ------------------------------------------------------------
 PROTECTION|      重要：讓 AI 查詢資料之前，先決定它能讀哪些欄位
 PROTECTION|
-PROTECTION|      儀表板打開之後，點上方第二個分頁「資料保護」（盾牌圖示），然後：
+PROTECTION|      儀表板打開之後，點左邊的「資料保護」（盾牌圖示），然後：
 PROTECTION|        1. 按「套用全部建議」
 PROTECTION|        2. 看一遍清單，把判斷錯的改過來
 PROTECTION|        3. 按「儲存」

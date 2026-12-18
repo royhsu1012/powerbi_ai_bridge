@@ -8,7 +8,7 @@
 ```
 PBI_AI_Bridge/
 ├── AGENTS.md                      ← 所有 AI 代理共用的工作規範：每次對話都會載入，上限 9,000 字元 —— 加東西之前先想能不能放進 docs\
-├── CLAUDE.md                      ← 只有一行 @AGENTS.md，讓 Claude Code 載入同一份
+├── CLAUDE.md                      ← 只引用 AGENTS.md（裡面那一行 @AGENTS.md），讓 Claude Code 載入同一份
 ├── README.md                      ← 產品首頁：一頁介紹與快速開始
 ├── docs/                          ← 給 AI 的延伸規範，用到才讀（AGENTS.md 第 7 節列出什麼時候讀哪一份）
 │   ├── README.md                  ← 文件索引：每份文件寫什麼、什麼時候讀
@@ -19,7 +19,10 @@ PBI_AI_Bridge/
 │   ├── pbip-report-editing.md     ← 直接改 PBIP 報表檔的步驟與踩過的坑
 │   ├── troubleshooting.md         ← 錯誤訊息與狀態碼對照
 │   ├── pbi-pitfalls.md            ← DAX／M／報表檔／PowerShell 的通用坑（症狀 → 原因 → 做法 → 驗法）
-│   └── service-development.md     ← 本文件
+│   ├── service-development.md     ← 本文件
+│   ├── plan/                      ← 開發用：workflow.md（流程與守門規則，每次開工先讀）、structure.md（模組與套件的位置）、
+│   │                                 owner-todo.md（等使用者處理的事）
+│   └── decisions/                 ← 記錄：problem-log.md（每個問題與對應的檢查）、plan-change-requests.md、階段回顧
 ├── PBI AI Bridge.bat                ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
 │                                     畫面文字在 tools\launcher-text.txt，.bat 只寫代號（call :SAY 代號）
@@ -27,6 +30,8 @@ PBI_AI_Bridge/
 │                                     由服務在 http://localhost:5500/ 提供並帶入金鑰（直接雙擊會自動轉址）
 ├── API_Documentation.html         ← 端點總覽（網頁版）
 ├── tools/
+│   ├── guard/                     ← 守門程式。policy.txt 是唯一的規則來源：hook.ps1（代理動手之前）與 guard.sh（提交與 CI）都讀它。
+│   │                                 規則的意思、被擋下時怎麼辦見 docs\plan\workflow.md。改這個資料夾要使用者同意
 │   ├── PBI-Bridge.ps1             ← PowerShell 輔助函式（一律用這個呼叫 API）⚠️ 必須保留 UTF-8 BOM
 │   ├── Test-DataGuard.ps1         ← 資料保護紅隊測試（只回報擋下與否，不印出資料）。要開著服務與 Power BI
 │   ├── Test-BridgeClient.ps1      ← 用戶端自我檢查，不需要服務：BOM／控制字元／啟動檔編碼與畫面文字，
@@ -55,9 +60,11 @@ PBI_AI_Bridge/
 │   ├── appsettings.template.json  ← 設定範本（可分享；啟動檔第一次執行時由它產生 appsettings.json）
 │   └── appsettings.json           ← 資料保護的通用規則等設定（沒有機密 —— 金鑰不在這裡，見下方「專案資料夾之外」）
 │                                     ⚠️ 這裡「沒有」目標檔案路徑 —— 見 AGENTS.md 開頭的說明
+├── .githooks/pre-commit           ← 提交前跑一遍檢查：建置、離線測試、用戶端自我檢查、打包自我測試。被擋下就回報，不要跳過
+├── .github/workflows/check.yml    ← CI 對每個 PR 跑同一套檢查
 ├── .claude/
 │   ├── settings.json              ← PreToolUse hook 設定，以及禁止檔案工具讀寫保護設定資料夾的權限規則
-│   └── hooks/guard-data-access.ps1 ← 檢查 Bash／PowerShell 指令的文字，擋掉繞過橋接服務的寫法：直接連 ADOMD、
+│   └── hooks/guard-data-access.ps1 ← 舊的那一支，規則已經都在 tools\guard\policy.txt（要不要移除由使用者決定）。檢查 Bash／PowerShell 指令的文字，擋掉繞過橋接服務的寫法：直接連 ADOMD、
 │                                     手刻 HTTP 請求、指令裡出現保護設定資料夾。只看指令文字 —— 指令裡只是「提到」
 │                                     那些字串（提交訊息、heredoc 寫文件）也會被擋，那種情況改用 Write／Edit／Grep 工具
 │                                     ⚠️ stdin 必須以 UTF-8 讀取：用系統碼頁（cp950）讀，專案路徑的中文會讓

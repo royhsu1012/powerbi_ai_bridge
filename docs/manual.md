@@ -63,7 +63,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 ### 步驟
 
 1. 在 GitHub 頁面按 **Code → Download ZIP**。**解壓縮前**先在 zip 上按右鍵 → 內容 → 勾選「解除封鎖」，否則 Windows 會一直跳安全性警告。
-2. 解壓縮到本機資料夾，例如 `C:\PBI_AI_Bridge`。不要放在 OneDrive，也不要在 zip 裡直接執行。
+2. 解壓縮到本機資料夾，例如 `C:\PBI_AI_Bridge`。不要放在 OneDrive，也不要在 zip 裡直接執行。這份說明書之後說的「工具資料夾」就是它。
 3. 開啟一份 Power BI 檔案，建議在檔案總管**雙擊檔案**來開（原因見[第 4 節](#4-每天的使用流程)）。
 4. 雙擊 **`PBI AI Bridge.bat`**，照畫面回答 Y / N。第一次約 2 到 5 分鐘，之後幾秒鐘。
 5. 儀表板會自動在瀏覽器打開，看到你的資料表就代表接上了。**黑窗要保持開著**，關掉服務就停了。
@@ -101,7 +101,7 @@ PBI AI Bridge 是一個在你電腦上執行的服務，讓 AI 代理（Claude C
 | Microsoft.Identity.Client.Broker | 4.83.3 | 0.1 MB |
 | System.Runtime.CompilerServices.Unsafe | 6.0.0 | 0.1 MB |
 
-來源是 `https://api.nuget.org/v3/index.json`，存進 `%USERPROFILE%\.nuget\packages`，之後不再下載。只裝了更新版 SDK 的電腦，還會多下載 .NET 10 的參考套件。
+來源是 `https://api.nuget.org/v3/index.json`，存進 `%USERPROFILE%\.nuget\packages`，之後不再下載。電腦上只有比 10 更新的 SDK 時，還會多下載 .NET 10 的參考套件。
 
 </details>
 
@@ -349,41 +349,11 @@ AI 在刪除、改名等動作之前會先存快照。你也可以要求「先�
 
 風格文件是 AI 幫你做頁面與視覺時照著做的規格。一個資料夾就是一份，放在工具資料夾的 `packs\`。工具附了一份中性的範例 `style.neutral`，可以直接用，也可以複製來改。
 
-| 檔案 | 必要 | 內容 |
-|---|---|---|
-| `pack.yaml` | 是 | 身分：`id`、`kind: style`、`name`，以及選填的 `version`、`description` |
-| `guide.md` | 是 | AI 要讀的那一份：頁面怎麼排、用什麼顏色、選哪種圖 |
-| `theme.json` | 否 | Power BI 主題檔。由你在 Power BI 匯入，服務不讀它 |
-| `README.md` | 建議要有 | 給之後要改的人：檔案分工、修改規則、修改紀錄。AI 做頁面時不讀它 |
-
-做一份自己的：
+做一份自己的、把既有的規範（例如公司的報表規範）整理進來、之後怎麼改，都寫在那個資料夾的 [`packs\README.md`](../packs/README.md)。最短的做法：
 
 1. 複製 `packs\style.neutral` 整個資料夾，改名成 `style.<你取的名字>`。
-2. 用記事本打開裡面的 `pack.yaml`，改 `id` 和 `name`。`id` 只能有小寫英數字、點、底線與連字號，不能和別份重複，也不能叫 `default`。
-3. 把 `guide.md` 改成你的規格。
-4. 有主題檔就換掉 `theme.json`，並在 Power BI 的「檢視」→「佈景主題」→「瀏覽佈景主題」匯入一次。
-5. 把 `README.md` 改成這一份自己的說明：規則是誰定的、之後怎麼改。
-6. 到儀表板的「客製」分頁按「重新掃描」，新的那一份會出現在清單裡，點它就是選用。不用重新啟動服務。
-
-寫 `guide.md` 的幾個原則：
-
-- 它是寫給 AI 看的，要具體。寫「視覺標題 12 粗體」，不要寫「標題要醒目」。
-- 只寫會影響做法的規則。AI 每次做頁面之前都會讀它，越長越花 token。
-- 需要用到資料夾裡的其他檔案（標誌圖、範本）時，在 `guide.md` 裡寫清楚檔名和什麼時候用。
-
-把既有的風格（例如公司的報表規範）整理成風格文件時，先把內容分成三類：
-
-| 類別 | 是什麼 | 放哪裡 |
-|---|---|---|
-| 規範 | 要 AI 照做的規則：版面、顏色的用法、字級、選哪種圖 | `guide.md` |
-| 主題檔 | 設定值：色票、字型、字級 | `theme.json` |
-| 腳本 | 會執行的東西，例如產生報表檔的程式 | 不放進來。留在原本的工具裡，`guide.md` 寫什麼時候用、去哪裡找 |
-
-之後有人要改這份風格時，照它的 `README.md` 做。`style.neutral\README.md` 是範本，裡面有六條修改規則與檢查步驟，最要緊的三條：
-
-- 顏色與字級要同時改 `guide.md` 和 `theme.json`，兩邊數值一致。
-- 不要改 `id`，選過這一份的報表會找不到它。
-- 改完把 `version` 加一號，在修改紀錄寫下改了什麼、為什麼。
+2. 改 `pack.yaml` 裡的 `id` 與 `name`，把 `guide.md` 改成你的規格。
+3. 到儀表板的「客製」分頁按上方的「重新掃描」，新的那一份會出現在清單裡，點它就是選用。不用重新啟動服務。
 
 其他要知道的：
 
@@ -460,6 +430,8 @@ Save-PbiModel -Expect '銷售總額'                  # 存檔，並確認內容
 
 產出在 `dist\`。它只帶白名單上的檔案，並掃描有沒有金鑰、連線字串、伺服器位址、email 與你的使用者名稱，掃到就不產生 zip。
 
+自己加的風格文件預設不會被帶出去。要連同它一起給，加 `-IncludeStyle`（風格用到的腳本另外加 `-IncludeSkill`），寫法見第 9 節「報表風格」。
+
 **不要直接複製或壓縮這個資料夾。** 裡面有你操作過的模型結構、M 腳本與查詢紀錄（`snapshots\`、`PowerQuery_Scripts\`、`audit\`）。API 金鑰與逐欄設定不在這個資料夾裡，不會被帶出去。
 
 要給對方你調好的通用規則，另外把 `pbibridge_csharp\appsettings.json` 傳給他，裡面沒有金鑰。從舊版升級的檔案可能還留著一行 `ApiKey`，傳之前先刪掉。
@@ -470,7 +442,7 @@ Save-PbiModel -Expect '銷售總額'                  # 存檔，並確認內容
 
 ```
 AI 代理（PowerShell）        你的瀏覽器（儀表板）
-        └──── http://localhost:5500 ────┘      只接受本機連線，每個請求都要金鑰
+        └──── http://localhost:5500 ────┘      只接受本機連線，每個請求都要金鑰（儀表板的由服務帶入）
                       │
         PBI AI Bridge 服務：資料保護在這裡把關
                       │   TOM 改模型的定義 ／ ADOMD 執行查詢
@@ -508,7 +480,7 @@ AI 代理（PowerShell）        你的瀏覽器（儀表板）
 | 「Port 5500 被別的程式占用了」 | 例如 VS Code 的 Live Server。關掉它再試 |
 | 黑窗顯示「服務已經停止」，而不是你關的 | 往上捲看錯誤。改過 `appsettings.json` 的話先檢查逗號與引號 |
 | 載入工具時出現一堆 `Unexpected token` | `.ps1` 被存成沒有 BOM 的檔案。用 VS Code 以「UTF-8 with BOM」重新儲存 |
-| 「已停用指令碼執行」或「未經數位簽署」 | 在工具資料夾執行 `Get-ChildItem .\tools, .\.claude\hooks -Filter *.ps1 \| Unblock-File`。還是不行就執行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`。被公司原則鎖住時請洽 IT |
+| 「已停用指令碼執行」或「未經數位簽署」 | 在工具資料夾執行 `Get-ChildItem .\tools, .\tools\guard, .\.claude\hooks -Filter *.ps1 \| Unblock-File`。還是不行就執行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`。被公司原則鎖住時請洽 IT |
 
 ### 連線與儀表板
 

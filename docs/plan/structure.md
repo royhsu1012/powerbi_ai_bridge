@@ -55,26 +55,26 @@
 
 | 套件 | 現在 | 狀態 | 目標 | 誰用 |
 |---|---|---|---|---|
-| .NET | 8 | **2026-11-10 已停止支援** | .NET 10，支援到 2028-11-14 | 全部 |
-| `Microsoft.AnalysisServices.NetCore.retail.amd64` | 19.82.0 | **已淘汰，不再維護** | `Microsoft.AnalysisServices` 19.120.4 | Desktop 連接器 |
-| `Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64` | 19.82.0 | **已淘汰，不再維護** | `Microsoft.AnalysisServices.AdomdClient` 19.120.4 | Desktop 連接器 |
-| `Microsoft.Identity.Client`（自動帶入） | 4.56.0 | 已知的低風險弱點 GHSA-x674-v45j-fwxw | 換掉上面兩個之後重新檢查 | 間接 |
-| `System.Management` | 8.0.0 | 有新版 | 跟著 .NET 的主版本 | Desktop 連接器 |
+| .NET | 10 | 支援到 2028-11-14。2026-12-18 由已停止支援的 .NET 8 換過來 | | 全部 |
+| `Microsoft.AnalysisServices` | 19.120.4 | 2026-12-18 由已淘汰的 `Microsoft.AnalysisServices.NetCore.retail.amd64` 19.82.0 換過來 | | Desktop 連接器 |
+| `Microsoft.AnalysisServices.AdomdClient` | 19.120.4 | 2026-12-18 由已淘汰的 `Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64` 19.82.0 換過來 | | Desktop 連接器 |
+| `Microsoft.Identity.Client`（自動帶入） | 4.83.3 | 換套件之後跟著升上來。原本的 4.56.0 有已知的低風險弱點 GHSA-x674-v45j-fwxw，新版還有沒有，沒查過 | 查一次 | 間接 |
+| `System.Management` | 10.0.16 | 跟著 .NET 的主版本 | | Desktop 連接器 |
 | `xunit`、`Microsoft.NET.Test.Sdk` | 2.9.2、17.11.1 | xunit 2 已淘汰 | `xunit.v3` | 只有測試 |
 | `ModelContextProtocol` | 未使用 | 官方 C# SDK，2.4.1 | 階段 1 加入 | `src/Surfaces/Mcp/` |
 
 核心專案沒有任何套件，這一點要維持。版本與支援期限是 2026-12-18 從官方頁面與 `dotnet list package` 讀到的，連結在 [upstream-sources.md](upstream-sources.md)。
 
-**順序：先換 .NET 與微軟套件，再開始階段 1。** 階段 1 會加新的專案與套件，先換底層就不用搬兩次。換完要重跑判定表、實機測試與回應比對，因為兩個微軟套件負責所有的讀寫。一起要改的地方：四個 `.csproj`、啟動檔的 SDK 檢查與輸出路徑、`tools/launcher-text.txt`、`check.yml`、打包腳本的檢查、使用說明書的需求與套件清單。
+**.NET 與兩個微軟套件已經在 2026-12-18 換完，離線測試與實機測試都跑過（見 [owner-todo.md](owner-todo.md)）。** 下次再換時一起要改的地方：四個 `.csproj`、啟動檔的 SDK 檢查與輸出路徑、`tools/launcher-text.txt`、`check.yml`、打包腳本的檢查、使用說明書的需求與套件清單。換完要重跑判定表、實機測試與回應比對，因為兩個微軟套件負責所有的讀寫。
 
 ## 要優化的地方
 
 | 項目 | 現況 | 做法 | 階段 |
 |---|---|---|---|
-| 過期的執行環境與套件 | 見上表 | 換成支援中的版本 | 1 之前 |
+| 過期的執行環境與套件 | .NET 與微軟套件已換完，見上表。剩測試用的 xunit 2 | 換成 `xunit.v3` | 1 之前 |
 | 查詢結果與模型結構太長 | PowerShell 端已完成：`Get-PbiMap` 與 `-Text` | MCP 轉接層沿用同一種格式，HTTP 格式不變 | 1 |
-| API 說明手寫 | 773 行，要人工保持一致 | 由操作目錄產生 | 1 |
-| 單檔太長（上限 400 行） | C# 已完成：`DataGuard.cs` 拆成 5 個檔案，`ModelOperations.cs` 拆成 7 個，逐行比對沒有改動。剩下 `tools/PBI-Bridge.ps1` 1,252 行 | 階段 1 之後凍結，不拆 | 完成 |
+| API 說明手寫 | 一個 HTML 檔，要人工保持一致 | 由操作目錄產生 | 1 |
+| 單檔太長（上限 400 行） | C# 已完成：`DataGuard.cs` 拆成 5 個檔案，`ModelOperations.cs` 拆成 7 個，逐行比對沒有改動。剩下 `tools/PBI-Bridge.ps1`（約 1,500 行） | 階段 1 之後凍結，不拆 | 完成 |
 | 儀表板是單一檔案 | `PowerBI_Visualizer.html` 約 2,200 行 | 拆成樣式、程式與文字資源 | 4 |
 | 內部名稱不一致 | 命名空間 `PBIBridgeCSharp`，組件 `PbiBridge.*` | 產品名稱定案後一次改完 | 4 |
 | 兩支 hook 檢查同一組規則 | `.claude/hooks/guard-data-access.ps1` 的 5 條樣式都已在 `tools/guard/policy.txt` | 由使用者決定要不要移除舊的那支。移除後每個指令少啟動一次 PowerShell | 使用者 |

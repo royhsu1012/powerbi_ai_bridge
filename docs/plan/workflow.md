@@ -43,7 +43,7 @@
 
 | 區 | 包含 | 怎麼把關 |
 | --- | --- | --- |
-| 禁止區 | `docs/plan/productization-plan.md`（匯出檔，可以讀）；`%LOCALAPPDATA%\PBI_AI_Bridge\`（金鑰與保護設定，連讀都不行） | 代理動手時被 hook 擋下 |
+| 禁止區 | `docs/plan/productization-plan.md`（匯出檔，只放在維護者的電腦、不進 repo，可以讀）；`%LOCALAPPDATA%\PBI_AI_Bridge\`（金鑰與保護設定，連讀都不行） | 代理動手時被 hook 擋下 |
 | 同意區 | 守門檔案（`tools/guard/`、`.githooks/`、`.github/`、各家代理的設定資料夾）；`docs/decisions/loosening-approvals.md`；在 `.csproj` 新增套件；階段 0 之後加上保護引擎 `src/Core/Guard/` | PR 要有使用者加上的 `consent-approved` 標籤才能合併。有新的提交時標籤會自動撤掉 |
 | 自由區 | 其他全部：連接器、介面、內容包、測試、文件 | 直接修改 |
 
