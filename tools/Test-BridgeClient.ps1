@@ -256,7 +256,7 @@ $unknown    = @($guides | Where-Object { Test-Path -LiteralPath $_ } | ForEach-O
         Where-Object { $commands -notcontains $_ } | ForEach-Object { "$file 的 $_" } })
 Check "文件提到的指令都存在" ($commands.Count -gt 0 -and $unknown.Count -eq 0) "找不到：$($unknown -join '、')"
 $help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').Value
-$unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
+$unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'New-PbiError', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
 Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
 
 # 儀表板（PowerBI_Visualizer.html）。這三件事壞掉的時候沒有任何錯誤訊息：頁面連到外面去（這是管資料外流的工具）、
@@ -432,6 +432,12 @@ Check 'Invoke-PbiApi POST：中文經過 UTF-8 編碼後原樣還原' (
 Check 'Invoke-PbiApi POST：Content-Type 標明 charset=utf-8' ($script:Rest.ContentType -match 'charset=utf-8') ""
 Check 'Invoke-PbiApi：選定目標後帶上 X-PBI-Target' ($script:Rest.Headers['X-PBI-Target'] -eq '55820') ""
 $script:PbiTarget = $null
+# 丟字串的話 PowerShell 會把整段說明印三次（訊息、CategoryInfo、FullyQualifiedErrorId）。403 的說明很長，只該印一次
+function Invoke-RestMethod { throw '連不上服務' }
+$apiError = $null; try { $null = Invoke-PbiApi -Path '/api/schema' } catch { $apiError = $_ }
+Check 'Invoke-PbiApi：錯誤的說明只在訊息裡出現一次，不重複印在錯誤代號與分類上' (
+    $apiError -and "$apiError" -match '^API 錯誤 \(/api/schema\): .*連不上服務' -and
+    $apiError.FullyQualifiedErrorId -eq 'PbiApi' -and "$($apiError.CategoryInfo)" -notmatch '連不上服務') "代號：$($apiError.FullyQualifiedErrorId)"
 Remove-Item function:Invoke-RestMethod
 
 # ── ②-b 把 Invoke-PbiApi 換成記錄用的替身，逐一核對每個函式送出的請求 ──────────
@@ -901,6 +907,23 @@ Check 'Get-PbiMap：受限的欄位有記號，開放的沒有，查不到等級
 Check 'Get-PbiMap：關聯線只標出不尋常的（停用、雙向、不是多對一）' (
     $map.Contains("'訂單'[k] → '客戶''s'[k]`n") -and $map.Contains("'訂單'[d] → '時間'[d]（停用、雙向、Many -> Many）")) $map
 Check 'Get-PbiMap：不輸出 M 腳本與公式' (-not $map.Contains('機密') -and -not $map.Contains('COUNTROWS')) ""
+# 大模型的完整地圖動輒幾萬字元：沒指定表時先給目錄，要哪張再讀哪張
+$savedSchema = $script:Canned['/api/schema']
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(1..40 | ForEach-Object { $n = $_
+    [PSCustomObject]@{ Name = "大表$n"; Columns = @(1..30 | ForEach-Object { [PSCustomObject]@{ Name = "很長的欄位名稱_${n}_$_"; DataType = 'String' } })
+                       Measures = @([PSCustomObject]@{ Name = "量值$n"; Expression = '1' }) } }) }
+$big = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：模型很大時只列每張表的欄位數與量值數，並講怎麼看單一張表' (
+    $big.Length -lt 3000 -and $big.Contains("'大表7'") -and $big.Contains('欄位 30') -and $big.Contains('量值 1') -and
+    $big.Contains('Get-PbiMap -Table') -and -not $big.Contains('很長的欄位名稱_7_1')) "長度 $($big.Length)"
+Check 'Get-PbiMap：模型很大時 -Table 與 -All 照樣印出欄位' (
+    (@(Get-PbiMap -Table '大表7') -join "`n").Contains('[很長的欄位名稱_7_1]') -and (@(Get-PbiMap -All) -join "`n").Contains('[很長的欄位名稱_40_30]')) ""
+$manyText = @(Get-PbiMeasures -Text) -join "`n"
+Check 'Get-PbiMeasures -Text：量值很多時只列名稱，並講怎麼看公式' (
+    $manyText.Contains('共 40 個量值') -and $manyText.Contains('[量值7]') -and $manyText.Contains('-Name') -and -not $manyText.Contains('── ')) "長度 $($manyText.Length)"
+Check 'Get-PbiMeasures -Text：量值很多時 -Name 與 -All 照樣印出公式' (
+    (@(Get-PbiMeasures -Name '量值7' -Text) -join "`n").Contains("── '大表7'[量值7]") -and @(Get-PbiMeasures -Text -All | Where-Object { $_ -like '── *' }).Count -eq 40) ""
+$script:Canned['/api/schema'] = $savedSchema
 $oneTable = @(Get-PbiMap -Table '時*') -join "`n"
 Check 'Get-PbiMap：-Table 只留那張表與接到它的關聯線' ($oneTable.Contains("'時間'") -and $oneTable.Contains("'訂單'[d]") -and -not $oneTable.Contains('[成長率]') -and -not $oneTable.Contains('[k]')) $oneTable
 $script:Canned['/api/protection'].allOpen = $true
@@ -1069,6 +1092,7 @@ Check "指令送出的欄位服務都認得（$senders 個會送資料的指令�
 # 新增函式卻沒在這裡加檢查的話，下面這項會失敗 —— 這份自我檢查才不會隨著時間變成擺設。
 $notOffline = @{
     'Get-PbiRootPath' = '純路徑計算，載入本檔時已經用到'
+    'New-PbiError'    = '由上面 Invoke-PbiApi 的錯誤檢查涵蓋'
     'Get-PbiApiKey'   = '讀真的金鑰檔；自我檢查不碰金鑰'
     'Invoke-PbiApi'   = '已在 ②-a 用真的函式測過'
     'Test-PbiBridge'  = '直接連服務的 /ping，需要服務在跑'

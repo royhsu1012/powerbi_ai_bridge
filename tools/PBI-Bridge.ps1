@@ -55,6 +55,15 @@ function Get-PbiApiKey {
     return $script:PbiApiKey
 }
 
+function New-PbiError {
+    <#
+      丟字串的話，PowerShell 會把整段說明印三次（訊息、CategoryInfo、FullyQualifiedErrorId）。
+      403 的說明有好幾百字，全部進 AI 的對話。丟這個只印一次；catch 裡的 "$_" 還是同一段文字。
+    #>
+    param([string]$Message)
+    New-Object System.Management.Automation.ErrorRecord (New-Object System.Exception $Message), 'PbiApi', ([System.Management.Automation.ErrorCategory]::NotSpecified), $null
+}
+
 function Invoke-PbiApi {
     <#  所有 API 呼叫的統一入口：處理 UTF-8 編碼與錯誤內容讀取 #>
     param(
@@ -102,11 +111,11 @@ function Invoke-PbiApi {
                 return Invoke-PbiApi -Path $Path -Method $Method -Body $Body -TimeoutSec $TimeoutSec -NoRetry
             }
             $script:PbiTargetPath = $null
-            throw "API 錯誤 ($Path): 先前選定的實例已不存在（$saved）。請重新執行 Use-PbiInstance。"
+            throw (New-PbiError "API 錯誤 ($Path): 先前選定的實例已不存在（$saved）。請重新執行 Use-PbiInstance。")
         }
 
-        if ($detail) { throw "API 錯誤 ($Path): $detail" }
-        throw "API 錯誤 ($Path): $($_.Exception.Message)"
+        if ($detail) { throw (New-PbiError "API 錯誤 ($Path): $detail") }
+        throw (New-PbiError "API 錯誤 ($Path): $($_.Exception.Message)")
     }
 }
 
@@ -411,8 +420,11 @@ function Get-PbiMap {
       範例：
         Get-PbiMap                    # 整個模型
         Get-PbiMap -Table 'Fact*'     # 只看這些表，以及接到它們的關聯線
+
+      模型很大（完整地圖超過 12,000 字元）而且沒給 -Table 時，只列每張表有幾欄、幾個量值，
+      要哪張再讀哪張。確定要全部印出才加 -All。
     #>
-    param([string]$Table)
+    param([string]$Table, [switch]$All)
     $prot   = $null
     try { $prot = Invoke-PbiApi -Path "/api/protection" } catch { }
     $schema = Invoke-PbiApi -Path "/api/schema"
@@ -431,9 +443,11 @@ function Get-PbiMap {
 
     $tables = @($schema.Tables | Where-Object { $null -ne $_ -and (-not $Table -or $_.Name -like $Table) })
     if ($tables.Count -eq 0) { "沒有符合的資料表$(if ($Table) { "：$Table（一共有 $(@($schema.Tables).Count) 張）" })"; return }
-    foreach ($t in $tables) {
+    $briefs = New-Object System.Collections.ArrayList
+    $lines  = foreach ($t in $tables) {
         $line = Format-PbiName $t.Name
         if ($t.IsHidden) { $line += ' [隱藏]' }
+        $guarded = 0
         $groups = [ordered]@{}
         foreach ($c in @($t.Columns | Where-Object { $null -ne $_ })) {
             $type = "$($c.DataType)"; if ($types.ContainsKey($type)) { $type = $types[$type] }
@@ -441,14 +455,23 @@ function Get-PbiMap {
             if ($levels.TryGetValue("$($t.Name)`n$($c.Name)", [ref]$lv) -and $marks.ContainsKey($lv)) { $mark = $marks[$lv] }
             if (-not $groups.Contains($type)) { $groups[$type] = New-Object System.Collections.ArrayList }
             [void]$groups[$type].Add((Format-PbiName '' $c.Name) + $mark)
+            if ($mark) { $guarded++ }
         }
         foreach ($g in $groups.Keys) { $line += " | $g $(@($groups[$g]) -join ' ')" }
         $items = @($t.CalculationItems | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
         if ($items.Count -gt 0) { $line += " | 計算項目 $($items -join ' ')" }
         $meas  = @($t.Measures | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
         if ($meas.Count -gt 0)  { $line += " | 量值 $($meas -join ' ')" }
+        [void]$briefs.Add("$(Format-PbiName $t.Name)$(if ($t.IsHidden) { ' [隱藏]' })　欄位 $(@($t.Columns | Where-Object { $null -ne $_ }).Count)$(if ($guarded) { "（受限或查不到 $guarded）" })$(if ($meas.Count) { "　量值 $($meas.Count)" })")
         $line
     }
+    # 大模型的完整地圖動輒幾萬字元。沒指定表時先給目錄，要哪張再讀哪張
+    $size = (@($lines) | Measure-Object -Property Length -Sum).Sum
+    if (-not $Table -and -not $All -and $size -gt 12000) {
+        "模型很大：$($tables.Count) 張表，完整地圖約 $size 字元。這裡只列每張表有幾欄、幾個量值。"
+        "要看欄位：Get-PbiMap -Table <表名，可用 *>。確定要全部印出才加 -All。"
+        $briefs
+    } else { $lines }
 
     $links = @($links | Where-Object { -not $Table -or $_.FromTable -like $Table -or $_.ToTable -like $Table })
     # Power BI 替每個日期欄位自動建一張表，名稱是一長串代碼。寫 DAX 用不到那些名稱，只留下是哪些欄位
@@ -496,11 +519,15 @@ function Get-PbiMeasures {
         Get-PbiMeasures -Name '*營收*' -Text      # 名稱符合的量值，完整公式
         Get-PbiMeasures -TableFilter 量值 -Text
         Get-PbiMeasures | Select-Object Table, Measure, Format
+
+      -Text 沒有指定 -Name 或 -TableFilter、量值又超過 30 個時，只列名稱，要哪個再讀哪個的公式。
+      確定要全部印出才加 -All。
     #>
     param(
         [string]$TableFilter,
         [string]$Name,
-        [switch]$Text
+        [switch]$Text,
+        [switch]$All
     )
     $schema = Get-PbiSchema
     $out = foreach ($t in $schema.Tables) {
@@ -518,6 +545,11 @@ function Get-PbiMeasures {
         }
     }
     if (-not $Text) { return $out }
+    if (-not $Name -and -not $TableFilter -and -not $All -and @($out).Count -gt 30) {
+        "共 $(@($out).Count) 個量值，這裡只列名稱。要看公式：Get-PbiMeasures -Name <名稱，可用 *> -Text。確定要全部印出才加 -All。"
+        foreach ($g in @($out | Group-Object Table)) { "$(Format-PbiName $g.Name)：$(@($g.Group | ForEach-Object { Format-PbiName '' $_.Measure }) -join ' ')" }
+        return
+    }
     $n = 0
     foreach ($m in $out) {
         $n++
