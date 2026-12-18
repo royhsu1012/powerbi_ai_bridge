@@ -627,10 +627,14 @@ function Test-PbiReport {
         $r.warnings | Group-Object kind | Select-Object Count, Name
 
       給 AI 讀請加 -Text：每個問題一行，同一個視覺只寫一次。不加的話清單會被截斷成「...」。
+
+      -Page <頁面名稱或其中幾個字>  多列出那一頁每個視覺的位置與大小，由上到下。
+      確認排版用這個，不用截圖：位置、大小、有沒有重疊或超出頁面都看得出來，而且不到一秒、不帶任何資料。
+        Test-PbiReport -Page 總覽
     #>
-    param([switch]$Text)
+    param([switch]$Text, [string]$Page)
     $r = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
-    if (-not $Text) { return $r }
+    if (-not $Text -and -not $Page) { return $r }
     "$($r.pages) 頁／$($r.visuals) 個視覺：$($r.errorCount) 個錯誤、$($r.warningCount) 個警告（$($r.report)）"
     $sets = @(
         @{ Title = '錯誤（會讓視覺壞掉或變成空白）'; Items = $r.errors; Total = [int]$r.errorCount },
@@ -648,6 +652,17 @@ function Test-PbiReport {
         foreach ($place in $places.Keys) {
             "   $place"
             foreach ($line in $places[$place]) { "      $line" }
+        }
+    }
+    if (-not $Page) { return }
+    $rows = @($r.layout | Where-Object { $_.page -like "*$Page*" })
+    if ($rows.Count -eq 0) { "找不到名稱含「$Page」的頁面，沒有列出版面。"; return }
+    foreach ($group in ($rows | Group-Object page)) {
+        $first = $group.Group[0]
+        "版面「$($group.Name)」$($first.pageW)x$($first.pageH)，$($group.Count) 個視覺（x,y 寬x高，由上到下）："
+        foreach ($v in ($group.Group | Sort-Object y, x)) {
+            $what = if ($v.title) { "$($v.type)「$($v.title)」" } else { [string]$v.type }
+            "   $($v.x),$($v.y) $($v.w)x$($v.h)  $what  $($v.visual)$(if ($v.hidden) { '（隱藏）' })$(if ($v.grouped) { '（群組，座標相對群組）' })"
         }
     }
 }
@@ -700,11 +715,11 @@ function Get-PbiScreenshot {
 
       哪一頁都可以直接截，不用先在 Power BI 切過去：
         Power BI 目前顯示的那一頁   不到 1 秒
-        其他頁                      約 3 秒，只截一張、不比對（輸出會標出來）；之後回頭截目前那一頁要多等幾秒
+        其他頁                      約 3 秒，只截一張、不比對（輸出會標出來）；之後回頭截目前那一頁，頭幾秒它還在重畫
         報表檔剛改過                自動健檢、重新載入，等 Power BI 畫完才交圖（要的那一塊越單純越快；整頁實測十幾秒）
       改完檔案直接截就好，不用另外 Update-PbiReport。
       截的時候 Power BI 的視窗會被放到最上面一下再放回去，不搶焦點，縮到最小會先還原：
-      被蓋住或縮小時它一張要畫好幾秒。-KeepBehind 不動視窗的前後順序。
+      被蓋住或縮小時它一張要畫好幾秒。
 
       服務檢查的是整頁用到的欄位（含篩選條件），不是要截的那一塊：直接放上去的欄位都是「開放」、
       量值與計算資料行只是計數或彙總，才直接截；
@@ -722,13 +737,12 @@ function Get-PbiScreenshot {
         Get-PbiScreenshot -Page 總覽 -Region 0,480,1280,300
     #>
     param([Parameter(Mandatory)][string]$Page, [string]$Visual, [double[]]$Region,
-          [double]$Scale = 1.0, [switch]$AskUser, [switch]$SkipCheck, [switch]$KeepBehind)
+          [double]$Scale = 1.0, [switch]$AskUser, [switch]$SkipCheck)
     $body = @{ Page = $Page; Scale = $Scale }
-    if ($Visual)     { $body['Visual']     = $Visual }
-    if ($Region)     { $body['Region']     = @($Region) }
-    if ($AskUser)    { $body['AskUser']    = $true }
-    if ($KeepBehind) { $body['KeepBehind'] = $true }
-    if ($SkipCheck)  { $body['Checked']    = $true }
+    if ($Visual)    { $body['Visual']  = $Visual }
+    if ($Region)    { $body['Region']  = @($Region) }
+    if ($AskUser)   { $body['AskUser'] = $true }
+    if ($SkipCheck) { $body['Checked'] = $true }
     $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
     if ($r.needsCheck) {
         # 報表檔改過，服務要重新載入才截得到新的版面。壞掉的檔案不該載入，所以先健檢；檔案沒改過不會走到這裡

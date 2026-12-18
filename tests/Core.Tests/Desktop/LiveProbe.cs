@@ -25,7 +25,7 @@ public class LiveProbe {
         string[] part = spec.Split('|');
         int pid = int.Parse(part[0]);
         string page = part[1], other = part[2], file = part[3];
-        string pipe = DesktopBridge.PipeName(pid), key = "probe-" + Guid.NewGuid().ToString("N");
+        string pipe = DesktopBridge.PipeName(pid);
         var log = new StringBuilder();
         var ids = new Dictionary<string, int>();
 
@@ -52,17 +52,13 @@ public class LiveProbe {
             var up = DesktopWindow.Raise(pid);
             try {
                 if (up != null || restored == true) await Task.Delay(250);
-                int budget = DesktopBridge.WaitBudgetMs(key, pageId);
-                var r = await DesktopBridge.CaptureSettledAsync(pipe, pageId, region, 1.0, maxWaitMs: budget);
-                DesktopBridge.SetRestless(key, !r.Settled && r.Frames > 1);
-                DesktopBridge.NoteCaptured(key, pageId);
-                log.AppendLine($"{title}: {sw.ElapsedMilliseconds}ms settled={r.Settled} frames={r.Frames} first={r.FirstFrameMs}ms budget={budget} "
+                var r = await DesktopBridge.CaptureSettledAsync(pipe, pageId, region, 1.0);
+                log.AppendLine($"{title}: {sw.ElapsedMilliseconds}ms settled={r.Settled} frames={r.Frames} "
                              + $"blank={DesktopBridge.LooksBlank(r.Shot.Png)} restored={restored} raised={(up != null)}");
             } catch (OpException ex) { log.AppendLine($"{title}: ERR{ex.StatusCode} after {sw.ElapsedMilliseconds}ms"); }
             finally { DesktopWindow.PutBack(up); }
         }
 
-        log.AppendLine($"minimized={DesktopWindow.IsMinimized(pid)}");
         await Raw("as found", page, 4);
         await Product("page", page);
         await Product("page again", page);
@@ -77,7 +73,6 @@ public class LiveProbe {
         if (part.Length > 4 && part[4] == "min") {
             using (var p = Process.GetProcessById(pid)) ShowWindow(p.MainWindowHandle, ShowMinNoActivate);
             await Task.Delay(1500);
-            log.AppendLine($"minimized={DesktopWindow.IsMinimized(pid)}");
             await Product("page while minimized", page);
             await Product("page again", page);
         }

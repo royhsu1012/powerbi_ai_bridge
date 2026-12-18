@@ -178,6 +178,7 @@ namespace PBIBridgeCSharp {
 
             // 裝飾用的視覺：底板、線條、圖片。它們本來就是拿來疊在別人底下的，不列入重疊檢查
             var decorative = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "shape", "basicShape", "image" };
+            var layout = new List<object>();
             int visualCount = 0;
 
             foreach (var kv in pageDirs.OrderBy(k => {
@@ -309,6 +310,11 @@ namespace PBIBridgeCSharp {
                         if (!isGroup) Warn(pageName, label, "缺少位置", "visual.json 沒有 position");
                         continue;
                     }
+                    // 版面：每個視覺在哪裡、多大。AI 靠這個確認排版，不用截圖
+                    layout.Add(new { Page = pageName, Visual = name, Type = type, Title = title,
+                                     X = Math.Round(Num(pos, "x")), Y = Math.Round(Num(pos, "y")),
+                                     W = Math.Round(Num(pos, "width")), H = Math.Round(Num(pos, "height")),
+                                     PageW = pageW, PageH = pageH, Hidden = hidden, Grouped = grouped || isGroup });
                     if (hidden || grouped || isGroup) continue;      // 群組內的座標是相對群組的，不在這裡判斷
                     double x = Num(pos, "x"), y = Num(pos, "y"), vw = Num(pos, "width"), vh = Num(pos, "height");
                     if (vw < 1 || vh < 1)
@@ -347,6 +353,7 @@ namespace PBIBridgeCSharp {
                 WarningCount = warnings.Count,
                 Errors       = errors.Take(200).ToList(),
                 Warnings     = warnings.Take(200).ToList(),
+                Layout       = layout,
                 Notes = new[] {
                     "Errors 會讓視覺壞掉或變成空白；Warnings 是值得看一眼的版面與設定問題，不一定是錯。",
                     "檢查的是「磁碟上的報表檔案」對「Power BI 記憶體中的模型」。改完檔案、使用者還沒按接受變更之前，畫面上看到的仍是舊版。",

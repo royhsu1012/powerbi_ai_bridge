@@ -27,17 +27,10 @@ namespace PBIBridgeCSharp {
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return IntPtr.Zero; }
         }
 
-        /// <summary>找不到視窗回 null。</summary>
-        public static bool? IsMinimized(int pid) {
-            IntPtr h = Handle(pid);
-            return h == IntPtr.Zero ? null : IsIconic(h);
-        }
-
-        /// <summary>縮到最小就還原。true：原本縮小、已還原；false：本來就沒有縮小；null：找不到視窗，或還原不了。</summary>
+        /// <summary>縮到最小就還原。true：原本縮小、已還原；false：不用還原（或找不到視窗）；null：還原不了。</summary>
         public static async Task<bool?> RestoreAsync(int pid) {
             IntPtr h = Handle(pid);
-            if (h == IntPtr.Zero) return null;
-            if (!IsIconic(h)) return false;
+            if (h == IntPtr.Zero || !IsIconic(h)) return false;
             ShowWindow(h, ShowNoActivate);
             for (int i = 0; i < 15 && IsIconic(h); i++) await Task.Delay(100);
             return IsIconic(h) ? null : true;

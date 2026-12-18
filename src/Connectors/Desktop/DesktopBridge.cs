@@ -107,48 +107,22 @@ namespace PBIBridgeCSharp {
         // ── 重新載入之後（P-032）──────────────────────────────────────────
 
         /// <summary>這個 Power BI 上一次由服務重新載入時，磁碟上的報表是什麼樣子，以及那是什麼時候。</summary>
-        static readonly ConcurrentDictionary<string, (string Stamp, long At, bool Restless)> Loaded = new(StringComparer.OrdinalIgnoreCase);
+        static readonly ConcurrentDictionary<string, (string Stamp, long At)> Loaded = new(StringComparer.OrdinalIgnoreCase);
 
         public static string LoadKey(PbiInstance inst) => $"{inst.PbiPid}|{inst.FilePath}";
 
         /// <summary>剛重新載入過：記下當時磁碟上的報表。stamp 要在重新載入之前算。</summary>
-        public static void Remember(string key, string stamp) => Loaded[key] = (stamp, Environment.TickCount64, false);
-
-        /// <summary>
-        /// 上一次截圖等到上限畫面還在變（頁面上有動畫，或查詢真的很久）：下一次不用再等那麼久。
-        /// 畫完一次或重新載入之後恢復。
-        /// </summary>
-        public static bool IsRestless(string key) => Loaded.TryGetValue(key, out var have) && have.Restless;
-
-        public static void SetRestless(string key, bool restless) {
-            if (Loaded.TryGetValue(key, out var have) && have.Restless != restless) Loaded[key] = (have.Stamp, have.At, restless);
-        }
+        public static void Remember(string key, string stamp) => Loaded[key] = (stamp, Environment.TickCount64);
 
         /// <summary>磁碟上的報表是不是上一次載入的那一份。不是的話，下一次截圖會重新載入。</summary>
         public static bool IsLoaded(string key, string stamp) => Loaded.TryGetValue(key, out var have) && have.Stamp == stamp;
 
-        /// <summary>上一張截的是哪一頁、什麼時候。截過別頁之後，Power BI 會把目前顯示的那一頁重畫一次（實測約 6 秒）。</summary>
-        static readonly ConcurrentDictionary<string, (string Page, long At)> LastShot = new(StringComparer.OrdinalIgnoreCase);
-
-        public static void NoteCaptured(string key, string pageId) => LastShot[key] = (pageId, Environment.TickCount64);
-
-        /// <summary>距離上一次截「別的頁」多久。上一張就是這一頁，或沒有紀錄，回 long.MaxValue。</summary>
-        public static long MsSinceOtherPage(string key, string pageId) =>
-            LastShot.TryGetValue(key, out var have) && !string.Equals(have.Page, pageId, StringComparison.OrdinalIgnoreCase)
-                ? Environment.TickCount64 - have.At : long.MaxValue;
-
-        /// <summary>
-        /// 這一次最多等多久（P-038）。平常 3 秒；服務自己知道 Power BI 正在重畫（剛重新載入，或剛截過別頁）才等到畫完；
-        /// 上一次等到上限還在變的頁面只等一下。
-        /// </summary>
-        public static int WaitBudgetMs(string key, string pageId) =>
-            IsRestless(key) ? 1_500
-            : MsSinceLoad(key) < RecentLoadMs || MsSinceOtherPage(key, pageId) < 10_000 ? 20_000
-            : 3_000;
-
         /// <summary>距離上一次重新載入多久。沒有紀錄回 long.MaxValue。</summary>
         public static long MsSinceLoad(string key) =>
             Loaded.TryGetValue(key, out var have) ? Environment.TickCount64 - have.At : long.MaxValue;
+
+        /// <summary>截圖最多等多久：平常 3 秒；剛重新載入（20 秒內）Power BI 還在重畫，等到畫完。</summary>
+        public static int WaitBudgetMs(string key) => MsSinceLoad(key) < 20_000 ? 20_000 : 3_000;
 
         /// <summary>
         /// 讓畫面上的報表等於磁碟上的那一份，回傳這次有沒有真的重新載入。
@@ -174,50 +148,37 @@ namespace PBIBridgeCSharp {
             return EnsureLoadedAsync(PipeName(inst.PbiPid), LoadKey(inst), stamp).GetAwaiter().GetResult();
         }
 
-        /// <summary>FirstFrameMs：第一張花了多久。Frames 是 1 而且沒有 Settled，代表單張就要好幾秒，只截了一張。</summary>
-        public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs, int Frames, int FirstFrameMs);
-
-        /// <summary>單張超過這個時間，代表要的不是 Power BI 目前顯示的那一頁（實測每張 2.6 到 3 秒）。</summary>
-        public const int SlowFrameMs = 1_000;
-        /// <summary>重新載入之後多久以內，畫面慢是因為還在重畫。</summary>
-        public const int RecentLoadMs = 20_000;
+        /// <summary>Frames 是 1 而且沒有 Settled：只截了一張、沒有比對（不是目前顯示的頁，一張就要兩三秒）。</summary>
+        public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs, int Frames);
 
         /// <summary>
-        /// 等畫面畫完才交出圖，但不能讓使用者等：靜止的畫面要在一秒內交出來。
+        /// 等畫面畫完才交出圖，但不讓人等：和上一張完全相同就交出去，靜止的畫面不到一秒。
         /// 實測（P-036、P-038）：畫完的畫面每一張的位元組都相同，0.15 秒一張；還在畫的時候每一張都不同，
         /// 包括大小已經不變、只剩一個視覺還在轉圈的那幾秒。所以比整張圖一不一樣，不比大小，也不問引擎。
         /// - 只比要的那一塊。頁面別處有一個很慢的視覺時，不用陪它等。
-        /// - 和前兩張其中一張相同就算畫完。視窗被蓋住時畫面會在兩個狀態之間來回，那不是還在畫。
         /// - 剛重新載入時畫面可能還沒開始變：從頭到尾沒變過的圖，要等載入滿 quietMs 才採信。
-        /// - 第一張就超過 slowFrameMs（而且不是剛重新載入）：要的不是目前顯示的頁，每張都這麼慢。只截一張，標出來。
-        /// - 等到 maxWaitMs 還在變，交出最後一張並標出來。
+        /// - 再截一張就會超過 maxWaitMs：交出手上這一張，Settled 是 false。
+        ///   不是目前顯示的頁一張要 2.5 秒上下，所以平常只會截一張。
         /// </summary>
         /// <param name="sinceLoadMs">距離上一次重新載入多久。不知道就不給。</param>
         public static async Task<SettledShot> CaptureSettledAsync(string pipe, string pageId, Region? region, double scale,
-                                                                 long sinceLoadMs = long.MaxValue, int maxWaitMs = 20_000,
-                                                                 int quietMs = 2_000, int pauseMs = 150, int slowFrameMs = SlowFrameMs) {
+                                                                 long sinceLoadMs = long.MaxValue, int maxWaitMs = 3_000,
+                                                                 int quietMs = 2_000, int pauseMs = 150) {
             var clock = Stopwatch.StartNew();
-            byte[]? last = null, before = null;
-            int frames = 0, firstMs = 0;
+            byte[]? last = null;
+            int frames = 0;
             bool changed = false;
             while (true) {
                 long began = clock.ElapsedMilliseconds;
                 var shot = await CaptureAsync(pipe, pageId, region, scale);
+                long frameMs = clock.ElapsedMilliseconds - began;
                 frames++;
-                if (frames == 1) {
-                    firstMs = (int)(clock.ElapsedMilliseconds - began);
-                    if (firstMs >= slowFrameMs && sinceLoadMs >= RecentLoadMs)
-                        return new SettledShot(shot, false, (int)clock.ElapsedMilliseconds, 1, firstMs);
-                }
-                bool sameAsLast = last != null && shot.Png.AsSpan().SequenceEqual(last);
-                bool repeated   = sameAsLast || (before != null && shot.Png.AsSpan().SequenceEqual(before));
-                if (last != null && !sameAsLast) changed = true;
-                bool trusted = changed || sinceLoadMs >= quietMs - clock.ElapsedMilliseconds;
-                bool settled = repeated && trusted;
-                if (settled || clock.ElapsedMilliseconds >= maxWaitMs)
-                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds, frames, firstMs);
-                before = last;
-                last   = shot.Png;
+                bool same = last != null && shot.Png.AsSpan().SequenceEqual(last);
+                if (last != null && !same) changed = true;
+                bool settled = same && (changed || sinceLoadMs >= quietMs - clock.ElapsedMilliseconds);
+                if (settled || clock.ElapsedMilliseconds + pauseMs + frameMs > maxWaitMs)
+                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds, frames);
+                last = shot.Png;
                 await Task.Delay(pauseMs);
             }
         }

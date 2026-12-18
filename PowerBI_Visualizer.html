@@ -683,7 +683,7 @@
                         <div class="badges"><span class="tag get">GET</span></div>
                         <h3>/api/validate-report</h3>
                         <h4>報表健檢（僅 PBIP）</h4>
-                        <p>檢查報表資料夾裡的檔案：JSON 能否解析、引用的欄位與量值在模型裡存不存在、頁面清單是否對得上、視覺是否<span class="hl">超出頁面或互相重疊</span>、互動設定與格式設定有沒有指向不存在的對象。直接改過 <code>visual.json</code> 之後先跑一次；重新載入與截圖的指令會自己先跑。</p>
+                        <p>檢查報表資料夾裡的檔案：JSON 能否解析、引用的欄位與量值在模型裡存不存在、頁面清單是否對得上、視覺是否<span class="hl">超出頁面或互相重疊</span>、互動設定與格式設定有沒有指向不存在的對象。直接改過 <code>visual.json</code> 之後先跑一次；重新載入的指令會自己先跑。<code>Layout</code> 是每個視覺的位置與大小，確認排版讀它就好，不用截圖。</p>
                         <span class="note"><i data-icon="info"></i><span><code>Errors</code> 會讓視覺壞掉或空白；<code>Warnings</code> 是值得看一眼的版面與設定問題。只回傳結構（頁面、視覺類型與標題、欄位名稱、座標），<strong>不回傳篩選條件裡的值</strong>。文字有沒有被擠壓、配色好不好看查不到 —— 那要看畫面。</span></span>
                     </div>
                     <div class="api-card">
@@ -704,7 +704,7 @@
                         <div class="badges"><span class="tag post">POST</span></div>
                         <h3>/api/desktop-screenshot</h3>
                         <h4>擷取報表頁面（僅 PBIP）</h4>
-                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。哪一頁都可以截：目前顯示的那一頁不到 1 秒（只有螢幕上看得到的部分），其他頁約 3 秒。截的時候 Power BI 的視窗會被放到最上面一下再放回去，<code>KeepBehind</code> 不動它。報表檔改過時先回 <code>NeedsCheck</code>，跑過報表健檢再帶 <code>Checked</code> 重送。圖存在暫存資料夾，回傳檔案路徑；<code>Blank</code> 是 true 代表圖幾乎是空白（那一塊不在螢幕上），<code>Settled</code> 是 false 代表畫面還在變，<code>Single</code> 是 true 代表不是目前顯示的頁、只截了一張。</p>
+                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。哪一頁都可以截：目前顯示的那一頁不到 1 秒（只有螢幕上看得到的部分），其他頁約 3 秒。截的時候 Power BI 的視窗會被放到最上面一下再放回去。報表檔改過時先回 <code>NeedsCheck</code>，跑過報表健檢再帶 <code>Checked</code> 重送。圖存在暫存資料夾，回傳檔案路徑；<code>Blank</code> 是 true 代表圖幾乎是空白（那一塊不在螢幕上），<code>Settled</code> 是 false 代表畫面還在變，<code>Single</code> 是 true 代表不是目前顯示的頁、只截了一張。</p>
                         <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：報表檔改過時服務先重新載入，再讀那一頁用到的欄位（含篩選條件；截哪一塊都檢查整頁）。<span class="hl">直接放上去的欄位都是「開放」、量值與計算資料行只是計數或彙總，才直接截</span>；會顯示受限欄位的內容就回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。交出圖之前會等畫面畫完（連續三張完全相同）；等了 30 秒還在變時 <code>Settled</code> 是 <code>false</code>。</span></span>
                     </div>
                     <div class="api-card">

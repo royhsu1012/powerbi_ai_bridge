@@ -552,7 +552,6 @@ Check 'Get-PbiScreenshot：報表檔沒改過就不跑健檢，只呼叫一次' 
     $after.Count -eq 1 -and $after[0].Path -eq '/api/desktop-screenshot' -and -not $after[0].Json.Checked) "呼叫：$(($after | ForEach-Object Path) -join ', ')"
 $script:Canned.Remove('/api/desktop-screenshot')
 $script:Canned.Remove('/api/validate-report')
-Expect-Call Get-PbiScreenshot    '-KeepBehind' { Get-PbiScreenshot -Page 總覽 -KeepBehind } '/api/desktop-screenshot' -Has @{ KeepBehind = $true }
 $script:Canned['/api/desktop-reload'] =[PSCustomObject]@{ message = '已從磁碟重新載入報表（模型沒有動）'; seconds = 0.9 }
 $line = @(Update-PbiReport)
 Check 'Update-PbiReport：成功時只回一行' ($line.Count -eq 1 -and $line[0] -match '重新載入' -and $line[0] -match '0\.9 秒' -and $line[0] -match '報表健檢 0 個錯誤') "輸出：$($line -join ' | ')"
@@ -1014,6 +1013,19 @@ $script:Canned['/api/validate-report'] = [PSCustomObject]@{ report = 'X.Report';
                [PSCustomObject]@{ page = '第 2 頁'; visual = 'card「B」'; kind = 'JSON 格式錯誤'; detail = '第 3 行' })
     warnings = @([PSCustomObject]@{ page = '第 2 頁'; visual = 'card「B」'; kind = '超出頁面'; detail = '右邊超出 12' })
     notes = @('這段說明每次都一樣') }
+$keep = $script:Canned['/api/validate-report']
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ report = 'X.Report'; pages = 2; visuals = 3; errorCount = 0; warningCount = 0; errors = @(); warnings = @()
+    layout = @([PSCustomObject]@{ page = '總覽'; visual = 'bbb'; type = 'barChart'; title = '月趨勢'; x = 16; y = 200; w = 600; h = 300; pageW = 1280; pageH = 720; hidden = $false; grouped = $false },
+               [PSCustomObject]@{ page = '總覽'; visual = 'aaa'; type = 'card'; title = $null; x = 16; y = 70; w = 300; h = 120; pageW = 1280; pageH = 720; hidden = $true; grouped = $false },
+               [PSCustomObject]@{ page = '明細'; visual = 'ccc'; type = 'tableEx'; title = '清單'; x = 0; y = 0; w = 1280; h = 720; pageW = 1280; pageH = 720; hidden = $false; grouped = $false }) }
+$lay = @(Test-PbiReport -Page 總覽)
+Check 'Test-PbiReport：-Page 列出那一頁每個視覺的位置與大小，由上到下，不列別頁' (
+    $lay.Count -eq 4 -and $lay[1] -match '「總覽」1280x720，2 個視覺' -and $lay[2] -match '16,70 300x120\s+card\s+aaa（隱藏）' -and
+    $lay[3] -match '16,200 600x300\s+barChart「月趨勢」\s+bbb' -and ($lay -join ' ') -notmatch 'ccc') "輸出：$($lay -join ' | ')"
+$lay = @(Test-PbiReport -Page 沒有這一頁)
+Check 'Test-PbiReport：-Page 找不到頁面時講明沒有列出版面' ($lay[-1] -match '找不到' -and $lay[-1] -match '沒有這一頁') "輸出：$($lay -join ' | ')"
+Check 'Test-PbiReport：不加 -Text 也不加 -Page 時回傳物件' ((Test-PbiReport).layout.Count -eq 3) ''
+$script:Canned['/api/validate-report'] = $keep
 $rt = @(Test-PbiReport -Text) -join "`n"
 Check 'Test-PbiReport：-Text 列出每一個錯誤與警告，同一個視覺只寫一次，不印固定的說明' (
     $rt.Contains('2 頁／9 個視覺：3 個錯誤、1 個警告') -and $rt.Contains('[年]') -and $rt.Contains('[季]') -and $rt.Contains('第 3 行') -and $rt.Contains('右邊超出 12') -and

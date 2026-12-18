@@ -148,20 +148,18 @@ namespace PBIBridgeCSharp {
                     // 視窗開著的期間檔案可能被改過又重新載入：再對一次指紋
                     if (ReportPages.FieldsIn(page).Fingerprint != usage.Fingerprint) return Changed();
                     // 視窗的狀態決定一張圖要多久（P-038）：縮到最小先還原，再放到最上面讓它真的被畫出來。
-                    // 都不搶焦點，截完放回原本的位置。KeepBehind 是不要動視窗的前後順序
+                    // 都不搶焦點，截完放回原本的位置
                     bool? restored = await DesktopWindow.RestoreAsync(inst.PbiPid);
-                    if (restored == null && DesktopWindow.IsMinimized(inst.PbiPid) == true)
+                    if (restored == null)
                         throw new OpException("❌ Power BI 的視窗縮到最小，還原不了。這時畫一張圖要十秒上下，常常逾時。請使用者把視窗還原再截。", 409);
-                    var raised = req.KeepBehind == true ? null : DesktopWindow.Raise(inst.PbiPid);
+                    var raised = DesktopWindow.Raise(inst.PbiPid);
                     string pipe = DesktopBridge.PipeName(inst.PbiPid), key = DesktopBridge.LoadKey(inst);
                     DesktopBridge.SettledShot settled;
                     try {
                         if (raised != null || restored == true) await Task.Delay(250);
                         settled = await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0,
-                                      sinceLoadMs: DesktopBridge.MsSinceLoad(key), maxWaitMs: DesktopBridge.WaitBudgetMs(key, page.Id));
+                                      sinceLoadMs: DesktopBridge.MsSinceLoad(key), maxWaitMs: DesktopBridge.WaitBudgetMs(key));
                     } finally { DesktopWindow.PutBack(raised); }
-                    DesktopBridge.NoteCaptured(key, page.Id);
-                    DesktopBridge.SetRestless(key, !settled.Settled && settled.Frames > 1);
                     var shot = settled.Shot;
                     var size = DesktopBridge.PngSize(shot.Png);
                     string file = SaveScreenshot(page.Id, shot.Png);
@@ -172,8 +170,8 @@ namespace PBIBridgeCSharp {
                         Region = region == null ? null : new[] { region.X, region.Y, region.Width, region.Height },
                         Bytes = shot.Png.Length, Width = size?.Width, Height = size?.Height, usage.Visuals, Asked = asked,
                         Reloaded = reloaded, settled.Settled, settled.WaitedMs, Blank = DesktopBridge.LooksBlank(shot.Png),
-                        settled.Frames, FrameMs = settled.FirstFrameMs, Restored = restored == true,
-                        // 單張就要好幾秒：要的不是 Power BI 目前顯示的那一頁，只截了一張、沒有比對
+                        Restored = restored == true,
+                        // 只截了一張、沒有比對：不是 Power BI 目前顯示的那一頁，一張就要兩三秒
                         Single = settled.Frames == 1 && !settled.Settled
                     });
                 } catch (OpException ex) {
