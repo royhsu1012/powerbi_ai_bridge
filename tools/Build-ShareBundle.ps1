@@ -3,7 +3,7 @@
 # =============================================================================
 # 用法（在專案根目錄）：
 #   .\tools\Build-ShareBundle.ps1                     # → dist\PBI_AI_Bridge_<yyyyMMdd>.zip
-#   .\tools\Build-ShareBundle.ps1 -IncludeMoxaSkill   # 連同 .claude\skills\moxa-pbi-style（公司內部分享才用）
+#   .\tools\Build-ShareBundle.ps1 -IncludeStyle style.acme   # 連同 packs\ 裡自己加的風格文件（例如公司內部的風格）
 #   .\tools\Build-ShareBundle.ps1 -Version 1.2        # 自訂版本字串
 #   .\tools\Build-ShareBundle.ps1 -SelfTest           # 只測外洩掃描本身有沒有效，不打包
 #
@@ -15,7 +15,7 @@
 #      白名單外、但在工具資料夾裡的檔案會列出來，提醒你有沒有漏掉該分享的
 #   2. 複製完再做一次外洩掃描，命中就中止、刪掉暫存、不產生 zip。
 #      只印「檔名:行號:規則名」，絕不印出命中的內容 —— 掃描本身不該變成外洩管道
-#   3. 防毒相容：只讀專案資料夾裡指定的檔案；遞迴只發生在 docs\、skill 資料夾與 dist\ 的暫存區；
+#   3. 防毒相容：只讀專案資料夾裡指定的檔案；遞迴只發生在 docs\、packs\ 裡要帶走的資料夾與 dist\ 的暫存區；
 #      不啟動任何程式（版本來源直接讀 .git 的檔案，不呼叫 git）
 #
 # 參考另一份 PBI AI Bridge 分支的同名腳本（2026-10-21 版）的做法。
@@ -23,7 +23,7 @@
 
 param(
     [string]$Version = (Get-Date -Format 'yyyyMMdd'),
-    [switch]$IncludeMoxaSkill,
+    [string[]]$IncludeStyle = @(),
     [switch]$SelfTest
 )
 # 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
@@ -47,6 +47,7 @@ $Whitelist = @(
     '.gitattributes'
     'API_Documentation.html'
     'PowerBI_Visualizer.html'
+    'packs\README.md'
     'tools\PBI-Bridge.ps1'
     'tools\Test-DataGuard.ps1'
     'tools\Test-BridgeClient.ps1'
@@ -114,6 +115,7 @@ $Whitelist = @(
     'src\Core\Operations\OpException.cs'
     'src\Core\Operations\QueryProtection.cs'
     'src\Core\Operations\Requests.cs'
+    'src\Core\Packs\StylePacks.cs'
     'pbibridge_csharp\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
     '.claude\settings.json'
     '.claude\hooks\guard-data-access.ps1'
@@ -121,11 +123,14 @@ $Whitelist = @(
     'tools\guard\policy.txt'                        # hook.ps1 的規則；讀不到時它會擋下所有動作
 )
 # 整個資料夾（相對專案根，連同子資料夾）
-$WhitelistDirs = @('docs')
+$WhitelistDirs = @('docs', 'packs\style.neutral')
 # 在上面的資料夾裡、但不能帶走的檔案：只放在維護者的電腦，.gitignore 也排除了它們
 $PrivateFiles = @('docs\plan\productization-plan.md')
-# MOXA 報表風格：同事寫的、含公司內部資訊 —— 只在公司內部分享時明確要求才帶
-if ($IncludeMoxaSkill) { $WhitelistDirs += '.claude\skills\moxa-pbi-style' }
+# 自己加的風格文件（例如公司內部的風格）預設不帶，明確要求才帶。只收 packs\ 底下的資料夾名稱，不收路徑
+foreach ($name in $IncludeStyle) {
+    if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "-IncludeStyle 要給 packs\ 底下的資料夾名稱（例如 style.acme），不是路徑：$name" }
+    if ($WhitelistDirs -notcontains "packs\$name") { $WhitelistDirs += "packs\$name" }
+}
 # 根目錄的啟動檔用萬用字元找：檔名含 emoji，寫成字串常值容易在編碼轉換中損毀
 $BatPattern   = '*.bat'
 $ExpectedBats = 1
@@ -384,7 +389,7 @@ try {
 
     Write-Host ""
     Write-Host "✅ $zip（$([math]::Round((Get-Item -LiteralPath $zip).Length / 1KB)) KB，$($files.Count + 1) 個檔案）" -ForegroundColor Green
-    if ($IncludeMoxaSkill) { Write-Host "   含 MOXA 報表風格 skill：只在公司內部分享" -ForegroundColor Yellow }
+    if ($IncludeStyle.Count -gt 0) { Write-Host "   含自己加的風格文件（$($IncludeStyle -join '、')）：只給該看到的人" -ForegroundColor Yellow }
     if ($missed.Count -gt 0) {
         Write-Host "   以下檔案不在白名單、沒有打包（該分享的話加進本腳本的白名單）：" -ForegroundColor Gray
         $missed | ForEach-Object { Write-Host "     $_" -ForegroundColor Gray }
