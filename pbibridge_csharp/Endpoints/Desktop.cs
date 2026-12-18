@@ -18,14 +18,11 @@ namespace PBIBridgeCSharp {
                     var inst = ResolveInstance(ctx);
                     try {
                         var state = await DesktopBridge.GetStateAsync(DesktopBridge.PipeName(inst.PbiPid));
-                        // EngineBusy：Power BI 的查詢還在跑（畫面還沒畫完）。問不到是 null。
-                        // 加 ?detail=1 多列每個工作階段的數字，核對這個判斷用（P-035）
-                        var engine = EngineActivity.Read(inst.Port);
-                        return Results.Ok(new { Available = true, File = state.FilePath ?? inst.FilePath, inst.Kind, state.HasUnsavedChanges,
-                                                EngineBusy = engine.Busy,
-                                                EngineSessions = ctx.Request.Query.ContainsKey("detail") ? EngineActivity.Describe(engine) : null });
-                    } catch (OpException ex) when (ex.StatusCode == 503) {
-                        return Results.Ok(new { Available = false, File = inst.FilePath, inst.Kind, Reason = ex.Message });
+                        return Results.Ok(new { Available = true, File = state.FilePath ?? inst.FilePath, inst.Kind, state.HasUnsavedChanges });
+                    } catch (OpException ex) when (ex.StatusCode is 503 or DesktopBridge.HostBusyStatus) {
+                        // Blocked：功能有，但 Power BI 現在不接受操作（多半開著對話框，P-037）。和「這台電腦沒有這個功能」分開
+                        return Results.Ok(new { Available = false, Blocked = ex.StatusCode == DesktopBridge.HostBusyStatus,
+                                                File = inst.FilePath, inst.Kind, Reason = ex.Message });
                     }
                 } catch (OpException ex) {
                     return Fail(ex);
@@ -146,15 +143,11 @@ namespace PBIBridgeCSharp {
 
                     // 視窗開著的期間檔案可能被改過又重新載入：再對一次指紋
                     if (ReportPages.FieldsIn(page).Fingerprint != usage.Fingerprint) return Changed();
-                    // 重新載入之後還沒截到過穩定的圖，或引擎還有查詢在跑：等畫面畫完才交出圖（P-032、P-034）
+                    // 等畫面畫完才交出圖：連續三張完全相同（P-036）。上一次等到上限還在變的頁面，這一次少等一點
                     string pipe = DesktopBridge.PipeName(inst.PbiPid), key = DesktopBridge.LoadKey(inst);
-                    Func<bool?> busy = () => EngineActivity.Busy(inst.Port);
-                    bool wait   = !DesktopBridge.IsSettled(key) || busy() == true;
-                    var settled = wait
-                        ? await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0,
-                              minWaitMs: (int)Math.Clamp(1_500 - DesktopBridge.MsSinceLoad(key), 0, 1_500), busy: busy)
-                        : new DesktopBridge.SettledShot(await DesktopBridge.CaptureAsync(pipe, page.Id, region, req.Scale ?? 1.0), true, 0);
-                    if (settled.Settled) DesktopBridge.MarkSettled(key);
+                    var settled = await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0,
+                                      sinceLoadMs: DesktopBridge.MsSinceLoad(key), maxWaitMs: DesktopBridge.IsRestless(key) ? 5_000 : 30_000);
+                    DesktopBridge.SetRestless(key, !settled.Settled);
                     var shot = settled.Shot;
                     var size = DesktopBridge.PngSize(shot.Png);
                     string file = SaveScreenshot(page.Id, shot.Png);

@@ -86,7 +86,6 @@ $Whitelist = @(
     'src\Connectors\Desktop\DerivationLoader.cs'
     'src\Connectors\Desktop\Desktop.csproj'
     'src\Connectors\Desktop\DesktopBridge.cs'
-    'src\Connectors\Desktop\EngineActivity.cs'
     'src\Connectors\Desktop\EngineErrors.cs'
     'src\Connectors\Desktop\InstanceDiscovery.cs'
     'src\Connectors\Desktop\ModelDax.cs'

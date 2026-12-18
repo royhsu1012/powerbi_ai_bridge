@@ -22,6 +22,8 @@ namespace PBIBridgeCSharp {
         const int    ConnectMs    = 2_000;
         const int    MaxFrameBytes = 64 * 1024 * 1024;
         const int    NotReadyStatus = 425;
+        /// <summary>Power BI 的主程式不接受操作：多半是它開著一個對話框（P-037）。</summary>
+        public const int HostBusyStatus = 423;
 
         public const string NotAvailable =
             "❌ 連不上這個 Power BI Desktop 的 Desktop Bridge。可能是版本太舊（要 2026 年 6 月以後）、"
@@ -71,6 +73,7 @@ namespace PBIBridgeCSharp {
         /// <summary>
         /// 擷取一頁（或其中一塊）的 PNG。scale 的範圍是 1.0 到 3.0。
         /// 剛重新載入的頭幾百毫秒 Power BI 會回「還沒準備好」，這裡自己等一下再試，最多等 readyWaitMs。
+        /// 主程式不接受操作時也先等：剛開檔時是暫時的，開著對話框時等不到，等完照實回報。
         /// </summary>
         public static async Task<Snapshot> CaptureAsync(string pipe, string pageId, Region? region, double scale,
                                                         int readyWaitMs = 6_000, int retryMs = 400) {
@@ -82,9 +85,11 @@ namespace PBIBridgeCSharp {
             JsonElement r;
             while (true) {
                 try { r = await CallAsync(pipe, SnapshotMethod, args, 60_000); break; }
-                catch (OpException ex) when (ex.StatusCode == NotReadyStatus) {
-                    if (waited.ElapsedMilliseconds >= readyWaitMs)
+                catch (OpException ex) when (ex.StatusCode is NotReadyStatus or HostBusyStatus) {
+                    if (waited.ElapsedMilliseconds >= readyWaitMs) {
+                        if (ex.StatusCode == HostBusyStatus) throw;
                         throw new OpException("❌ Power BI 的報表畫面一直沒有準備好，沒有截圖。等幾秒再截一次。", 504);
+                    }
                     await Task.Delay(retryMs);
                 }
             }
@@ -102,18 +107,21 @@ namespace PBIBridgeCSharp {
         // ── 重新載入之後（P-032）──────────────────────────────────────────
 
         /// <summary>這個 Power BI 上一次由服務重新載入時，磁碟上的報表是什麼樣子，以及那是什麼時候。</summary>
-        static readonly ConcurrentDictionary<string, (string Stamp, long At, bool Settled)> Loaded = new(StringComparer.OrdinalIgnoreCase);
+        static readonly ConcurrentDictionary<string, (string Stamp, long At, bool Restless)> Loaded = new(StringComparer.OrdinalIgnoreCase);
 
         public static string LoadKey(PbiInstance inst) => $"{inst.PbiPid}|{inst.FilePath}";
 
         /// <summary>剛重新載入過：記下當時磁碟上的報表。stamp 要在重新載入之前算。</summary>
         public static void Remember(string key, string stamp) => Loaded[key] = (stamp, Environment.TickCount64, false);
 
-        /// <summary>上一次重新載入之後，有沒有截到過一張穩定的圖。截到過就不用每次都等。</summary>
-        public static bool IsSettled(string key) => Loaded.TryGetValue(key, out var have) && have.Settled;
+        /// <summary>
+        /// 上一次截圖等到上限畫面還在變（頁面上有動畫，或查詢真的很久）：下一次不用再等那麼久。
+        /// 畫完一次或重新載入之後恢復。
+        /// </summary>
+        public static bool IsRestless(string key) => Loaded.TryGetValue(key, out var have) && have.Restless;
 
-        public static void MarkSettled(string key) {
-            if (Loaded.TryGetValue(key, out var have)) Loaded[key] = (have.Stamp, have.At, true);
+        public static void SetRestless(string key, bool restless) {
+            if (Loaded.TryGetValue(key, out var have) && have.Restless != restless) Loaded[key] = (have.Stamp, have.At, restless);
         }
 
         /// <summary>距離上一次重新載入多久。沒有紀錄回 long.MaxValue。</summary>
@@ -147,32 +155,39 @@ namespace PBIBridgeCSharp {
         public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs);
 
         /// <summary>
-        /// 剛重新載入之後用：等畫面不再變才交出圖。
-        /// 2026-12-18 實測一頁 26 個視覺：載入後 0.6 秒截得到圖但是空白的，接著是半透明的，3.9 秒才畫完。
-        /// 畫完之後連續兩張圖的位元組也不會完全相同，所以比大小：連續兩次的差距都在萬分之三以內才算穩定。
-        /// 大小不變不代表畫完了：一個視覺的查詢還在跑時，它那一塊停著不動（P-034）。
-        /// busy 問的是引擎還有沒有查詢在跑，有就不算穩定；問不到（null）時只看大小。
-        /// 等到 maxWaitMs 還沒穩定，就交出最後一張並標出來。
+        /// 等畫面畫完才交出圖。每一次截圖都這樣確認，不只是剛重新載入的時候。
+        /// 2026-12-18 實測（P-036）：畫完的畫面連續截幾張，位元組完全相同；還在畫的時候每一張都不同，
+        /// 包括大小已經不變、只剩一個視覺還在轉圈的那幾秒。所以比整張圖一不一樣，不比大小，也不問引擎。
+        /// 比的是整個報表區，不是要的那一塊：那一塊可能剛好沒有截到還在轉圈的地方。畫完之後才截要的那一塊。
+        /// 連續三張相同才算畫完。剛重新載入時畫面可能還沒開始變，所以從頭到尾沒變過的圖要等載入滿 quietMs 才採信。
+        /// 等到 maxWaitMs 還在變，就交出最後一張並標出來。
         /// </summary>
+        /// <param name="sinceLoadMs">距離上一次重新載入多久。不知道就不給。</param>
         public static async Task<SettledShot> CaptureSettledAsync(string pipe, string pageId, Region? region, double scale,
-                                                                 int minWaitMs = 1_500, int pollMs = 500, int maxWaitMs = 30_000,
-                                                                 Func<bool?>? busy = null) {
-            var sw = Stopwatch.StartNew();
-            if (minWaitMs > 0) await Task.Delay(minWaitMs);
-            Snapshot? last = null;
-            int calm = 0;
+                                                                 long sinceLoadMs = long.MaxValue, int maxWaitMs = 30_000,
+                                                                 int quietMs = 5_000, int pauseMs = 200) {
+            var clock = Stopwatch.StartNew();
+            byte[]? last = null;
+            int same = 0, frames = 0;
+            bool changed = false;
             while (true) {
-                var shot = await CaptureAsync(pipe, pageId, region, scale);
-                bool working = busy?.Invoke() == true;
-                calm = last != null && !working && SameSize(last.Png.Length, shot.Png.Length) ? calm + 1 : 0;
-                last = shot;
-                if (calm >= 2) return new SettledShot(shot, true, (int)sw.ElapsedMilliseconds);
-                if (sw.ElapsedMilliseconds >= maxWaitMs) return new SettledShot(shot, false, (int)sw.ElapsedMilliseconds);
-                await Task.Delay(pollMs);
+                var view = await CaptureAsync(pipe, pageId, null, scale);
+                frames++;
+                if (last != null) {
+                    if (view.Png.AsSpan().SequenceEqual(last)) same++;
+                    else { same = 0; changed = true; }
+                }
+                last = view.Png;
+                bool trusted = changed || sinceLoadMs >= quietMs - clock.ElapsedMilliseconds;
+                bool settled = same >= 2 && trusted;
+                if (settled || clock.ElapsedMilliseconds >= maxWaitMs) {
+                    var shot = region == null ? view : await CaptureAsync(pipe, pageId, region, scale);
+                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds);
+                }
+                // 兩種間隔輪流用：轉圈的動畫不會每一次都剛好轉回同一格
+                await Task.Delay(frames % 2 == 0 ? pauseMs : pauseMs + 150);
             }
         }
-
-        static bool SameSize(int a, int b) => Math.Abs(a - b) * 3_000L <= Math.Max(a, b);
 
         /// <summary>PNG 的寬與高（像素）。不是 PNG 回 null。</summary>
         public static (int Width, int Height)? PngSize(byte[] png) {
@@ -248,6 +263,13 @@ namespace PBIBridgeCSharp {
             int    code    = err.TryGetProperty("code", out var c) && c.TryGetInt32(out int v) ? v : 0;
             string message = Str(err, "message") ?? "";
             if (message.Length > 300) message = message[..300] + "…";
+            // 開著對話框（錯誤訊息、登入、安裝外掛）時整個主程式不接受操作，等也沒有用（P-037）。
+            // 它的訊息裡也有 not ready，要先判斷
+            string reason = err.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object ? Str(data, "reason") ?? "" : "";
+            if (reason.Equals("HostNotReady", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("Host is not ready", StringComparison.OrdinalIgnoreCase))
+                return new OpException("❌ Power BI 現在不接受操作。多半是它開著一個對話框（錯誤訊息、登入、安裝外掛），"
+                                     + "請使用者到 Power BI 關掉它再試；剛開檔的話等幾秒。不要連續重送。", HostBusyStatus);
             // 剛重新載入的頭幾百毫秒：Report canvas capture metadata is not ready
             if (message.Contains("not ready", StringComparison.OrdinalIgnoreCase))
                 return new OpException("❌ Power BI 的報表畫面還沒準備好（通常是剛重新載入）。", NotReadyStatus);

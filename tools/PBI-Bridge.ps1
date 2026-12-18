@@ -624,11 +624,13 @@ function Get-PbiDesktopState {
     <#
       Power BI Desktop 本身的狀態：開的是哪個檔、有沒有未存檔的變更。
       available 是 false 代表這台電腦連不上 Desktop Bridge：重新載入與截圖要退回請使用者動手。
+      blocked 是 true 代表功能有，但 Power BI 現在不接受操作，多半開著一個對話框：請使用者關掉它。
       給 AI 讀請加 -Text，只回一行。
     #>
     param([switch]$Text)
     $r = Invoke-PbiApi -Path "/api/desktop-state"
     if (-not $Text) { return $r }
+    if ($r.blocked) { return [string]$r.reason }
     if (-not $r.available) { return "Desktop Bridge 連不上：$($r.reason)" }
     $name = if ($r.file) { Split-Path ([string]$r.file) -Leaf } else { '(未命名)' }
     "${name}（$($r.kind)）：$(if ($r.hasUnsavedChanges) { '有未存檔的變更' } else { '沒有未存檔的變更' })"
@@ -665,7 +667,8 @@ function Get-PbiScreenshot {
       要截就只截需要的那一塊，圖越小也越省。看版面用截圖，看數字用 Invoke-Dax。
 
       一個指令做完三件事：報表健檢（有錯誤就停，-SkipCheck 跳過）→ 報表檔改過才從磁碟重新載入 → 截圖。
-      所以改完檔案可以直接截，不用另外 Update-PbiReport。剛載入過會等畫面畫完才截，慢幾秒。
+      所以改完檔案可以直接截，不用另外 Update-PbiReport。每一張都等畫面畫完才交出來
+      （連續三張完全相同），平常多一秒，剛載入過多幾秒到十幾秒。
       服務檢查的是整頁用到的欄位（含篩選條件），不是要截的那一塊：直接放上去的欄位都是「開放」、
       量值與計算資料行只是計數或彙總，才直接截；
       會顯示受限欄位的內容就回 403，換範圍沒有用，照回應的 hint 處理。
@@ -698,7 +701,7 @@ function Get-PbiScreenshot {
     $size  = if ($r.width) { "$($r.width)x$($r.height)，" } else { '' }
     "「$($r.page)」$where，$size$([math]::Round([double]$r.bytes / 1KB)) KB，整頁 $($r.visuals) 個視覺都檢查過$(if ($r.reloaded) { '，先重新載入過' })$(if ($r.asked) { '，使用者已同意' })"
     if ($r.blank) { "⚠ 這張圖幾乎是空白的，不用開。那一塊多半不在螢幕上：只截得到看得到的部分，請使用者把它捲進畫面再截。" }
-    elseif ($r.settled -eq $false) { "⚠ 等了 $([math]::Round([double]$r.waitedMs / 1000)) 秒畫面還在變，圖可能還沒畫完。不對的話再截一次，檔案沒改就不會再重新載入。" }
+    elseif ($r.settled -eq $false) { "⚠ 等了 $([math]::Round([double]$r.waitedMs / 1000)) 秒畫面還在變（有視覺還在載入，或頁面上有動畫），圖可能不完整。過一會兒再截一次。" }
 }
 
 function Get-PbiMQuery {

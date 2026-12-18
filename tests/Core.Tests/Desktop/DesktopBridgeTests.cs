@@ -127,90 +127,118 @@ public class DesktopBridgeTests {
         Assert.Contains("再截一次", ex.Message);
     }
 
-    // 實測的大小變化：半透明的階段慢慢變大，畫完時跳一級，之後只剩很小的跳動（位元組不會完全相同）
+    // ── P-036：畫完了沒有，看連續幾張圖是不是完全相同 ─────────────────────
+    // 2026-12-18 實測：畫完的畫面每一張的位元組都相同；還在畫的時候每一張都不同，
+    // 包括大小已經不變、只剩一個視覺還在轉圈的那幾秒。所以不能比大小
+
+    static string Frame(int bytes, int mark) {
+        var png = new byte[bytes];
+        png[0] = (byte)mark;
+        return "\"result\":{\"payload\":\"" + Convert.ToBase64String(png) + "\",\"pageId\":\"p1\"}";
+    }
+    static bool HasRegion(JsonElement p) => p.GetProperty("args").TryGetProperty("region", out _);
+
     [Fact]
-    public async Task After_a_reload_the_capture_waits_until_the_picture_stops_changing() {
-        int[] sizes = { 160_000, 160_110, 160_300, 207_500, 207_350, 207_290, 207_280, 207_270 };
-        int n = 0;
-        await using var bridge = new FakeBridge((_, _) => Shot(sizes[Math.Min(n++, sizes.Length - 1)]));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 5_000);
+    public async Task Frames_of_the_same_size_that_still_differ_are_not_a_finished_page() {
+        int n = 0;                                   // 前六張大小一樣、內容不同，之後每一張都相同
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, Math.Min(++n, 7)));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(207_280, r.Shot.Png.Length);          // 連續兩次幾乎沒變才算。前面半透明的不會被交出去
+        Assert.Equal(9, bridge.Calls.Count);         // 第 7、8、9 張連續三張相同
+        Assert.Equal(7, r.Shot.Png[0]);
+    }
+
+    [Fact]
+    public async Task Three_identical_frames_in_a_row_are_a_finished_page() {
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, pauseMs: 2);
+        Assert.True(r.Settled);
+        Assert.Equal(3, bridge.Calls.Count);
     }
 
     [Fact]
     public async Task A_picture_that_keeps_changing_is_handed_over_marked_as_not_settled() {
         int n = 0;
-        await using var bridge = new FakeBridge((_, _) => Shot(1_000 + 100 * n++));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 80);
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, ++n % 250));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 80, pauseMs: 2);
         Assert.False(r.Settled);
     }
 
-    // P-034：一個視覺的查詢還在跑時，它那一塊停著不動，圖的大小也不變。要另外問引擎忙不忙
+    // 剛重新載入時畫面還沒開始變：從頭到尾沒變過的圖先不採信
     [Fact]
-    public async Task While_power_bi_is_still_running_queries_the_picture_is_not_called_settled() {
-        int asked = 0;
-        await using var bridge = new FakeBridge((_, _) => Shot(1_000));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 5_000,
-                                                        busy: () => ++asked <= 4);
+    public async Task Right_after_a_reload_a_picture_that_has_not_changed_yet_is_not_trusted() {
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 300, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(6, bridge.Calls.Count);        // 前四張引擎還在忙，之後連續兩次沒變才算
+        Assert.True(r.WaitedMs >= 300, $"只等了 {r.WaitedMs} ms");
+        Assert.True(bridge.Calls.Count > 3);
     }
 
     [Fact]
-    public async Task Queries_that_never_finish_end_in_a_picture_marked_as_not_settled() {
-        await using var bridge = new FakeBridge((_, _) => Shot(1_000));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 80, busy: () => true);
-        Assert.False(r.Settled);
-    }
-
-    [Fact]
-    public async Task When_the_engine_cannot_be_asked_the_size_alone_decides() {
-        await using var bridge = new FakeBridge((_, _) => Shot(1_000));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 5_000, busy: () => null);
+    public async Task Right_after_a_reload_a_picture_that_changed_and_then_stopped_is_trusted() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, Math.Min(++n, 2)));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 60_000, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(3, bridge.Calls.Count);
+        Assert.Equal(4, bridge.Calls.Count);         // 一張舊的，接著三張相同
     }
 
-    // P-035：狀態欄位分不出「連線開著」和「查詢正在跑」，要看最近一次指令的開始與結束時間
-    static readonly DateTime Now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-    static EngineActivity.Session Session(string id, double startedAgo, double? endedAgo) =>
-        new(id, 1, Now.AddSeconds(-startedAgo), endedAgo == null ? null : Now.AddSeconds(-endedAgo.Value), 1);
-    static bool Busy(string? self, params EngineActivity.Session[] sessions) => EngineActivity.AnyOtherRunning(sessions, self);
-
+    // 比的是整個報表區：要的那一塊可能剛好沒有截到還在轉圈的地方。畫完之後才截那一塊，只截一次
     [Fact]
-    public void A_command_that_started_and_has_not_ended_means_the_engine_is_busy() =>
-        Assert.True(Busy("me", Session("me", 0, 5), Session("pbi", 2, 9)));           // 2 秒前開始，上一次結束是 9 秒前
+    public async Task A_region_is_captured_once_after_the_whole_view_has_stopped_changing() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, p) => HasRegion(p) ? Frame(50, 9) : Frame(1_000, Math.Min(++n, 3)));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", new DesktopBridge.Region(0, 0, 100, 50), 1.0, pauseMs: 2);
+        Assert.True(r.Settled);
+        Assert.Equal(50, r.Shot.Png.Length);
+        Assert.Equal(new[] { false, false, false, false, false, true }, bridge.Calls.Select(c => HasRegion(c.Params)).ToArray());
+    }
 
+    // 等到上限還在變的頁面（有動畫，或查詢真的很久）：下一次不要再等那麼久。畫完一次或重新載入之後恢復
     [Fact]
-    public void Commands_that_have_ended_do_not_count() =>
-        Assert.False(Busy("me", Session("me", 0, 5), Session("pbi", 2, 1)));
-
-    [Fact]
-    public void A_session_that_has_looked_active_for_minutes_is_not_a_query_being_drawn() =>
-        Assert.False(Busy("me", Session("me", 0, 5), Session("always-on", 900, null), Session("old", 600, 800)));
-
-    [Fact]
-    public void The_asking_connection_is_not_counted_even_when_it_cannot_be_recognised() =>
-        Assert.False(Busy("someone-else", Session("x", 0, 5), Session("y", 30, 20)));  // 最新開始的那一個就是問這句話的連線
-
-    [Fact]
-    public void No_sessions_at_all_is_not_busy() => Assert.False(Busy("me"));
-
-    // 截過一張穩定的圖之後不用每次都等；重新載入之後要重新等
-    [Fact]
-    public async Task A_settled_page_is_remembered_until_the_next_reload() {
+    public async Task A_page_that_would_not_settle_is_remembered_until_it_settles_or_is_reloaded() {
         await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : Reloaded);
         string key = NewKey();
-        Assert.False(DesktopBridge.IsSettled(key));
         await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1");
-        Assert.False(DesktopBridge.IsSettled(key));
-        DesktopBridge.MarkSettled(key);
-        Assert.True(DesktopBridge.IsSettled(key));
+        Assert.False(DesktopBridge.IsRestless(key));
+        DesktopBridge.SetRestless(key, true);
         await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1");      // 沒有重新載入
-        Assert.True(DesktopBridge.IsSettled(key));
+        Assert.True(DesktopBridge.IsRestless(key));
+        DesktopBridge.SetRestless(key, false);
+        Assert.False(DesktopBridge.IsRestless(key));
+        DesktopBridge.SetRestless(key, true);
         await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s2");      // 重新載入了
-        Assert.False(DesktopBridge.IsSettled(key));
+        Assert.False(DesktopBridge.IsRestless(key));
+    }
+
+    // ── P-037：Power BI 開著對話框時不接受任何操作 ─────────────────────────
+    const string HostBusy = "\"error\":{\"data\":{\"reason\":\"HostNotReady\",\"message\":\"Host is not ready to accept operations\",\"retryable\":true,\"retryAfterMs\":2000},"
+                          + "\"code\":-32502,\"message\":\"Host is not ready to accept operations\"}";
+
+    [Fact]
+    public async Task A_blocked_power_bi_is_not_reported_as_just_reloaded() {
+        await using var bridge = new FakeBridge((_, _) => HostBusy);
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.GetStateAsync(bridge.Pipe));
+        Assert.Equal(423, ex.StatusCode);
+        Assert.Contains("對話框", ex.Message);
+        Assert.DoesNotContain("重新載入", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_capture_waits_a_little_for_a_blocked_power_bi_and_then_says_why() {
+        await using var bridge = new FakeBridge((_, _) => HostBusy);
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0, readyWaitMs: 60, retryMs: 5));
+        Assert.Equal(423, ex.StatusCode);
+        Assert.Contains("對話框", ex.Message);
+        Assert.True(bridge.Calls.Count > 1);
+    }
+
+    [Fact]
+    public async Task A_power_bi_that_was_only_briefly_blocked_is_captured() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => ++n <= 2 ? HostBusy : Frame(10, 1));
+        var shot = await DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0, readyWaitMs: 5_000, retryMs: 5);
+        Assert.Equal(10, shot.Png.Length);
     }
 
     // 每次截圖都重新載入，畫面就每次都要重畫。磁碟上的報表沒變、也沒有未存檔的變更時，畫面就是磁碟上的那一份

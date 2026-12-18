@@ -529,6 +529,10 @@ $script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $true; fil
 Check 'Get-PbiDesktopState -Text：一行講檔名與有沒有未存檔的變更' ((Get-PbiDesktopState -Text) -ceq 'Sample.pbip（PBIP）：有未存檔的變更') "輸出：$(Get-PbiDesktopState -Text)"
 $script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $false; reason = '連不上' }
 Check 'Get-PbiDesktopState -Text：連不上時講原因' ((Get-PbiDesktopState -Text) -match '連不上') ''
+# P-037：Power BI 開著對話框。不要說成連不上，照服務給的說明請使用者關掉
+$script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $false; blocked = $true; reason = '❌ Power BI 現在不接受操作。多半是它開著一個對話框' }
+$state = Get-PbiDesktopState -Text
+Check 'Get-PbiDesktopState：Power BI 開著對話框時照實講，不說成連不上' ($state -match '對話框' -and $state -notmatch '連不上') "輸出：$state"
 $script:Canned.Remove('/api/desktop-state')
 $script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; region = @(0, 480, 1280, 300); bytes = 45000; visuals = 2; asked = $false }
 $shot = @(Get-PbiScreenshot -Page 總覽 -Region 0, 480, 1280, 300)

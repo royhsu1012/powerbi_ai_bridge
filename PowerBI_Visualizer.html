@@ -705,7 +705,7 @@
                         <h3>/api/desktop-screenshot</h3>
                         <h4>擷取報表頁面（僅 PBIP）</h4>
                         <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。只截得到 Power BI 目前顯示的那一頁、螢幕上看得到的部分。圖存在暫存資料夾，回傳檔案路徑；<code>Blank</code> 是 true 代表圖幾乎是空白（那一塊不在螢幕上），<code>Settled</code> 是 false 代表畫面還在變。</p>
-                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：報表檔改過時服務先重新載入（載入後等畫面畫完才截），再讀那一頁用到的欄位（含篩選條件；截哪一塊都檢查整頁）。<span class="hl">直接放上去的欄位都是「開放」、量值與計算資料行只是計數或彙總，才直接截</span>；會顯示受限欄位的內容就回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。</span></span>
+                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：報表檔改過時服務先重新載入，再讀那一頁用到的欄位（含篩選條件；截哪一塊都檢查整頁）。<span class="hl">直接放上去的欄位都是「開放」、量值與計算資料行只是計數或彙總，才直接截</span>；會顯示受限欄位的內容就回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。交出圖之前會等畫面畫完（連續三張完全相同）；等了 30 秒還在變時 <code>Settled</code> 是 <code>false</code>。</span></span>
                     </div>
                     <div class="api-card">
                         <div class="badges"><span class="tag get">GET</span></div>
