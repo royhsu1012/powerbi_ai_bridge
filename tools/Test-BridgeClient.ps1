@@ -533,6 +533,14 @@ $script:Canned.Remove('/api/desktop-state')
 $script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; region = @(0, 480, 1280, 300); bytes = 45000; visuals = 2; asked = $false }
 $shot = @(Get-PbiScreenshot -Page 總覽 -Region 0, 480, 1280, 300)
 Check 'Get-PbiScreenshot：第一行是檔案路徑，第二行是說明' ($shot.Count -eq 2 -and $shot[0] -ceq 'C:\temp\shot.png' -and $shot[1] -match '2 個視覺' -and $shot[1] -match '44 KB') "輸出：$($shot -join ' | ')"
+# P-033：不在螢幕上的範圍是一張空白的圖。直接講，不要讓 AI 把空白的圖讀進對話
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; region = @(0, 1220, 1280, 392); bytes = 1560; width = 976; height = 299; visuals = 2; asked = $false; reloaded = $false; settled = $true; waitedMs = 0; blank = $true }
+$shot = @(Get-PbiScreenshot -Page 總覽 -Region 0, 1220, 1280, 392)
+Check 'Get-PbiScreenshot：空白的圖多一行，講那一塊不在螢幕上' ($shot.Count -eq 3 -and $shot[1] -match '976x299' -and $shot[2] -match '空白' -and $shot[2] -match '不用開') "輸出：$($shot -join ' | ')"
+# P-032：剛重新載入，等到上限畫面還在變
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; asked = $false; reloaded = $true; settled = $false; waitedMs = 15200; blank = $false }
+$shot = @(Get-PbiScreenshot -Page 總覽)
+Check 'Get-PbiScreenshot：畫面還在變時多一行，講再截一次' ($shot.Count -eq 3 -and $shot[1] -match '重新載入' -and $shot[2] -match '15 秒' -and $shot[2] -match '再截一次') "輸出：$($shot -join ' | ')"
 $script:Canned.Remove('/api/desktop-screenshot')
 Expect-Call Get-PbiModelProps    '端點' { Get-PbiModelProps }    '/api/model-props'
 

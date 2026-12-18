@@ -20,6 +20,34 @@ namespace PBIBridgeCSharp {
         public sealed record Usage(List<FieldRef> Fields, int Visuals, List<string> Unreadable, string Fingerprint);
 
         /// <summary>用頁面 ID（資料夾名稱）或顯示名稱找一頁。</summary>
+        /// <summary>
+        /// 整個 .Report 資料夾目前的樣子。截圖之前用它判斷要不要重新載入：和上一次載入時一樣，畫面就是磁碟上的那一份（P-032）。
+        /// definition 底下的檔案算內容：視覺用到哪些欄位只會寫在這裡，改了內容而大小與時間照舊也看得出來。
+        /// 其他檔案（主題、圖片）只算路徑、大小與時間。Power BI 自己的 .pbi 資料夾不算。
+        /// 讀不到時每次回不同的值，等於「當成有變」。
+        /// </summary>
+        public static string FolderStamp(string reportDir) {
+            try {
+                string root = Path.GetFullPath(reportDir).TrimEnd('\\', '/');
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.OrdinalIgnoreCase)) {
+                    string relative = file[(root.Length + 1)..];
+                    if (relative.StartsWith(".pbi" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                    hash.AppendData(Encoding.UTF8.GetBytes(relative.ToUpperInvariant() + "\n"));
+                    if (relative.StartsWith("definition" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) {
+                        hash.AppendData(File.ReadAllBytes(file));
+                    } else {
+                        var info = new FileInfo(file);
+                        hash.AppendData(Encoding.UTF8.GetBytes($"{info.Length}|{info.LastWriteTimeUtc.Ticks}"));
+                    }
+                    hash.AppendData(new byte[] { 0 });
+                }
+                return Convert.ToHexString(hash.GetHashAndReset());
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                return "?" + Guid.NewGuid().ToString("N");
+            }
+        }
+
         public static Page FindPage(string pagesDir, string idOrName) {
             string wanted = (idOrName ?? "").Trim();
             var pages = new List<Page>();

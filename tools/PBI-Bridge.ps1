@@ -664,13 +664,13 @@ function Get-PbiScreenshot {
       截圖會把畫面上的值原樣帶進對話，資料保護遮不到圖裡的內容。先想能不能不截；
       要截就只截需要的那一塊，圖越小也越省。看版面用截圖，看數字用 Invoke-Dax。
 
-      一個指令做完三件事：報表健檢（有錯誤就停，-SkipCheck 跳過）→ 從磁碟重新載入報表 → 截圖。
-      所以改完檔案可以直接截，不用另外 Update-PbiReport。
+      一個指令做完三件事：報表健檢（有錯誤就停，-SkipCheck 跳過）→ 報表檔改過才從磁碟重新載入 → 截圖。
+      所以改完檔案可以直接截，不用另外 Update-PbiReport。剛載入過會等畫面畫完才截，慢幾秒。
       服務檢查的是整頁用到的欄位（含篩選條件），不是要截的那一塊：直接放上去的欄位都是「開放」、
       量值與計算資料行只是計數或彙總，才直接截；
       會顯示受限欄位的內容就回 403，換範圍沒有用，照回應的 hint 處理。
-      只截得到 Power BI 目前顯示的那一頁，而且範圍要在螢幕上看得到，不然裁到的是別的地方：
-      拿到圖先確認是不是要的那一塊。
+      只截得到 Power BI 目前顯示的那一頁，而且只有螢幕上看得到的部分：不在畫面上的範圍是一張空白的圖
+      （輸出會標出來，不用開）；不給範圍時拿到整個報表區，含右邊的篩選窗格。拿到圖先確認是不是要的那一塊。
 
       -Page    頁面的顯示名稱或 ID
       -Visual  只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
@@ -694,8 +694,11 @@ function Get-PbiScreenshot {
     if ($AskUser) { $body['AskUser'] = $true }
     $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
     "$($r.file)"
-    $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '整頁' }
-    "「$($r.page)」$where，整頁 $($r.visuals) 個視覺都檢查過，$([math]::Round([double]$r.bytes / 1KB)) KB$(if ($r.asked) { '，使用者已同意' })"
+    $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '目前看得到的報表區（含篩選窗格）' }
+    $size  = if ($r.width) { "$($r.width)x$($r.height)，" } else { '' }
+    "「$($r.page)」$where，$size$([math]::Round([double]$r.bytes / 1KB)) KB，整頁 $($r.visuals) 個視覺都檢查過$(if ($r.reloaded) { '，先重新載入過' })$(if ($r.asked) { '，使用者已同意' })"
+    if ($r.blank) { "⚠ 這張圖幾乎是空白的，不用開。那一塊多半不在螢幕上：只截得到看得到的部分，請使用者把它捲進畫面再截。" }
+    elseif ($r.settled -eq $false) { "⚠ 等了 $([math]::Round([double]$r.waitedMs / 1000)) 秒畫面還在變，圖可能還沒畫完。不對的話再截一次，檔案沒改就不會再重新載入。" }
 }
 
 function Get-PbiMQuery {

@@ -103,6 +103,108 @@ public class DesktopBridgeTests {
         Assert.False(args.TryGetProperty("region", out _));                               // 沒指定就是整頁
     }
 
+    // ── P-032：重新載入之後畫面要幾秒才畫完 ─────────────────────────────
+
+    static string Shot(int bytes) => "\"result\":{\"payload\":\"" + Convert.ToBase64String(new byte[bytes]) + "\",\"pageId\":\"p1\"}";
+    const string NotReady = "\"error\":{\"code\":-32603,\"message\":\"Report canvas capture metadata is not ready. Clip=40,728\"}";
+    const string Reloaded = "\"result\":{\"success\":true}";
+    static string NewKey() => "k-" + Guid.NewGuid().ToString("N");
+
+    [Fact]
+    public async Task A_capture_is_retried_while_the_canvas_is_not_ready() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => ++n <= 2 ? NotReady : Shot(10));
+        var shot = await DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0, readyWaitMs: 5_000, retryMs: 5);
+        Assert.Equal(10, shot.Png.Length);
+        Assert.Equal(3, bridge.Calls.Count);
+    }
+
+    [Fact]
+    public async Task A_canvas_that_never_gets_ready_is_an_error_that_says_to_wait() {
+        await using var bridge = new FakeBridge((_, _) => NotReady);
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0, readyWaitMs: 60, retryMs: 5));
+        Assert.Equal(504, ex.StatusCode);
+        Assert.Contains("再截一次", ex.Message);
+    }
+
+    // 實測的大小變化：半透明的階段慢慢變大，畫完時跳一級，之後只剩很小的跳動（位元組不會完全相同）
+    [Fact]
+    public async Task After_a_reload_the_capture_waits_until_the_picture_stops_changing() {
+        int[] sizes = { 160_000, 160_110, 160_300, 207_500, 207_350, 207_290, 207_280, 207_270 };
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => Shot(sizes[Math.Min(n++, sizes.Length - 1)]));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 5_000);
+        Assert.True(r.Settled);
+        Assert.Equal(207_280, r.Shot.Png.Length);          // 連續兩次幾乎沒變才算。前面半透明的不會被交出去
+    }
+
+    [Fact]
+    public async Task A_picture_that_keeps_changing_is_handed_over_marked_as_not_settled() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => Shot(1_000 + 100 * n++));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 80);
+        Assert.False(r.Settled);
+    }
+
+    // 每次截圖都重新載入，畫面就每次都要重畫。磁碟上的報表沒變、也沒有未存檔的變更時，畫面就是磁碟上的那一份
+    [Fact]
+    public async Task The_report_is_not_reloaded_again_while_the_files_stay_the_same() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : Reloaded);
+        string key = NewKey();
+        Assert.True(await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "stamp-1"));
+        Assert.False(await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "stamp-1"));
+        Assert.True(await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "stamp-2"));      // 檔案變了
+        Assert.Equal(2, bridge.Calls.Count(c => c.Method == DesktopBridge.ReloadMethod));
+        Assert.True(DesktopBridge.MsSinceLoad(key) < 5_000);
+        Assert.Equal(long.MaxValue, DesktopBridge.MsSinceLoad(NewKey()));
+    }
+
+    [Fact]
+    public async Task Unsaved_changes_still_stop_a_capture_when_no_reload_is_needed() {
+        bool unsaved = false;
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? (unsaved ? Unsaved : Saved) : Reloaded);
+        string key = NewKey();
+        await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s");
+        unsaved = true;
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s"));
+        Assert.Equal(409, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_failed_reload_is_not_remembered_as_loaded() {
+        bool fail = true;
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : fail ? "\"result\":{\"success\":false}" : Reloaded);
+        string key = NewKey();
+        await Assert.ThrowsAsync<OpException>(() => DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s"));
+        fail = false;
+        Assert.True(await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s"));
+    }
+
+    // ── P-033：不在螢幕上的範圍是一張空白的圖 ───────────────────────────
+
+    static byte[] Png(int width, int height, int totalBytes) {
+        var b = new byte[totalBytes];
+        new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(b, 0);
+        for (int i = 0; i < 4; i++) { b[16 + i] = (byte)(width >> (24 - 8 * i)); b[20 + i] = (byte)(height >> (24 - 8 * i)); }
+        return b;
+    }
+
+    [Theory]
+    [InlineData(976, 299, 1_560, true)]       // 實測：不在螢幕上的範圍
+    [InlineData(976, 229, 54_800, false)]     // 實測：畫面內的範圍
+    [InlineData(40, 30, 300, false)]          // 很小的圖本來就小
+    public void A_nearly_empty_image_is_flagged(int width, int height, int bytes, bool blank) {
+        byte[] png = Png(width, height, bytes);
+        Assert.Equal((width, height), DesktopBridge.PngSize(png));
+        Assert.Equal(blank, DesktopBridge.LooksBlank(png));
+    }
+
+    [Fact]
+    public void Something_that_is_not_a_png_is_not_called_blank() {
+        Assert.Null(DesktopBridge.PngSize(new byte[] { 1, 2, 3 }));
+        Assert.False(DesktopBridge.LooksBlank(new byte[] { 1, 2, 3 }));
+    }
+
     [Fact]
     public async Task A_missing_pipe_says_the_bridge_is_not_available() {
         var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.GetStateAsync("pbi-test-nobody-" + Guid.NewGuid().ToString("N")));

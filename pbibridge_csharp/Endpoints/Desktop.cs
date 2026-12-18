@@ -36,8 +36,12 @@ namespace PBIBridgeCSharp {
                     if (inst.Kind != "PBIP")
                         throw new OpException($"❌ 只有 PBIP 專案能從磁碟重新載入。目前開啟的是 {inst.Kind}。");
                     bool model = req.ReloadModel == true;
+                    // 記下載入當時磁碟上的報表：接下來截圖時，檔案沒再變就不用重新載入一次（P-032）
+                    string? stamp = null;
+                    try { stamp = ReportPages.FolderStamp(Path.Combine(ReportPagesDir(inst), "..", "..")); } catch (OpException) { }
                     var sw = Stopwatch.StartNew();
                     await Task.Run(() => DesktopBridge.Reload(inst, model));
+                    if (stamp != null) DesktopBridge.Remember(DesktopBridge.LoadKey(inst), stamp);
                     Console.WriteLine($"\n[{DateTime.Now:HH:mm:ss}] 🔄 從磁碟重新載入{(model ? "（含模型）" : "（只有報表）")}  ({inst.FileName ?? "(未命名)"} :{inst.Port})");
                     return Results.Ok(new {
                         Reloaded = true, Model = model, File = inst.FileName, Seconds = Math.Round(sw.Elapsed.TotalSeconds, 1),
@@ -60,7 +64,8 @@ namespace PBIBridgeCSharp {
                         return Results.BadRequest("❌ Region 要四個數字：x、y、寬、高（PBIR 的頁面座標），寬與高要大於 0");
 
                     var inst   = ResolveInstance(ctx);
-                    var page   = ReportPages.FindPage(ReportPagesDir(inst), req.Page);
+                    string pagesDir = ReportPagesDir(inst);
+                    var page   = ReportPages.FindPage(pagesDir, req.Page);
                     var region = req.Visual != null ? ReportPages.VisualRegion(page, req.Visual)
                                : req.Region != null ? new DesktopBridge.Region(req.Region[0], req.Region[1], req.Region[2], req.Region[3])
                                : null;
@@ -68,11 +73,13 @@ namespace PBIBridgeCSharp {
                                 + (req.Visual != null ? $"的視覺 {Quoted(req.Visual)}"
                                  : region != null ? $"的一塊（x {region.X:0}、y {region.Y:0}、寬 {region.Width:0}、高 {region.Height:0}）" : "整頁");
 
-                    // 截到的是 Power BI 記憶體裡的版面，檢查讀的是磁碟上的檔案。先重新載入，兩邊才是同一份。
-                    // 重新載入前後檔案的指紋要一樣，不然檢查的就不是截到的那一份。有未存檔的變更會在這裡被拒絕。
+                    // 截到的是 Power BI 記憶體裡的版面，檢查讀的是磁碟上的檔案，兩邊要是同一份。
+                    // 磁碟上的報表和上一次載入時不一樣才重新載入：每次都載入，畫面每次都要幾秒才畫完（P-032）。
+                    // 前後檔案的指紋要一樣，不然檢查的就不是截到的那一份。有未存檔的變更會在這裡被拒絕。
                     // 檢查的永遠是整頁，不是要截的那一塊：Power BI 照螢幕上的位置裁圖，會裁到別的地方（P-031）。
-                    string seen = ReportPages.FieldsIn(page).Fingerprint;
-                    await Task.Run(() => DesktopBridge.Reload(inst, reloadModel: false));
+                    string seen  = ReportPages.FieldsIn(page).Fingerprint;
+                    string stamp = ReportPages.FolderStamp(Path.Combine(pagesDir, "..", ".."));
+                    bool reloaded = await Task.Run(() => DesktopBridge.EnsureLoaded(inst, stamp));
                     var usage = ReportPages.FieldsIn(page);
                     IResult Changed() => Results.Json("❌ 沒有截圖：檢查的時候這一頁的報表檔被改了，檢查到的不是畫面上的那一份。改完再截一次。", statusCode: 409);
                     if (usage.Fingerprint != seen) return Changed();
@@ -134,14 +141,22 @@ namespace PBIBridgeCSharp {
 
                     // 視窗開著的期間檔案可能被改過又重新載入：再對一次指紋
                     if (ReportPages.FieldsIn(page).Fingerprint != usage.Fingerprint) return Changed();
-                    var shot = await DesktopBridge.CaptureAsync(DesktopBridge.PipeName(inst.PbiPid), page.Id, region, req.Scale ?? 1.0);
+                    // 剛重新載入過（這一次，或前一個 Update-PbiReport）：等畫面不再變才交出圖
+                    string pipe  = DesktopBridge.PipeName(inst.PbiPid);
+                    long   since = DesktopBridge.MsSinceLoad(DesktopBridge.LoadKey(inst));
+                    var settled  = since < 20_000
+                        ? await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0, minWaitMs: (int)Math.Max(0, 1_500 - since))
+                        : new DesktopBridge.SettledShot(await DesktopBridge.CaptureAsync(pipe, page.Id, region, req.Scale ?? 1.0), true, 0);
+                    var shot = settled.Shot;
+                    var size = DesktopBridge.PngSize(shot.Png);
                     string file = SaveScreenshot(page.Id, shot.Png);
                     DataGuard.Audit("SNAPSHOT", $"{what}（{usage.Visuals} 個視覺、{usage.Fields.Count} 個欄位{(asked ? "，使用者同意" : "")}）", probe, 0, inst.FileName);
                     Console.WriteLine($"\n[{DateTime.Now:HH:mm:ss}] 📷 截圖 {what}{(asked ? "（使用者同意）" : "")}  ({inst.FileName ?? "(未命名)"} :{inst.Port})");
                     return Results.Ok(new {
                         File = file, Page = page.Name, PageId = page.Id,
                         Region = region == null ? null : new[] { region.X, region.Y, region.Width, region.Height },
-                        Bytes = shot.Png.Length, usage.Visuals, Asked = asked
+                        Bytes = shot.Png.Length, Width = size?.Width, Height = size?.Height, usage.Visuals, Asked = asked,
+                        Reloaded = reloaded, settled.Settled, settled.WaitedMs, Blank = DesktopBridge.LooksBlank(shot.Png)
                     });
                 } catch (OpException ex) {
                     return Fail(ex);
