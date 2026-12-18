@@ -81,12 +81,22 @@ public class DesktopBridgeTests {
         Assert.Equal(200, args.GetProperty("region").GetProperty("height").GetDouble());
     }
 
+    // 2026-12-18 實測：只有 Power BI 目前顯示的那一頁截得到。回來的圖不是要的那一頁時，不能交出去
+    [Theory]
+    [InlineData("\"result\":{\"payload\":\"AAAA\",\"pageId\":\"p2\",\"pageDisplayName\":\"Detail\"}")]
+    [InlineData("\"result\":{\"payload\":\"AAAA\"}")]
+    public async Task A_capture_that_is_not_the_requested_page_is_not_handed_over(string reply) {
+        await using var bridge = new FakeBridge((_, _) => reply);
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0));
+        Assert.Equal(502, ex.StatusCode);
+    }
+
     [Theory]
     [InlineData(0.2, 1.0)]
     [InlineData(2.0, 2.0)]
     [InlineData(9.0, 3.0)]
     public async Task Scale_is_kept_inside_the_range_the_bridge_accepts(double asked, double sent) {
-        await using var bridge = new FakeBridge((_, _) => "\"result\":{\"payload\":\"AAAA\"}");
+        await using var bridge = new FakeBridge((_, _) => "\"result\":{\"payload\":\"AAAA\",\"pageId\":\"p1\"}");
         await DesktopBridge.CaptureAsync(bridge.Pipe, "p1", region: null, scale: asked);
         var args = Assert.Single(bridge.Calls).Params.GetProperty("args");
         Assert.Equal(sent, args.GetProperty("scale").GetDouble());

@@ -74,6 +74,9 @@ namespace PBIBridgeCSharp {
             var r = await CallAsync(pipe, SnapshotMethod, args, 60_000);
             string? payload = Str(r, "payload");
             if (string.IsNullOrEmpty(payload)) throw new OpException("❌ Power BI 沒有回傳圖。", 502);
+            // 只有 Power BI 目前顯示的那一頁截得到。回來的不是要的那一頁，或沒說是哪一頁，就不交出去
+            if (!string.Equals(Str(r, "pageId"), pageId, StringComparison.OrdinalIgnoreCase))
+                throw new OpException("❌ Power BI 回傳的不是要的那一頁，圖沒有交出去。請使用者在 Power BI 點一下那一頁再試。", 502);
             byte[] png;
             try { png = Convert.FromBase64String(payload); }
             catch (FormatException) { throw new OpException("❌ Power BI 回傳的圖解不開。", 502); }

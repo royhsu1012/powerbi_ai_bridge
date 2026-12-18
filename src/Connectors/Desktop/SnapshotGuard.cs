@@ -45,7 +45,7 @@ namespace PBIBridgeCSharp {
             if (!DataGuard.Enabled) return new Verdict(true, false, null, new());
             if (usage.Unreadable.Count > 0)
                 return new Verdict(false, false,
-                    $"這一塊有 {usage.Unreadable.Count} 個視覺的檔案讀不懂（{string.Join("、", usage.Unreadable.Take(5))}），"
+                    $"這一頁有 {usage.Unreadable.Count} 個檔案讀不懂（{string.Join("、", usage.Unreadable.Take(5))}），"
                   + "沒辦法知道它用到哪些欄位。沒看到的東西不能當成沒問題。先跑 Test-PbiReport 修好。", new());
             if (usage.Fields.Count == 0) return new Verdict(true, false, null, new());
 
@@ -56,17 +56,17 @@ namespace PBIBridgeCSharp {
             var model = DerivationLoader.LoadDerivations(conn);
             if (model.LoadFailed)
                 return new Verdict(false, false,
-                    $"讀不到模型的定義（$SYSTEM.{model.LoadProblem}），沒辦法檢查這一塊用到的量值裡有沒有受限欄位。通常再試一次就好。", new());
+                    $"讀不到模型的定義（$SYSTEM.{model.LoadProblem}），沒辦法檢查這一頁用到的量值裡有沒有受限欄位。通常再試一次就好。", new());
             var settings = protection(inst, model);
             if (settings.Problem != null) return new Verdict(false, false, settings.Problem, new());
 
             var policy     = new DataGuard.Policy(settings.Levels, model, settings.AllOpen);
             var restricted = Restricted(usage.Fields, model, policy, out bool incomplete);
             if (incomplete)
-                return new Verdict(false, false, "這一塊用到的量值定義多到無法完整檢查。請縮小範圍，只截一個視覺。", new());
+                return new Verdict(false, false, "這一頁用到的量值定義多到無法完整檢查，不能截圖。請使用者自己截圖給你。", new());
             if (restricted.Count == 0) return new Verdict(true, false, null, restricted);
 
-            var why = new StringBuilder($"這一塊的視覺用到 {restricted.Count} 個受限欄位（含量值裡面用到的）。");
+            var why = new StringBuilder($"這一頁用到 {restricted.Count} 個受限欄位（含量值與篩選條件裡用到的）。圖是照螢幕上的位置裁的，裁到的不一定是指定的那一塊，所以截哪一塊都檢查整頁。");
             why.Append("截圖會把畫面上的值原樣交給 AI，資料保護沒辦法遮蔽圖裡的內容。");
             return new Verdict(false, true, why.ToString(), restricted);
         }

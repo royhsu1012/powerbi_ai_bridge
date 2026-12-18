@@ -50,7 +50,7 @@ namespace PBIBridgeCSharp {
                 }
             });
 
-            // 擷取一頁或其中一塊。圖會原樣交給 AI，所以先過 SnapshotGuard。
+            // 擷取一頁或其中一塊。圖會原樣交給 AI，所以先過 SnapshotGuard；檢查的範圍一律是整頁。
             app.MapPost("/api/desktop-screenshot", async (DesktopScreenshotRequest req, HttpContext ctx) => {
                 const int MaxDialogMentions = 12;
                 try {
@@ -70,9 +70,10 @@ namespace PBIBridgeCSharp {
 
                     // 截到的是 Power BI 記憶體裡的版面，檢查讀的是磁碟上的檔案。先重新載入，兩邊才是同一份。
                     // 重新載入前後檔案的指紋要一樣，不然檢查的就不是截到的那一份。有未存檔的變更會在這裡被拒絕。
-                    string seen = ReportPages.FieldsIn(page, region).Fingerprint;
+                    // 檢查的永遠是整頁，不是要截的那一塊：Power BI 照螢幕上的位置裁圖，會裁到別的地方（P-031）。
+                    string seen = ReportPages.FieldsIn(page).Fingerprint;
                     await Task.Run(() => DesktopBridge.Reload(inst, reloadModel: false));
-                    var usage = ReportPages.FieldsIn(page, region);
+                    var usage = ReportPages.FieldsIn(page);
                     IResult Changed() => Results.Json("❌ 沒有截圖：檢查的時候這一頁的報表檔被改了，檢查到的不是畫面上的那一份。改完再截一次。", statusCode: 409);
                     if (usage.Fingerprint != seen) return Changed();
 
@@ -92,22 +93,23 @@ namespace PBIBridgeCSharp {
                                 Restricted = verdict.Restricted,
                                 CanAskUser = canAsk,
                                 Hint       = canAsk
-                                    ? "先縮小範圍：用 -Visual 只截沒有用到這些欄位的視覺。真的要看這一塊時，先向使用者說明要看哪一頁、為什麼，"
-                                    + "再加 -AskUser 重送，由他在確認視窗決定。"
-                                    : verdict.CanAsk ? "用 -Visual 只截一個視覺，受限欄位少到列得完才能詢問。" : "這個狀況不能用單次同意放行。"
+                                    ? "換一個範圍沒有用：這一頁只要用到受限欄位，截哪一塊都要使用者同意。只是要看數字就改用查詢。真的要看畫面時，"
+                                    + "先向使用者說明要看哪一頁、為什麼，再加 -AskUser 重送，由他在確認視窗決定。"
+                                    : verdict.CanAsk ? "這一頁用到的受限欄位多到確認視窗列不完，不能截圖。請使用者自己截圖給你。" : "這個狀況不能用單次同意放行。"
                             }, statusCode: 403);
                         }
 
                         var text = new System.Text.StringBuilder();
-                        text.AppendLine("AI 想看一張報表的截圖，那一塊用到受限欄位。要讓它看這一次嗎？");
+                        text.AppendLine("AI 想看一張報表的截圖，那一頁用到受限欄位。要讓它看這一次嗎？");
                         text.AppendLine();
                         text.AppendLine($"報表：{OneLine(inst.FileName ?? "未命名的報表", 80)}");
                         text.AppendLine($"範圍：{what}");
                         text.AppendLine();
-                        text.AppendLine("用到的受限欄位（含量值裡面用到的）：");
+                        text.AppendLine("這一頁用到的受限欄位（含量值與篩選條件裡用到的）：");
                         foreach (var m in verdict.Restricted) text.AppendLine("  • " + OneLine(m, 120));
                         text.AppendLine();
                         text.AppendLine("按「是」之後，這張圖會原樣交給 AI —— 圖上看得到的值都不會遮蔽，內容會離開這台電腦。");
+                        text.AppendLine("圖是照螢幕上的位置裁的，可能帶到這一頁的其他部分。");
                         text.AppendLine("只放行這一張、這一次；保護設定不會改變。");
                         text.AppendLine();
                         text.AppendLine("是你請 AI 看這個畫面，而且你願意讓它看到這些內容 → 按「是」。");
@@ -131,7 +133,7 @@ namespace PBIBridgeCSharp {
                     }
 
                     // 視窗開著的期間檔案可能被改過又重新載入：再對一次指紋
-                    if (ReportPages.FieldsIn(page, region).Fingerprint != usage.Fingerprint) return Changed();
+                    if (ReportPages.FieldsIn(page).Fingerprint != usage.Fingerprint) return Changed();
                     var shot = await DesktopBridge.CaptureAsync(DesktopBridge.PipeName(inst.PbiPid), page.Id, region, req.Scale ?? 1.0);
                     string file = SaveScreenshot(page.Id, shot.Png);
                     DataGuard.Audit("SNAPSHOT", $"{what}（{usage.Visuals} 個視覺、{usage.Fields.Count} 個欄位{(asked ? "，使用者同意" : "")}）", probe, 0, inst.FileName);

@@ -83,7 +83,7 @@ public class SnapshotGuardTests : IDisposable {
         var page = NewPage();
         AddVisual(page, "v1", 0, "{\"query\":{\"queryState\":{\"Category\":{\"projections\":[{\"field\":" + ColumnGrp + "}]},"
             + "\"Y\":{\"projections\":[{\"field\":" + MeasureM + "},{\"field\":{\"Aggregation\":{\"Expression\":" + ColumnPid + ",\"Function\":0}}}]}}}}");
-        var usage = ReportPages.FieldsIn(page, null);
+        var usage = ReportPages.FieldsIn(page);
         Assert.Empty(usage.Unreadable);
         Assert.Equal(new[] { "Column:probe_grp", "Column:probe_pid", "Measure:Total" },
                      usage.Fields.Select(f => f.Kind + ":" + f.Name).OrderBy(s => s, StringComparer.Ordinal));
@@ -94,7 +94,7 @@ public class SnapshotGuardTests : IDisposable {
         var page = NewPage();
         AddVisual(page, "v1", 0, "{\"filter\":{\"From\":[{\"Name\":\"p\",\"Entity\":\"probe\",\"Type\":0}],"
             + "\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"p\"}},\"Property\":\"probe_pid\"}}]}}}]}}");
-        var usage = ReportPages.FieldsIn(page, null);
+        var usage = ReportPages.FieldsIn(page);
         Assert.Empty(usage.Unreadable);
         Assert.Equal(new Field("Column", "probe", "probe_pid"), Assert.Single(usage.Fields));
     }
@@ -103,7 +103,7 @@ public class SnapshotGuardTests : IDisposable {
     public void A_reference_that_points_nowhere_makes_the_visual_unreadable() {
         var page = NewPage();
         AddVisual(page, "v1", 0, "{\"x\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"nobody\"}},\"Property\":\"probe_pid\"}}}");
-        Assert.Equal(new[] { "v1" }, ReportPages.FieldsIn(page, null).Unreadable);
+        Assert.Equal(new[] { "v1" }, ReportPages.FieldsIn(page).Unreadable);
     }
 
     [Fact]
@@ -111,32 +111,53 @@ public class SnapshotGuardTests : IDisposable {
         var page = NewPage();
         Directory.CreateDirectory(Path.Combine(page.Folder, "visuals", "bad"));
         File.WriteAllText(Path.Combine(page.Folder, "visuals", "bad", "visual.json"), "{ not json");
-        Assert.Equal(new[] { "bad" }, ReportPages.FieldsIn(page, null).Unreadable);
+        Assert.Equal(new[] { "bad" }, ReportPages.FieldsIn(page).Unreadable);
     }
 
+    // 2026-12-18 實測（P-031）：Power BI 照螢幕上的位置裁圖。指定的範圍不在畫面上時，裁到的是別的地方。
+    // 所以不管截哪一塊，檢查的都是整頁。
     [Fact]
-    public void Only_visuals_that_touch_the_region_count_but_grouped_ones_always_do() {
+    public void Every_visual_on_the_page_counts_whichever_part_is_captured() {
         var page = NewPage();
         AddVisual(page, "top", 0, "{\"f\":" + ColumnGrp + "}");
         AddVisual(page, "bottom", 500, "{\"f\":" + ColumnPid + "}");
         AddVisual(page, "inGroup", 900, "{\"f\":" + MeasureM + "}", grouped: true);
-        var usage = ReportPages.FieldsIn(page, new DesktopBridge.Region(0, 0, 200, 200));
-        Assert.Equal(2, usage.Visuals);
-        Assert.Contains(usage.Fields, f => f.Name == "probe_grp");
-        Assert.Contains(usage.Fields, f => f.Name == "Total");          // 群組裡的座標是相對的，算不準就算進去
-        Assert.DoesNotContain(usage.Fields, f => f.Name == "probe_pid");
+        var usage = ReportPages.FieldsIn(page);
+        Assert.Equal(3, usage.Visuals);
+        Assert.Contains(usage.Fields, f => f.Name == "probe_pid");
+    }
+
+    // 裁錯的時候圖裡可能是篩選窗格：頁面層級與報表層級的篩選條件也要算
+    [Fact]
+    public void Page_filters_and_report_filters_count_too() {
+        var page = NewPage();
+        File.WriteAllText(Path.Combine(page.Folder, "page.json"),
+            "{\"name\":\"page1\",\"displayName\":\"Overview\",\"filterConfig\":{\"filters\":[{\"field\":" + ColumnPid + "}]}}");
+        File.WriteAllText(Path.Combine(_root, "report.json"), "{\"filterConfig\":{\"filters\":[{\"field\":" + MeasureM + "}]}}");
+        var usage = ReportPages.FieldsIn(page);
+        Assert.Contains(usage.Fields, f => f.Name == "probe_pid");
+        Assert.Contains(usage.Fields, f => f.Name == "Total");
+        Assert.Empty(usage.Unreadable);
     }
 
     [Fact]
-    public void The_fingerprint_changes_when_a_visual_outside_the_region_changes() {
+    public void A_broken_report_file_makes_the_check_fail_closed() {
+        var page = NewPage();
+        File.WriteAllText(Path.Combine(_root, "report.json"), "{ not json");
+        Assert.Equal(new[] { "report.json" }, ReportPages.FieldsIn(page).Unreadable);
+    }
+
+    [Fact]
+    public void The_fingerprint_changes_when_a_visual_or_the_report_file_changes() {
         var page = NewPage();
         AddVisual(page, "top", 0, "{\"f\":" + ColumnGrp + "}");
-        AddVisual(page, "bottom", 500, "{\"f\":" + ColumnGrp + "}");
-        var region = new DesktopBridge.Region(0, 0, 200, 200);
-        string before = ReportPages.FieldsIn(page, region).Fingerprint;
-        Assert.Equal(before, ReportPages.FieldsIn(page, region).Fingerprint);
-        AddVisual(page, "bottom", 50, "{\"f\":" + ColumnPid + "}");      // 被搬進範圍，還換成受限欄位
-        Assert.NotEqual(before, ReportPages.FieldsIn(page, region).Fingerprint);
+        string before = ReportPages.FieldsIn(page).Fingerprint;
+        Assert.Equal(before, ReportPages.FieldsIn(page).Fingerprint);
+        AddVisual(page, "top", 0, "{\"f\":" + ColumnPid + "}");
+        string changed = ReportPages.FieldsIn(page).Fingerprint;
+        Assert.NotEqual(before, changed);
+        File.WriteAllText(Path.Combine(_root, "report.json"), "{\"filterConfig\":{}}");
+        Assert.NotEqual(changed, ReportPages.FieldsIn(page).Fingerprint);
     }
 
     [Fact]

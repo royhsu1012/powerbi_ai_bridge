@@ -15,7 +15,7 @@ namespace PBIBridgeCSharp {
         public sealed record FieldRef(string Kind, string Table, string Name);
         /// <summary>
         /// Unreadable 列的是讀不懂的視覺。有任何一個，呼叫端就不能把這一頁當成檢查過。
-        /// Fingerprint 涵蓋整頁的檔案內容，用來確認兩次讀到的是同一份。
+        /// Fingerprint 涵蓋報表檔、頁面檔與每個視覺檔的內容，用來確認兩次讀到的是同一份。
         /// </summary>
         public sealed record Usage(List<FieldRef> Fields, int Visuals, List<string> Unreadable, string Fingerprint);
 
@@ -57,45 +57,47 @@ namespace PBIBridgeCSharp {
         }
 
         /// <summary>
-        /// 這一頁（或其中一塊）的視覺用到的欄位。
-        /// 位置算不準的視覺一律算進去：沒有位置的，以及在群組裡的（座標是相對於群組的）。
+        /// 截這一頁之前要檢查的欄位：這一頁每一個視覺用到的，加上頁面層級與報表層級的篩選條件。
+        /// 不看要截的是哪一塊。2026-12-18 實測：Power BI 照螢幕上的位置裁圖，指定的範圍不在畫面上時裁到的是別的地方，
+        /// 圖裡可能是同一頁的其他視覺或篩選窗格（P-031）。
         /// </summary>
-        public static Usage FieldsIn(Page page, DesktopBridge.Region? region) {
+        public static Usage FieldsIn(Page page) {
             var fields     = new HashSet<FieldRef>();
             var unreadable = new List<string>();
             int visuals    = 0;
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
-            void Feed(string label, byte[] bytes) {
+            // 讀一個檔：算進指紋，找出裡面的欄位。讀不到或讀不懂就記下來，檢查會因此拒絕
+            void Read(string label, string file) {
+                byte[] bytes;
+                try { bytes = File.ReadAllBytes(file); }
+                catch (IOException) { unreadable.Add(label); return; }
                 hash.AppendData(Encoding.UTF8.GetBytes(label + "\n" + bytes.Length + "\n"));
                 hash.AppendData(bytes);
+                try {
+                    using var doc = JsonDocument.Parse(bytes);
+                    bool clean = true;
+                    Walk(doc.RootElement, null, null, fields, ref clean);
+                    if (!clean) unreadable.Add(label);
+                } catch (JsonException) {
+                    unreadable.Add(label);
+                }
             }
+
+            string reportFile = Path.Combine(page.Folder, "..", "..", "report.json");
+            if (File.Exists(reportFile)) Read("report.json", reportFile);
             string pageFile = Path.Combine(page.Folder, "page.json");
-            if (File.Exists(pageFile)) Feed("page.json", File.ReadAllBytes(pageFile));
+            if (File.Exists(pageFile)) Read("page.json", pageFile);
 
             string visualsDir = Path.Combine(page.Folder, "visuals");
             var dirs = Directory.Exists(visualsDir)
                 ? Directory.GetDirectories(visualsDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToArray()
                 : Array.Empty<string>();
             foreach (var dir in dirs) {
-                string name = Path.GetFileName(dir), file = Path.Combine(dir, "visual.json");
+                string file = Path.Combine(dir, "visual.json");
                 if (!File.Exists(file)) continue;
-                byte[] bytes;
-                try { bytes = File.ReadAllBytes(file); }
-                catch (IOException) { unreadable.Add(name); continue; }
-                Feed(name, bytes);          // 不在範圍裡的也算進指紋：它可能在兩次讀取之間被搬進來
-                try {
-                    using var doc = JsonDocument.Parse(bytes);
-                    var root = doc.RootElement;
-                    bool grouped = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("parentGroupName", out _);
-                    if (region != null && !grouped && ReadPosition(root) is { } at && !Overlaps(at, region)) continue;
-                    visuals++;
-                    bool clean = true;
-                    Walk(root, null, null, fields, ref clean);
-                    if (!clean) unreadable.Add(name);
-                } catch (JsonException) {
-                    unreadable.Add(name);
-                }
+                visuals++;
+                Read(Path.GetFileName(dir), file);
             }
             return new Usage(fields.OrderBy(f => f.Table, StringComparer.OrdinalIgnoreCase).ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase).ToList(),
                              visuals, unreadable, Convert.ToHexString(hash.GetHashAndReset()));
@@ -136,9 +138,6 @@ namespace PBIBridgeCSharp {
             double x = Num("x"), y = Num("y"), w = Num("width"), h = Num("height");
             return double.IsNaN(x) || double.IsNaN(y) || double.IsNaN(w) || double.IsNaN(h) ? null : new DesktopBridge.Region(x, y, w, h);
         }
-
-        static bool Overlaps(DesktopBridge.Region a, DesktopBridge.Region b) =>
-            a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
 
         static string Shown(string s) => s.Length > 40 ? s[..40] + "…" : s;
 
