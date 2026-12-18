@@ -44,7 +44,8 @@
 
 ## 編碼陷阱
 
-輸出是亂碼時，在該次工作階段先設 `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`。
+輸出被程式擷取時（AI 代理、管線），`tools\` 的腳本會自己改用 UTF-8，簡體字與符號都不會變成問號。
+還是亂碼或出現問號時，多半是載入之前就已經有輸出，主控台的編碼之後改不動：把 `. .\tools\PBI-Bridge.ps1` 放在指令的最前面。
 
 本機是 **Windows PowerShell 5.1**。`Invoke-RestMethod -Body "<字串>"` 預設不是 UTF-8，
 中文欄位名、中文 DAX 字串會在傳輸中損毀，伺服器收到破碎 JSON 後回 **400 Bad Request**。

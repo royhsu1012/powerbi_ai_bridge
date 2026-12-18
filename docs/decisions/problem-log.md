@@ -132,3 +132,10 @@
 - 症狀：批次的 `Args` 把 `FormatString` 寫成 `Format`、`IsHidden` 寫成 `Hidden` 時，操作照做並回報成功，只是那個設定沒有套上。角色的 `FilterExpression` 寫成 `Filter` 時，會建出沒有篩選條件的角色。另外 `move-measure`、`delete-role`、`delete-expression` 少了必要參數時回的是看不懂的內部錯誤。
 - 根本原因：JSON 解析預設會略過不認得的欄位。現在每個名稱都要是那個操作認得的，巢狀的也檢查。單一指令送出的欄位是固定的，改由 `tools/Test-BridgeClient.ps1` 直接比對兩邊的原始碼。
 - 檢查：tests/Core.Tests/Desktop/ArgumentTests.cs
+
+## P-019 輸出被程式擷取時，簡體字與符號變成問號
+
+- 日期：2026-12-18
+- 症狀：用 `powershell -Command` 或 `-File` 執行、由程式讀取輸出時，簡體字與 ✅ 這類符號變成 `?`，欄位名稱因此讀錯。把輸出當成 UTF-8 讀的代理，整段中文都是亂碼。另外 `Test-PbiReport` 的物件輸出會把清單截成「...」，實機 7 個錯誤只印出 4 個。
+- 根本原因：Windows PowerShell 被擷取輸出時用系統碼頁（繁體中文是 Big5），腳本沒有設定。Claude Code 的 PowerShell 工具自己設了 UTF-8，所以一直沒發現。現在四支腳本在第一次輸出之前改成 UTF-8，要讀的指令都有 `-Text`。
+- 檢查：tools/Test-BridgeClient.ps1

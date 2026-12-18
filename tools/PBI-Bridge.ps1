@@ -9,6 +9,15 @@
 #   轉成 UTF-8 位元組後送出，並在出錯時自動讀回應內容。
 # =============================================================================
 
+# 輸出被程式擷取時（AI 代理、管線、導向檔案）改用 UTF-8。不改的話是系統碼頁（繁體中文 Windows 是 Big5）：
+# 多數代理把輸出當成 UTF-8 讀，整段中文會變亂碼；碼頁裡沒有的字（簡體字、✅ 這類符號）會直接變成問號，
+# 欄位名稱就讀錯了。主控台的編碼在第一次輸出之後改不動，所以放在最前面。直接在視窗裡操作時不受影響。
+$script:PbiCaptured = $false
+try {
+    $script:PbiCaptured = [Console]::IsOutputRedirected
+    if ($script:PbiCaptured) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
+} catch { }
+
 $script:PbiRoot    = Split-Path -Parent $PSScriptRoot
 
 # 專案根目錄。刻意用函式而不是直接讀 $script:PbiRoot ——
@@ -583,8 +592,31 @@ function Test-PbiReport {
         "$($r.pages) 頁 / $($r.visuals) 個視覺：$($r.errorCount) 個錯誤、$($r.warningCount) 個警告"
         $r.errors   | Format-Table page, visual, kind, detail -Wrap
         $r.warnings | Group-Object kind | Select-Object Count, Name
+
+      給 AI 讀請加 -Text：每個問題一行，同一個視覺只寫一次。不加的話清單會被截斷成「...」。
     #>
-    Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+    param([switch]$Text)
+    $r = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+    if (-not $Text) { return $r }
+    "$($r.pages) 頁／$($r.visuals) 個視覺：$($r.errorCount) 個錯誤、$($r.warningCount) 個警告（$($r.report)）"
+    $sets = @(
+        @{ Title = '錯誤（會讓視覺壞掉或變成空白）'; Items = $r.errors; Total = [int]$r.errorCount },
+        @{ Title = '警告（值得看一眼，不一定是錯）'; Items = $r.warnings; Total = [int]$r.warningCount })
+    foreach ($set in $sets) {
+        $items = @($set.Items | Where-Object { $null -ne $_ })
+        if ($items.Count -eq 0) { continue }
+        "$($set.Title)：$(if ($items.Count -lt $set.Total) { "只列出前 $($items.Count) 個" })"
+        $places = [ordered]@{}
+        foreach ($item in $items) {
+            $place = "$($item.page)$(if ($item.visual) { " / $($item.visual)" })"
+            if (-not $places.Contains($place)) { $places[$place] = @() }
+            $places[$place] += "$($item.kind)：$($item.detail)"
+        }
+        foreach ($place in $places.Keys) {
+            "   $place"
+            foreach ($line in $places[$place]) { "      $line" }
+        }
+    }
 }
 
 function Get-PbiMQuery {
@@ -771,19 +803,40 @@ function Get-PbiProtection {
       範例：
         Get-PbiProtection                         # 哪些欄位受限
         Get-PbiProtection -Table Sales -All       # Sales 每一欄的等級
+        Get-PbiProtection -Text                   # 給 AI 讀：一個等級一行
         (Get-PbiProtection -Raw).summary          # 各等級有幾欄
         (Get-PbiProtection -Raw).allOpen          # 這份模型是不是全開放
     #>
     param(
         [string]$Table,
         [switch]$All,
-        [switch]$Raw
+        [switch]$Raw,
+        [switch]$Text
     )
     $r = Invoke-PbiApi -Path "/api/protection"
     if ($Raw) { return $r }
     if (-not $r.enabled) { Write-Warning "資料保護目前是關閉的（appsettings.json 的 DataProtection:Enabled），下列等級不會被強制執行。" }
     if ($r.problem)      { Write-Warning $r.problem }
     if ($r.allOpen)      { Write-Warning "這份模型的保護已由使用者在儀表板關閉（全開放，自 $($r.allOpenSince)）：每一欄都是開放，下面不會有受限的欄位；-All 的 Underlying 欄是恢復後會回到的等級。要恢復請他到儀表板按「恢復保護」。" }
+    if ($Text) {
+        # 一個等級一行。物件輸出是一個欄位一行，13 個受限的欄位就要 90 行
+        $levelNames = [ordered]@{ pseudonym = '換成代號'; countOnly = '只能計數'; aggregateOnly = '只能彙總' }
+        if ($All) { $levelNames['open'] = '開放' }
+        $shown = 0
+        foreach ($level in $levelNames.Keys) {
+            $count = 0
+            $parts = @(foreach ($t in $r.tables) {
+                if ($Table -and $t.name -notlike $Table) { continue }
+                $cols = @($t.columns | Where-Object { $_.level -eq $level } | ForEach-Object { Format-PbiName '' $_.name })
+                $count += $cols.Count
+                if ($cols.Count -eq 1) { "$(Format-PbiName $t.name '')$($cols[0])" }
+                elseif ($cols.Count -gt 1) { "$(Format-PbiName $t.name '') $($cols -join ' ')" }
+            })
+            if ($count -gt 0) { $shown++; "$($levelNames[$level]) $count：$($parts -join '、')" }
+        }
+        if ($shown -eq 0) { '沒有受限的欄位' }
+        return
+    }
     foreach ($t in $r.tables) {
         if ($Table -and $t.name -notlike $Table) { continue }
         foreach ($c in $t.columns) {
@@ -1423,7 +1476,7 @@ function Get-PbiHelp {
 #   · 非互動、或被別的腳本載入 → 只印一行
 #   · $env:PBI_BRIDGE_QUIET = '1' → 什麼都不印
 if ($env:PBI_BRIDGE_QUIET -ne '1') {
-    $pbiBrief = [bool]$MyInvocation.ScriptName -or
+    $pbiBrief = $script:PbiCaptured -or [bool]$MyInvocation.ScriptName -or
                 ([Environment]::GetCommandLineArgs() -contains '-NonInteractive')
     if ($pbiBrief) {
         Write-Host "✅ PBI-Bridge 已載入（指令清單：Get-PbiHelp）" -ForegroundColor Green

@@ -21,6 +21,8 @@
 # =============================================================================
 
 param([switch]$ShowPassed)
+# 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
+try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } } catch { }
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -855,6 +857,35 @@ $script:Canned['/api/validate'].findings.possiblyUnusedColumns = @(
 $hc = @(Test-PbiModel -Text) -join "`n"
 Check 'Test-PbiModel：-Text 同一張表的項目只寫一次表名' ($hc.Contains("3：'客戶''s' [a] [b]]c]、'訂單'[x]")) $hc
 $script:Canned['/api/validate'].findings.possiblyUnusedColumns = $unusedBefore
+# 物件輸出超過 4 個欄位會變成一欄一行，陣列還會被截成「...」（實機看到 7 個錯誤只印出 4 個）。要讀的都要有 -Text
+$pt = @(Get-PbiProtection -Text) -join "`n"
+Check 'Get-PbiProtection：-Text 每個等級一行，只列受限的欄位' (
+    $pt.Contains("換成代號 1：'客戶''s'[客戶名稱]") -and $pt.Contains("只能彙總 1：'客戶''s'[a]]b]") -and $pt.Contains('只能計數 1') -and -not $pt.Contains('項目')) $pt
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ report = 'X.Report'; pages = 2; visuals = 9; errorCount = 3; warningCount = 1
+    errors = @([PSCustomObject]@{ page = '第 1 頁'; visual = 'pivotTable「A」'; kind = '引用不存在的欄位'; detail = "資料表 'T' 不存在（引用的是 [年]）" },
+               [PSCustomObject]@{ page = '第 1 頁'; visual = 'pivotTable「A」'; kind = '引用不存在的欄位'; detail = "資料表 'T' 不存在（引用的是 [季]）" },
+               [PSCustomObject]@{ page = '第 2 頁'; visual = 'card「B」'; kind = 'JSON 格式錯誤'; detail = '第 3 行' })
+    warnings = @([PSCustomObject]@{ page = '第 2 頁'; visual = 'card「B」'; kind = '超出頁面'; detail = '右邊超出 12' })
+    notes = @('這段說明每次都一樣') }
+$rt = @(Test-PbiReport -Text) -join "`n"
+Check 'Test-PbiReport：-Text 列出每一個錯誤與警告，同一個視覺只寫一次，不印固定的說明' (
+    $rt.Contains('2 頁／9 個視覺：3 個錯誤、1 個警告') -and $rt.Contains('[年]') -and $rt.Contains('[季]') -and $rt.Contains('第 3 行') -and $rt.Contains('右邊超出 12') -and
+    ([regex]::Matches($rt, 'pivotTable「A」').Count -eq 1) -and -not $rt.Contains('每次都一樣')) $rt
+$script:Canned.Remove('/api/validate-report')
+
+# 輸出被程式擷取時（AI 代理、管線）要是 UTF-8。系統碼頁沒有的字會變成問號，其他代理會整段讀成亂碼。
+# 主控台的編碼在第一次輸出之後就改不動，所以要比任何輸出都早。
+$encodingProblems = @()
+foreach ($f in 'PBI-Bridge.ps1', 'Test-BridgeClient.ps1', 'Test-DataGuard.ps1', 'Build-ShareBundle.ps1') {
+    $scriptText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $f))
+    $setAt = $scriptText.IndexOf('[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false')
+    $firstOutput = [regex]::Match($scriptText, '(?m)^[ \t]*(Write-Host|Write-Output|Write-Warning)\b')
+    if ($setAt -lt 0) { $encodingProblems += "$f 沒有設定" }
+    elseif ($firstOutput.Success -and $firstOutput.Index -lt $setAt) { $encodingProblems += "$f 在設定之前就有輸出" }
+}
+Check '輸出被程式擷取時改用 UTF-8（四支腳本，都在第一次輸出之前）' ($encodingProblems.Count -eq 0) ($encodingProblems -join '；')
+Check '輸出被程式擷取時，載入只印一行，不印整份指令清單' (
+    [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PBI-Bridge.ps1')) -match '\$pbiBrief\s*=\s*\$script:PbiCaptured') ""
 foreach ($k in $before.Keys) { if ($null -eq $before[$k]) { $script:Canned.Remove($k) } else { $script:Canned[$k] = $before[$k] } }
 
 # 規範與說明書教的寫法不能用會把公式截斷的那一種

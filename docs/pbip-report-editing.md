@@ -16,7 +16,7 @@ PBIP 的報表是一堆文字檔：`<名稱>.Report\definition\pages\<頁>\visua
 1. 模型的變更先全部做完並存檔          Save-PbiModel -Expect …（之後到步驟 6 之前都不要再存）
 2. 把整個 .Report 資料夾複製一份到別處   改壞了可以整包換回來
 3. 用腳本改檔案                        一次改完；刪視覺用「搬走資料夾」，不要直接刪
-4. Test-PbiReport                     errorCount 必須是 0；warnings 逐條看過
+4. Test-PbiReport -Text               錯誤必須是 0 個；警告逐條看過
 5. 請使用者到 Power BI 接受變更，並截圖給你看
 6. 使用者確認畫面沒問題之後，才可以再存檔
 ```

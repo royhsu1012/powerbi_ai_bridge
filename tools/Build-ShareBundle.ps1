@@ -26,6 +26,8 @@ param(
     [switch]$IncludeMoxaSkill,
     [switch]$SelfTest
 )
+# 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
+try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } } catch { }
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression

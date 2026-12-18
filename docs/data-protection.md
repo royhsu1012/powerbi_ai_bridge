@@ -31,7 +31,8 @@
 **寫查詢之前先看一眼**，不要靠被擋下來才知道哪些欄位受限：
 
 ```powershell
-Get-PbiProtection                      # 受限的欄位（通常只有少數幾個）
+Get-PbiProtection -Text                # 受限的欄位，一個等級一行（要讀的時候用這個）
+Get-PbiProtection                      # 同樣的內容，回傳物件，適合接著用 Where-Object 篩選
 Get-PbiProtection -Table Sales -All    # 某張表每一欄的等級
 ```
 
@@ -161,7 +162,7 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
   會寫出當時的檔案。這種情況請使用者到儀表板掃一眼等級，不要自己判斷「應該沒問題」
 - 用 `Rename-PbiObject` 改資料表／資料行的名稱時，受限的欄位會**維持原本的等級**（通用規則是看欄名的，
   不這樣做的話把欄名改掉就等於解除保護）。補了幾筆逐欄設定只印在服務主控台 ——
-  改名之後跑一次 `Get-PbiProtection`，確認那幾欄的等級沒變
+  改名之後跑一次 `Get-PbiProtection -Text`，確認那幾欄的等級沒變
 
 ## 整個模型全開放：使用者在儀表板一鍵關閉的
 

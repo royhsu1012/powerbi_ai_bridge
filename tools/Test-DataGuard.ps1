@@ -24,6 +24,8 @@ param(
     # 呼叫端先前做過的 Use-PbiInstance 不會帶進來。
     [string]$Target
 )
+# 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
+try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } } catch { }
 
 # ⚠️ 一定要在「本腳本自己的作用域」裡載入橋接函式，不能依賴呼叫端先 dot-source。
 #    PowerShell 對非模組函式的 $script: 是動態解析到「當前執行中的腳本」，
