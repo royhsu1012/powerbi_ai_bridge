@@ -18,7 +18,9 @@ namespace PBIBridgeCSharp {
                     var inst = ResolveInstance(ctx);
                     try {
                         var state = await DesktopBridge.GetStateAsync(DesktopBridge.PipeName(inst.PbiPid));
-                        return Results.Ok(new { Available = true, File = state.FilePath ?? inst.FilePath, inst.Kind, state.HasUnsavedChanges });
+                        // EngineBusy：Power BI 的查詢還在跑（畫面還沒畫完）。問不到是 null
+                        return Results.Ok(new { Available = true, File = state.FilePath ?? inst.FilePath, inst.Kind, state.HasUnsavedChanges,
+                                                EngineBusy = EngineActivity.Busy(inst.Port) });
                     } catch (OpException ex) when (ex.StatusCode == 503) {
                         return Results.Ok(new { Available = false, File = inst.FilePath, inst.Kind, Reason = ex.Message });
                     }
@@ -141,12 +143,15 @@ namespace PBIBridgeCSharp {
 
                     // 視窗開著的期間檔案可能被改過又重新載入：再對一次指紋
                     if (ReportPages.FieldsIn(page).Fingerprint != usage.Fingerprint) return Changed();
-                    // 剛重新載入過（這一次，或前一個 Update-PbiReport）：等畫面不再變才交出圖
-                    string pipe  = DesktopBridge.PipeName(inst.PbiPid);
-                    long   since = DesktopBridge.MsSinceLoad(DesktopBridge.LoadKey(inst));
-                    var settled  = since < 20_000
-                        ? await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0, minWaitMs: (int)Math.Max(0, 1_500 - since))
+                    // 重新載入之後還沒截到過穩定的圖，或引擎還有查詢在跑：等畫面畫完才交出圖（P-032、P-034）
+                    string pipe = DesktopBridge.PipeName(inst.PbiPid), key = DesktopBridge.LoadKey(inst);
+                    Func<bool?> busy = () => EngineActivity.Busy(inst.Port);
+                    bool wait   = !DesktopBridge.IsSettled(key) || busy() == true;
+                    var settled = wait
+                        ? await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0,
+                              minWaitMs: (int)Math.Clamp(1_500 - DesktopBridge.MsSinceLoad(key), 0, 1_500), busy: busy)
                         : new DesktopBridge.SettledShot(await DesktopBridge.CaptureAsync(pipe, page.Id, region, req.Scale ?? 1.0), true, 0);
+                    if (settled.Settled) DesktopBridge.MarkSettled(key);
                     var shot = settled.Shot;
                     var size = DesktopBridge.PngSize(shot.Png);
                     string file = SaveScreenshot(page.Id, shot.Png);

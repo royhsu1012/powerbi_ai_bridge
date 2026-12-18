@@ -23,7 +23,7 @@
 | 資料保護引擎 | `src/Core/Guard/` | 不變 | 0，完成 |
 | 請求與回應的型別 | `src/Core/Operations/` | 不變，加上操作目錄 | 1 |
 | 連接 Power BI Desktop | `src/Connectors/Desktop/` | 不變 | 0，完成 |
-| Power BI Desktop 本身：狀態、重新載入、截圖 | `src/Connectors/Desktop/DesktopBridge.cs`（微軟的 Desktop Bridge）、`ReportPages.cs`（頁面用到的欄位）、`SnapshotGuard.cs`（截圖前的檢查）、`pbibridge_csharp/Endpoints/Desktop.cs` | `src/Connectors/DesktopBridge/` | 3，提前做（見 `docs/decisions/plan-change-requests.md`） |
+| Power BI Desktop 本身：狀態、重新載入、截圖 | `src/Connectors/Desktop/DesktopBridge.cs`（微軟的 Desktop Bridge）、`ReportPages.cs`（頁面用到的欄位）、`SnapshotGuard.cs`（截圖前的檢查）、`EngineActivity.cs`（Power BI 的查詢跑完了沒有）、`pbibridge_csharp/Endpoints/Desktop.cs` | `src/Connectors/DesktopBridge/` | 3，提前做（見 `docs/decisions/plan-change-requests.md`） |
 | HTTP 端點 | `pbibridge_csharp/Endpoints/` | `src/Surfaces/Http/` | 4 |
 | 給 AI 的 MCP 工具 | 無 | `src/Surfaces/Mcp/` | 1 |
 | PowerShell 指令 | `tools/PBI-Bridge.ps1` | `src/Surfaces/PowerShell/`，只維持相容 | 1 之後凍結，4 搬 |

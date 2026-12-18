@@ -102,12 +102,19 @@ namespace PBIBridgeCSharp {
         // ── 重新載入之後（P-032）──────────────────────────────────────────
 
         /// <summary>這個 Power BI 上一次由服務重新載入時，磁碟上的報表是什麼樣子，以及那是什麼時候。</summary>
-        static readonly ConcurrentDictionary<string, (string Stamp, long At)> Loaded = new(StringComparer.OrdinalIgnoreCase);
+        static readonly ConcurrentDictionary<string, (string Stamp, long At, bool Settled)> Loaded = new(StringComparer.OrdinalIgnoreCase);
 
         public static string LoadKey(PbiInstance inst) => $"{inst.PbiPid}|{inst.FilePath}";
 
         /// <summary>剛重新載入過：記下當時磁碟上的報表。stamp 要在重新載入之前算。</summary>
-        public static void Remember(string key, string stamp) => Loaded[key] = (stamp, Environment.TickCount64);
+        public static void Remember(string key, string stamp) => Loaded[key] = (stamp, Environment.TickCount64, false);
+
+        /// <summary>上一次重新載入之後，有沒有截到過一張穩定的圖。截到過就不用每次都等。</summary>
+        public static bool IsSettled(string key) => Loaded.TryGetValue(key, out var have) && have.Settled;
+
+        public static void MarkSettled(string key) {
+            if (Loaded.TryGetValue(key, out var have)) Loaded[key] = (have.Stamp, have.At, true);
+        }
 
         /// <summary>距離上一次重新載入多久。沒有紀錄回 long.MaxValue。</summary>
         public static long MsSinceLoad(string key) =>
@@ -143,17 +150,21 @@ namespace PBIBridgeCSharp {
         /// 剛重新載入之後用：等畫面不再變才交出圖。
         /// 2026-12-18 實測一頁 26 個視覺：載入後 0.6 秒截得到圖但是空白的，接著是半透明的，3.9 秒才畫完。
         /// 畫完之後連續兩張圖的位元組也不會完全相同，所以比大小：連續兩次的差距都在萬分之三以內才算穩定。
-        /// 等到 maxWaitMs 還在變，就交出最後一張並標成還沒穩定。
+        /// 大小不變不代表畫完了：一個視覺的查詢還在跑時，它那一塊停著不動（P-034）。
+        /// busy 問的是引擎還有沒有查詢在跑，有就不算穩定；問不到（null）時只看大小。
+        /// 等到 maxWaitMs 還沒穩定，就交出最後一張並標出來。
         /// </summary>
         public static async Task<SettledShot> CaptureSettledAsync(string pipe, string pageId, Region? region, double scale,
-                                                                 int minWaitMs = 1_500, int pollMs = 500, int maxWaitMs = 15_000) {
+                                                                 int minWaitMs = 1_500, int pollMs = 500, int maxWaitMs = 30_000,
+                                                                 Func<bool?>? busy = null) {
             var sw = Stopwatch.StartNew();
             if (minWaitMs > 0) await Task.Delay(minWaitMs);
             Snapshot? last = null;
             int calm = 0;
             while (true) {
                 var shot = await CaptureAsync(pipe, pageId, region, scale);
-                if (last != null) calm = SameSize(last.Png.Length, shot.Png.Length) ? calm + 1 : 0;
+                bool working = busy?.Invoke() == true;
+                calm = last != null && !working && SameSize(last.Png.Length, shot.Png.Length) ? calm + 1 : 0;
                 last = shot;
                 if (calm >= 2) return new SettledShot(shot, true, (int)sw.ElapsedMilliseconds);
                 if (sw.ElapsedMilliseconds >= maxWaitMs) return new SettledShot(shot, false, (int)sw.ElapsedMilliseconds);

@@ -146,6 +146,57 @@ public class DesktopBridgeTests {
         Assert.False(r.Settled);
     }
 
+    // P-034：一個視覺的查詢還在跑時，它那一塊停著不動，圖的大小也不變。要另外問引擎忙不忙
+    [Fact]
+    public async Task While_power_bi_is_still_running_queries_the_picture_is_not_called_settled() {
+        int asked = 0;
+        await using var bridge = new FakeBridge((_, _) => Shot(1_000));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 5_000,
+                                                        busy: () => ++asked <= 4);
+        Assert.True(r.Settled);
+        Assert.Equal(6, bridge.Calls.Count);        // 前四張引擎還在忙，之後連續兩次沒變才算
+    }
+
+    [Fact]
+    public async Task Queries_that_never_finish_end_in_a_picture_marked_as_not_settled() {
+        await using var bridge = new FakeBridge((_, _) => Shot(1_000));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 80, busy: () => true);
+        Assert.False(r.Settled);
+    }
+
+    [Fact]
+    public async Task When_the_engine_cannot_be_asked_the_size_alone_decides() {
+        await using var bridge = new FakeBridge((_, _) => Shot(1_000));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, minWaitMs: 0, pollMs: 5, maxWaitMs: 5_000, busy: () => null);
+        Assert.True(r.Settled);
+        Assert.Equal(3, bridge.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData("me", 1, "p", 0, "me", false)]      // 只有自己在跑
+    [InlineData("me", 1, "p", 1, "me", true)]       // 別人也在跑
+    [InlineData("a", 1, "b", 0, "me", false)]       // 認不出自己：一個在跑的當成自己
+    [InlineData("a", 1, "b", 1, "me", true)]        // 認不出自己：兩個在跑就是有別人
+    [InlineData("a", 0, "b", 0, null, false)]
+    public void The_engine_is_busy_only_when_someone_else_is_running_a_command(string id1, int s1, string id2, int s2, string? self, bool busy) =>
+        Assert.Equal(busy, EngineActivity.AnyOtherActive(new (string?, int)[] { (id1, s1), (id2, s2) }, self));
+
+    // 截過一張穩定的圖之後不用每次都等；重新載入之後要重新等
+    [Fact]
+    public async Task A_settled_page_is_remembered_until_the_next_reload() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : Reloaded);
+        string key = NewKey();
+        Assert.False(DesktopBridge.IsSettled(key));
+        await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1");
+        Assert.False(DesktopBridge.IsSettled(key));
+        DesktopBridge.MarkSettled(key);
+        Assert.True(DesktopBridge.IsSettled(key));
+        await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1");      // 沒有重新載入
+        Assert.True(DesktopBridge.IsSettled(key));
+        await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s2");      // 重新載入了
+        Assert.False(DesktopBridge.IsSettled(key));
+    }
+
     // 每次截圖都重新載入，畫面就每次都要重畫。磁碟上的報表沒變、也沒有未存檔的變更時，畫面就是磁碟上的那一份
     [Fact]
     public async Task The_report_is_not_reloaded_again_while_the_files_stay_the_same() {
