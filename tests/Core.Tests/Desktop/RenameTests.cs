@@ -109,3 +109,15 @@ public class RenameTests {
         Assert.Throws<OpException>(() => model.Do("rename", new { ObjectType = "table", OldName = "Sales", NewName = "Budget" }));
     }
 }
+
+public class RenameMessageTests {
+    static string Message(object args) =>
+        System.Text.Json.JsonSerializer.SerializeToElement(SampleModel.Create().Do("rename", args)).GetProperty("message").GetString()!;
+
+    /// <summary>訊息裡的新名稱照 DAX 的寫法，資料表不能寫成中括號（那是資料行與量值）。</summary>
+    [Fact]
+    public void TheNewNameIsWrittenTheWayDaxWritesIt() {
+        Assert.Contains("→ 'Orders'", Message(new { ObjectType = "table", OldName = "Sales", NewName = "Orders" }));
+        Assert.Contains("→ [day]", Message(new { ObjectType = "column", TableName = "Sales", OldName = "date", NewName = "day" }));
+    }
+}

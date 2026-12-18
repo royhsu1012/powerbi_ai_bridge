@@ -45,38 +45,13 @@ namespace PBIBridgeCSharp {
                     target = inst; live = model;
                     if (!dryRun && req.Operations.Any(o => (o.Op ?? "").Equals("rename", StringComparison.OrdinalIgnoreCase)))
                         beforeRename = ProtectionStore.Capture(inst, DerivationLoader.FromModel(model));
-                    var results = new List<object>();
-                    int ok = 0, failed = 0;
-
-                    for (int i = 0; i < req.Operations.Length; i++) {
-                        var opDef = req.Operations[i];
-                        try {
-                            var r = DispatchOp(model, opDef.Op, opDef.Args);
-                            if (!dryRun && (opDef.Op ?? "").Equals("rename", StringComparison.OrdinalIgnoreCase))
-                                renames.Add(Args<RenameRequest>(opDef.Args));
-                            if (savePerOp && !dryRun) { model.SaveChanges(); ApplyRenames(); }
-                            results.Add(new { Index = i, Op = opDef.Op, Status = "ok", Result = r });
-                            ok++;
-                        } catch (Exception ex) {
-                            string why = EngineErrors.Shown(ex, model);
-                            if (why != ex.Message) Console.WriteLine($"❌ 第 {i} 個操作 [{opDef.Op}] 失敗（原文）: {ex.Message}");
-                            results.Add(new { Index = i, Op = opDef.Op, Status = "error", Result = (object)why });
-                            failed++;
-                            if (stopOnError) {
-                                // 尚未存檔的變更會隨連線釋放而丟棄；已存檔的（savePerOp）則會留下
-                                throw new OpException(
-                                    $"❌ 第 {i} 個操作 [{opDef.Op}] 失敗：{why}\n" +
-                                    (savePerOp
-                                        ? $"⚠️ SavePerOp=true，前 {ok} 個操作已寫入模型，不會回滾。"
-                                        : "✅ 本批次未存檔，所有變更已丟棄，模型維持原狀。"));
-                            }
-                        }
-                    }
-                    return new {
-                        message = $"批次完成：{ok} 成功 / {failed} 失敗",
-                        Total = req.Operations.Length, Succeeded = ok, Failed = failed,
-                        DryRun = dryRun, Results = results
-                    };
+                    return BatchRunner.Run(model, req.Operations, stopOnError, savePerOp, dryRun,
+                        save: () => model.SaveChanges(), undo: () => model.UndoLocalChanges(),
+                        applied: op => {
+                            if (dryRun) return;
+                            if ((op.Op ?? "").Equals("rename", StringComparison.OrdinalIgnoreCase)) renames.Add(Args<RenameRequest>(op.Args));
+                            if (savePerOp) ApplyRenames();
+                        });
                 }, save: !dryRun && !savePerOp, afterSave: (r, _) => { ApplyRenames(); return r; }, exclusive: !dryRun);
             });
 

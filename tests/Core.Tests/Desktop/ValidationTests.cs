@@ -90,3 +90,28 @@ public class EngineErrorTests {
     public void WithoutAModelEverythingInQuotesIsMasked() =>
         Assert.Equal("value '‹已遮蔽›'", EngineErrors.Shown(new InvalidOperationException("value 'C-001'"), null));
 }
+
+/// <summary>
+/// 存檔與重新整理的錯誤，連線程式庫會再包一層：Error returned: '引擎的訊息'.
+/// 外面那對引號會讓裡面的引號錯開一格配對，名稱被遮掉，引號裡的值反而露出來。實機看到的是前者。
+/// </summary>
+public class WrappedEngineErrorTests {
+    static string Shown(string engineMessage) =>
+        EngineErrors.Shown(new InvalidOperationException(
+            $"Failed to save modifications to the server. Error returned: '{engineMessage}\r\n'."), SampleModel.Create());
+
+    [Theory]
+    [InlineData("Column 'customer_id' in Table 'Sales' contains a duplicate value 'Contoso Ltd' and this is not allowed.", "Ltd")]
+    [InlineData("Column 'customer_id' in Table 'Sales' contains a duplicate value 'C-001' and this is not allowed.", "C-001")]
+    [InlineData("無法將類型 Text 的值 '王 小明' 轉換為類型 Number。", "小明")]
+    public void ContentsAreMasked(string engineMessage, string secret) => Assert.DoesNotContain(secret, Shown(engineMessage));
+
+    [Fact]
+    public void NamesStaySoTheErrorCanBeUnderstood() {
+        string shown = Shown("資料表 'Sales' 已經有名稱是 'qty' 的資料行，不能建立同名的量值。");
+        Assert.Contains("'Sales'", shown);
+        Assert.Contains("'qty'", shown);
+        Assert.DoesNotContain("已遮蔽", shown);
+        Assert.StartsWith("Failed to save modifications to the server.", shown);
+    }
+}

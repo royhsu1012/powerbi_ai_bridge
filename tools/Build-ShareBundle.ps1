@@ -78,6 +78,7 @@ $Whitelist = @(
     'pbibridge_csharp\Stores\ProtectionStore.cs'
     'pbibridge_csharp\Stores\ReportStyleStore.cs'
     'pbibridge_csharp\TextHelpers.cs'
+    'src\Connectors\Desktop\BatchRunner.cs'
     'src\Connectors\Desktop\DerivationLoader.cs'
     'src\Connectors\Desktop\Desktop.csproj'
     'src\Connectors\Desktop\EngineErrors.cs'

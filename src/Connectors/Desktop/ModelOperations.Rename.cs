@@ -76,7 +76,8 @@ namespace PBIBridgeCSharp {
             if (!dryRun) doRename();
 
             return new {
-                message       = $"{target} → [{neu}]{(dryRun ? "（DryRun：未實際套用）" : " 已改名")}",
+                // 新名稱照 DAX 的寫法：資料表用單引號，資料行與量值用中括號
+                message       = $"{target} → {((req.ObjectType ?? "").Equals("table", StringComparison.OrdinalIgnoreCase) ? $"'{neu}'" : $"[{neu}]")}{(dryRun ? "（DryRun：未實際套用）" : " 已改名")}",
                 DryRun        = dryRun,
                 RewriteCount  = changes.Count,
                 Rewrites      = changes

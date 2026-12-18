@@ -117,7 +117,8 @@ namespace PBIBridgeCSharp {
                         ExpectFound           = expectFound,
                         Expect                = needles.Select(n => new {
                                                     Text  = n,
-                                                    Found = found.ContainsKey(n),
+                                                    // PBIX 是二進位檔，檢查不了內容：寫 null，不能寫成「沒找到」
+                                                    Found = isPbip && canVerify ? found.ContainsKey(n) : (bool?)null,
                                                     File  = found.TryGetValue(n, out var f) ? Rel(f) : null
                                                 }).ToList(),
                         TargetFile            = target,
