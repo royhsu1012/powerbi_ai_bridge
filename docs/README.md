@@ -7,7 +7,7 @@
 | 文件 | 內容 |
 |---|---|
 | [manual.md](manual.md) | 使用說明書：安裝、設定、日常使用、運作原理、疑難排解 |
-| [API_Documentation.html](../API_Documentation.html) | API 端點。服務開著時從儀表板右上角開啟 |
+| [API_Documentation.html](../API_Documentation.html) | API 端點。服務開著時從儀表板左下角開啟 |
 
 ## 給 AI 代理的規範
 
