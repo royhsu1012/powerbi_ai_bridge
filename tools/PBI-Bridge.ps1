@@ -695,44 +695,56 @@ function Get-PbiScreenshot {
     <#
       擷取報表的一頁或其中一塊，存成 PNG，回傳檔案路徑與一行說明。只適用 PBIP。
 
-      截圖會把畫面上的值原樣帶進對話，資料保護遮不到圖裡的內容。先想能不能不截；
-      要截就只截需要的那一塊，圖越小也越省。看版面用截圖，看數字用 Invoke-Dax。
+      截圖是給 AI 確認版面用的：有沒有重疊、空白、出錯，樣式對不對。它會把畫面上的值原樣帶進對話，
+      資料保護遮不到圖裡的內容。先想能不能不截；要截就只截需要的那一塊，圖越小也越省。看數字用 Invoke-Dax。
 
-      一個指令做完三件事：報表健檢（有錯誤就停，-SkipCheck 跳過）→ 報表檔改過才從磁碟重新載入 → 截圖。
-      所以改完檔案可以直接截，不用另外 Update-PbiReport。每一張都等畫面畫完才交出來
-      （連續三張完全相同），平常多一秒，剛載入過多幾秒到十幾秒。
+      哪一頁都可以直接截，不用先在 Power BI 切過去：
+        Power BI 目前顯示的那一頁   不到 1 秒
+        其他頁                      約 3 秒，只截一張、不比對（輸出會標出來）；之後回頭截目前那一頁要多等幾秒
+        報表檔剛改過                自動健檢、重新載入，等 Power BI 畫完才交圖（要的那一塊越單純越快；整頁實測十幾秒）
+      改完檔案直接截就好，不用另外 Update-PbiReport。
+      截的時候 Power BI 的視窗會被放到最上面一下再放回去，不搶焦點，縮到最小會先還原：
+      被蓋住或縮小時它一張要畫好幾秒。-KeepBehind 不動視窗的前後順序。
+
       服務檢查的是整頁用到的欄位（含篩選條件），不是要截的那一塊：直接放上去的欄位都是「開放」、
       量值與計算資料行只是計數或彙總，才直接截；
       會顯示受限欄位的內容就回 403，換範圍沒有用，照回應的 hint 處理。
-      只截得到 Power BI 目前顯示的那一頁，而且只有螢幕上看得到的部分：不在畫面上的範圍是一張空白的圖
-      （輸出會標出來，不用開）；不給範圍時拿到整個報表區，含右邊的篩選窗格。拿到圖先確認是不是要的那一塊。
+      目前顯示的那一頁只截得到螢幕上看得到的部分：不在畫面上的範圍是一張空白的圖（輸出會標出來，不用開）。
+      不給範圍時拿到整個報表區，含右邊的篩選窗格。拿到圖先確認是不是要的那一塊。
 
-      -Page    頁面的顯示名稱或 ID
-      -Visual  只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
-      -Region  只截這一塊：x, y, 寬, 高，和 visual.json 的 position 同一種座標
-      -AskUser 被 403 擋下、回應的 canAskUser 是 true，而且已經向使用者說明過，才加
+      -Page       頁面的顯示名稱或 ID
+      -Visual     只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
+      -Region     只截這一塊：x, y, 寬, 高，和 visual.json 的 position 同一種座標
+      -AskUser    被 403 擋下、回應的 canAskUser 是 true，而且已經向使用者說明過，才加
+      -SkipCheck  報表檔改過也不跑健檢，直接重新載入
 
       範例：
         Get-PbiScreenshot -Page 總覽 -Region 0,480,1280,300
     #>
     param([Parameter(Mandatory)][string]$Page, [string]$Visual, [double[]]$Region,
-          [double]$Scale = 1.0, [switch]$AskUser, [switch]$SkipCheck)
-    if (-not $SkipCheck) {
+          [double]$Scale = 1.0, [switch]$AskUser, [switch]$SkipCheck, [switch]$KeepBehind)
+    $body = @{ Page = $Page; Scale = $Scale }
+    if ($Visual)     { $body['Visual']     = $Visual }
+    if ($Region)     { $body['Region']     = @($Region) }
+    if ($AskUser)    { $body['AskUser']    = $true }
+    if ($KeepBehind) { $body['KeepBehind'] = $true }
+    if ($SkipCheck)  { $body['Checked']    = $true }
+    $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
+    if ($r.needsCheck) {
+        # 報表檔改過，服務要重新載入才截得到新的版面。壞掉的檔案不該載入，所以先健檢；檔案沒改過不會走到這裡
         $check = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
         if ([int]$check.errorCount -gt 0) {
             throw "沒有截圖：報表健檢有 $($check.errorCount) 個錯誤，截圖之前會重新載入，壞掉的檔案不該載入。先跑 Test-PbiReport -Text 看是哪些，修好再截。"
         }
+        $body['Checked'] = $true
+        $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
     }
-    $body = @{ Page = $Page; Scale = $Scale }
-    if ($Visual)  { $body['Visual']  = $Visual }
-    if ($Region)  { $body['Region']  = @($Region) }
-    if ($AskUser) { $body['AskUser'] = $true }
-    $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
     "$($r.file)"
     $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '目前看得到的報表區（含篩選窗格）' }
     $size  = if ($r.width) { "$($r.width)x$($r.height)，" } else { '' }
-    "「$($r.page)」$where，$size$([math]::Round([double]$r.bytes / 1KB)) KB，整頁 $($r.visuals) 個視覺都檢查過$(if ($r.reloaded) { '，先重新載入過' })$(if ($r.asked) { '，使用者已同意' })"
+    "「$($r.page)」$where，$size$([math]::Round([double]$r.bytes / 1KB)) KB，整頁 $($r.visuals) 個視覺都檢查過$(if ($r.reloaded) { '，先重新載入過' })$(if ($r.asked) { '，使用者已同意' })$(if ($r.restored) { '，視窗原本縮到最小、已還原' })"
     if ($r.blank) { "⚠ 這張圖幾乎是空白的，不用開。那一塊多半不在螢幕上：只截得到看得到的部分，請使用者把它捲進畫面再截。" }
+    elseif ($r.single) { "ℹ 不是目前顯示的頁：只截一張、沒有比對。圖不完整就再截一次。" }
     elseif ($r.settled -eq $false) { "⚠ 等了 $([math]::Round([double]$r.waitedMs / 1000)) 秒畫面還在變（有視覺還在載入，或頁面上有動畫），圖可能不完整。過一會兒再截一次。" }
 }
 

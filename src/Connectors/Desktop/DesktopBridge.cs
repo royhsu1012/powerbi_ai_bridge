@@ -95,9 +95,9 @@ namespace PBIBridgeCSharp {
             }
             string? payload = Str(r, "payload");
             if (string.IsNullOrEmpty(payload)) throw new OpException("❌ Power BI 沒有回傳圖。", 502);
-            // 只有 Power BI 目前顯示的那一頁截得到。回來的不是要的那一頁，或沒說是哪一頁，就不交出去
+            // 回來的不是要的那一頁，或沒說是哪一頁，就不交出去
             if (!string.Equals(Str(r, "pageId"), pageId, StringComparison.OrdinalIgnoreCase))
-                throw new OpException("❌ Power BI 回傳的不是要的那一頁，圖沒有交出去。請使用者在 Power BI 點一下那一頁再試。", 502);
+                throw new OpException("❌ Power BI 回傳的不是要的那一頁，圖沒有交出去。再截一次；還是一樣，請使用者在 Power BI 點一下那一頁。", 502);
             byte[] png;
             try { png = Convert.FromBase64String(payload); }
             catch (FormatException) { throw new OpException("❌ Power BI 回傳的圖解不開。", 502); }
@@ -123,6 +123,28 @@ namespace PBIBridgeCSharp {
         public static void SetRestless(string key, bool restless) {
             if (Loaded.TryGetValue(key, out var have) && have.Restless != restless) Loaded[key] = (have.Stamp, have.At, restless);
         }
+
+        /// <summary>磁碟上的報表是不是上一次載入的那一份。不是的話，下一次截圖會重新載入。</summary>
+        public static bool IsLoaded(string key, string stamp) => Loaded.TryGetValue(key, out var have) && have.Stamp == stamp;
+
+        /// <summary>上一張截的是哪一頁、什麼時候。截過別頁之後，Power BI 會把目前顯示的那一頁重畫一次（實測約 6 秒）。</summary>
+        static readonly ConcurrentDictionary<string, (string Page, long At)> LastShot = new(StringComparer.OrdinalIgnoreCase);
+
+        public static void NoteCaptured(string key, string pageId) => LastShot[key] = (pageId, Environment.TickCount64);
+
+        /// <summary>距離上一次截「別的頁」多久。上一張就是這一頁，或沒有紀錄，回 long.MaxValue。</summary>
+        public static long MsSinceOtherPage(string key, string pageId) =>
+            LastShot.TryGetValue(key, out var have) && !string.Equals(have.Page, pageId, StringComparison.OrdinalIgnoreCase)
+                ? Environment.TickCount64 - have.At : long.MaxValue;
+
+        /// <summary>
+        /// 這一次最多等多久（P-038）。平常 3 秒；服務自己知道 Power BI 正在重畫（剛重新載入，或剛截過別頁）才等到畫完；
+        /// 上一次等到上限還在變的頁面只等一下。
+        /// </summary>
+        public static int WaitBudgetMs(string key, string pageId) =>
+            IsRestless(key) ? 1_500
+            : MsSinceLoad(key) < RecentLoadMs || MsSinceOtherPage(key, pageId) < 10_000 ? 20_000
+            : 3_000;
 
         /// <summary>距離上一次重新載入多久。沒有紀錄回 long.MaxValue。</summary>
         public static long MsSinceLoad(string key) =>
@@ -152,40 +174,51 @@ namespace PBIBridgeCSharp {
             return EnsureLoadedAsync(PipeName(inst.PbiPid), LoadKey(inst), stamp).GetAwaiter().GetResult();
         }
 
-        public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs);
+        /// <summary>FirstFrameMs：第一張花了多久。Frames 是 1 而且沒有 Settled，代表單張就要好幾秒，只截了一張。</summary>
+        public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs, int Frames, int FirstFrameMs);
+
+        /// <summary>單張超過這個時間，代表要的不是 Power BI 目前顯示的那一頁（實測每張 2.6 到 3 秒）。</summary>
+        public const int SlowFrameMs = 1_000;
+        /// <summary>重新載入之後多久以內，畫面慢是因為還在重畫。</summary>
+        public const int RecentLoadMs = 20_000;
 
         /// <summary>
-        /// 等畫面畫完才交出圖。每一次截圖都這樣確認，不只是剛重新載入的時候。
-        /// 2026-12-18 實測（P-036）：畫完的畫面連續截幾張，位元組完全相同；還在畫的時候每一張都不同，
+        /// 等畫面畫完才交出圖，但不能讓使用者等：靜止的畫面要在一秒內交出來。
+        /// 實測（P-036、P-038）：畫完的畫面每一張的位元組都相同，0.15 秒一張；還在畫的時候每一張都不同，
         /// 包括大小已經不變、只剩一個視覺還在轉圈的那幾秒。所以比整張圖一不一樣，不比大小，也不問引擎。
-        /// 比的是整個報表區，不是要的那一塊：那一塊可能剛好沒有截到還在轉圈的地方。畫完之後才截要的那一塊。
-        /// 連續三張相同才算畫完。剛重新載入時畫面可能還沒開始變，所以從頭到尾沒變過的圖要等載入滿 quietMs 才採信。
-        /// 等到 maxWaitMs 還在變，就交出最後一張並標出來。
+        /// - 只比要的那一塊。頁面別處有一個很慢的視覺時，不用陪它等。
+        /// - 和前兩張其中一張相同就算畫完。視窗被蓋住時畫面會在兩個狀態之間來回，那不是還在畫。
+        /// - 剛重新載入時畫面可能還沒開始變：從頭到尾沒變過的圖，要等載入滿 quietMs 才採信。
+        /// - 第一張就超過 slowFrameMs（而且不是剛重新載入）：要的不是目前顯示的頁，每張都這麼慢。只截一張，標出來。
+        /// - 等到 maxWaitMs 還在變，交出最後一張並標出來。
         /// </summary>
         /// <param name="sinceLoadMs">距離上一次重新載入多久。不知道就不給。</param>
         public static async Task<SettledShot> CaptureSettledAsync(string pipe, string pageId, Region? region, double scale,
-                                                                 long sinceLoadMs = long.MaxValue, int maxWaitMs = 30_000,
-                                                                 int quietMs = 5_000, int pauseMs = 200) {
+                                                                 long sinceLoadMs = long.MaxValue, int maxWaitMs = 20_000,
+                                                                 int quietMs = 2_000, int pauseMs = 150, int slowFrameMs = SlowFrameMs) {
             var clock = Stopwatch.StartNew();
-            byte[]? last = null;
-            int same = 0, frames = 0;
+            byte[]? last = null, before = null;
+            int frames = 0, firstMs = 0;
             bool changed = false;
             while (true) {
-                var view = await CaptureAsync(pipe, pageId, null, scale);
+                long began = clock.ElapsedMilliseconds;
+                var shot = await CaptureAsync(pipe, pageId, region, scale);
                 frames++;
-                if (last != null) {
-                    if (view.Png.AsSpan().SequenceEqual(last)) same++;
-                    else { same = 0; changed = true; }
+                if (frames == 1) {
+                    firstMs = (int)(clock.ElapsedMilliseconds - began);
+                    if (firstMs >= slowFrameMs && sinceLoadMs >= RecentLoadMs)
+                        return new SettledShot(shot, false, (int)clock.ElapsedMilliseconds, 1, firstMs);
                 }
-                last = view.Png;
+                bool sameAsLast = last != null && shot.Png.AsSpan().SequenceEqual(last);
+                bool repeated   = sameAsLast || (before != null && shot.Png.AsSpan().SequenceEqual(before));
+                if (last != null && !sameAsLast) changed = true;
                 bool trusted = changed || sinceLoadMs >= quietMs - clock.ElapsedMilliseconds;
-                bool settled = same >= 2 && trusted;
-                if (settled || clock.ElapsedMilliseconds >= maxWaitMs) {
-                    var shot = region == null ? view : await CaptureAsync(pipe, pageId, region, scale);
-                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds);
-                }
-                // 兩種間隔輪流用：轉圈的動畫不會每一次都剛好轉回同一格
-                await Task.Delay(frames % 2 == 0 ? pauseMs : pauseMs + 150);
+                bool settled = repeated && trusted;
+                if (settled || clock.ElapsedMilliseconds >= maxWaitMs)
+                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds, frames, firstMs);
+                before = last;
+                last   = shot.Png;
+                await Task.Delay(pauseMs);
             }
         }
 
@@ -275,9 +308,9 @@ namespace PBIBridgeCSharp {
                 return new OpException("❌ Power BI 的報表畫面還沒準備好（通常是剛重新載入）。", NotReadyStatus);
             return code switch {
                 -32601 => new OpException($"❌ 這一版 Power BI Desktop 沒有這個功能（{method}）。請使用者更新 Power BI Desktop，或改用原本的做法。", 501),
-                // 2026-12-18 實測：不是目前顯示的那一頁，截圖會等到逾時
-                -32504 => new OpException($"❌ Power BI 做到一半逾時（{method}）。截圖時多半是那一頁還沒顯示過："
-                                        + "請使用者在 Power BI 點一下那一頁再試。不要連續重送。", 504),
+                // 實測：視窗看得到時每一頁都截得到。逾時是 Power BI 沒有在畫：縮到最小、被蓋住、螢幕鎖定（P-038）
+                -32504 => new OpException($"❌ Power BI 做到一半逾時（{method}）。截圖時多半是它的視窗沒有真的顯示在螢幕上"
+                                        + "（螢幕鎖定、遠端桌面中斷，或被蓋住）。請使用者讓 Power BI 的視窗顯示出來再試。不要連續重送。", 504),
                 _      => new OpException($"❌ Power BI 拒絕了這個要求（{method}，代碼 {code}）：{message}", 502)
             };
         }

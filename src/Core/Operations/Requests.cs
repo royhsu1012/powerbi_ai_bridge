@@ -78,7 +78,8 @@ namespace PBIBridgeCSharp {
     //   Region   只截這一塊：x、y、寬、高，單位是 PBIR 的頁面座標。Visual 與 Region 擇一，都沒給就是整頁
     //   AskUser  這一頁會顯示受限欄位的內容時，在使用者的螢幕跳出確認視窗，由他決定要不要放行這一張
     public record DesktopScreenshotRequest(string? Page, string? Visual = null, double[]? Region = null,
-                                           double? Scale = null, bool? AskUser = null);
+                                           double? Scale = null, bool? AskUser = null, bool? KeepBehind = null,
+                                           bool? Checked = null);
 
     // 批次
     public record BatchOp(string Op, System.Text.Json.JsonElement Args);

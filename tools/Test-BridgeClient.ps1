@@ -453,7 +453,11 @@ function Invoke-PbiApi {
     [void]$script:Calls.Add([PSCustomObject]@{
         Path = $Path; Method = $Method; Body = $Body; Json = $json
     })
-    if ($script:Canned.ContainsKey($Path)) { return $script:Canned[$Path] }
+    if ($script:Canned.ContainsKey($Path)) {
+        $canned = $script:Canned[$Path]
+        if ($canned -is [scriptblock]) { return (& $canned $json) }      # 回應要看送了什麼的時候用
+        return $canned
+    }
     [PSCustomObject]@{ message = 'ok' }
 }
 
@@ -522,11 +526,33 @@ $n = $script:Calls.Count; $thrown = $null
 try { $null = Update-PbiReport } catch { $thrown = "$_" }
 Check 'Update-PbiReport：報表健檢有錯誤就不重新載入' (
     $thrown -match '2 個錯誤' -and @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-reload' }).Count -eq 0) "例外：$thrown"
+# 截圖：報表檔改過（服務回 needsCheck）才跑健檢，有錯誤就不帶 Checked 重送，服務也就不會重新載入（P-038）
+$script:Canned['/api/desktop-screenshot'] = { param($sent) if ($sent.Checked) { [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; reloaded = $true } } else { [PSCustomObject]@{ needsCheck = $true } } }
 $n = $script:Calls.Count; $thrown = $null
 try { $null = Get-PbiScreenshot -Page 總覽 } catch { $thrown = "$_" }
-Check 'Get-PbiScreenshot：報表健檢有錯誤就不截圖' (
-    $thrown -match '2 個錯誤' -and @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-screenshot' }).Count -eq 0) "例外：$thrown"
+$sent = @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-screenshot' })
+Check 'Get-PbiScreenshot：報表檔改過而健檢有錯誤，就不重新載入也不截圖' (
+    $thrown -match '2 個錯誤' -and $sent.Count -eq 1 -and -not $sent[0].Json.Checked) "例外：$thrown；送了 $($sent.Count) 次"
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ errorCount = 0; warningCount = 0 }
+$n = $script:Calls.Count
+$shot = @(Get-PbiScreenshot -Page 總覽)
+$sent = @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-screenshot' })
+Check 'Get-PbiScreenshot：報表檔改過而健檢通過，帶 Checked 再送一次' (
+    $sent.Count -eq 2 -and $sent[1].Json.Checked -eq $true -and $shot[0] -ceq 'C:\temp\shot.png' -and $shot[1] -match '重新載入') "送了 $($sent.Count) 次；輸出：$($shot -join ' | ')"
+$n = $script:Calls.Count
+$null = Get-PbiScreenshot -Page 總覽 -SkipCheck
+$after = @($script:Calls | Select-Object -Skip $n)
+Check 'Get-PbiScreenshot：-SkipCheck 直接帶 Checked，不跑健檢' (
+    $after.Count -eq 1 -and $after[0].Json.Checked -eq $true) "呼叫：$(($after | ForEach-Object Path) -join ', ')"
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2 }
+$n = $script:Calls.Count
+$null = Get-PbiScreenshot -Page 總覽
+$after = @($script:Calls | Select-Object -Skip $n)
+Check 'Get-PbiScreenshot：報表檔沒改過就不跑健檢，只呼叫一次' (
+    $after.Count -eq 1 -and $after[0].Path -eq '/api/desktop-screenshot' -and -not $after[0].Json.Checked) "呼叫：$(($after | ForEach-Object Path) -join ', ')"
+$script:Canned.Remove('/api/desktop-screenshot')
 $script:Canned.Remove('/api/validate-report')
+Expect-Call Get-PbiScreenshot    '-KeepBehind' { Get-PbiScreenshot -Page 總覽 -KeepBehind } '/api/desktop-screenshot' -Has @{ KeepBehind = $true }
 $script:Canned['/api/desktop-reload'] =[PSCustomObject]@{ message = '已從磁碟重新載入報表（模型沒有動）'; seconds = 0.9 }
 $line = @(Update-PbiReport)
 Check 'Update-PbiReport：成功時只回一行' ($line.Count -eq 1 -and $line[0] -match '重新載入' -and $line[0] -match '0\.9 秒' -and $line[0] -match '報表健檢 0 個錯誤') "輸出：$($line -join ' | ')"
@@ -551,6 +577,10 @@ Check 'Get-PbiScreenshot：空白的圖多一行，講那一塊不在螢幕上' 
 $script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; asked = $false; reloaded = $true; settled = $false; waitedMs = 15200; blank = $false }
 $shot = @(Get-PbiScreenshot -Page 總覽)
 Check 'Get-PbiScreenshot：畫面還在變時多一行，講再截一次' ($shot.Count -eq 3 -and $shot[1] -match '重新載入' -and $shot[2] -match '15 秒' -and $shot[2] -match '再截一次') "輸出：$($shot -join ' | ')"
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; asked = $false; settled = $false; single = $true; frames = 1; restored = $true }
+$shot = @(Get-PbiScreenshot -Page 總覽)
+Check 'Get-PbiScreenshot：不是目前顯示的頁只截一張，輸出講明沒有比對' ($shot.Count -eq 3 -and $shot[2] -match '不是目前顯示的頁' -and $shot[2] -match '只截一張' -and $shot[2] -notmatch '還在變') "輸出：$($shot -join ' | ')"
+Check 'Get-PbiScreenshot：視窗原本縮到最小時講已經還原' ($shot[1] -match '縮到最小' -and $shot[1] -match '還原') "輸出：$($shot[1])"
 $script:Canned.Remove('/api/desktop-screenshot')
 Expect-Call Get-PbiModelProps    '端點' { Get-PbiModelProps }    '/api/model-props'
 

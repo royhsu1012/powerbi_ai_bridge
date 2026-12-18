@@ -127,9 +127,8 @@ public class DesktopBridgeTests {
         Assert.Contains("再截一次", ex.Message);
     }
 
-    // ── P-036：畫完了沒有，看連續幾張圖是不是完全相同 ─────────────────────
-    // 2026-12-18 實測：畫完的畫面每一張的位元組都相同；還在畫的時候每一張都不同，
-    // 包括大小已經不變、只剩一個視覺還在轉圈的那幾秒。所以不能比大小
+    // ── P-036、P-038：畫完了沒有，看這一張和前面的是不是完全相同 ─────────────
+    // 實測：畫完的畫面每一張的位元組都相同；還在畫的時候每一張都不同，包括大小已經不變、只剩一個視覺還在轉圈的那幾秒
 
     static string Frame(int bytes, int mark) {
         var png = new byte[bytes];
@@ -139,21 +138,32 @@ public class DesktopBridgeTests {
     static bool HasRegion(JsonElement p) => p.GetProperty("args").TryGetProperty("region", out _);
 
     [Fact]
+    public async Task Two_identical_frames_in_a_row_are_a_finished_page() {
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, pauseMs: 2);
+        Assert.True(r.Settled);
+        Assert.Equal(2, bridge.Calls.Count);
+        Assert.Equal(2, r.Frames);
+    }
+
+    [Fact]
     public async Task Frames_of_the_same_size_that_still_differ_are_not_a_finished_page() {
         int n = 0;                                   // 前六張大小一樣、內容不同，之後每一張都相同
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, Math.Min(++n, 7)));
         var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(9, bridge.Calls.Count);         // 第 7、8、9 張連續三張相同
+        Assert.Equal(8, bridge.Calls.Count);         // 第 8 張和第 7 張相同
         Assert.Equal(7, r.Shot.Png[0]);
     }
 
+    // 視窗被蓋住時實測到畫面在兩個狀態之間來回（像游標在閃）。那不是還在畫，不要一直等
     [Fact]
-    public async Task Three_identical_frames_in_a_row_are_a_finished_page() {
-        await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
+    public async Task A_picture_that_flips_between_two_states_is_not_waited_for() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, ++n % 2));
         var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(3, bridge.Calls.Count);
+        Assert.Equal(3, bridge.Calls.Count);         // 第 3 張和第 1 張相同
     }
 
     [Fact]
@@ -162,6 +172,7 @@ public class DesktopBridgeTests {
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, ++n % 250));
         var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 80, pauseMs: 2);
         Assert.False(r.Settled);
+        Assert.True(r.Frames > 1);
     }
 
     // 剛重新載入時畫面還沒開始變：從頭到尾沒變過的圖先不採信
@@ -171,7 +182,7 @@ public class DesktopBridgeTests {
         var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 300, pauseMs: 2);
         Assert.True(r.Settled);
         Assert.True(r.WaitedMs >= 300, $"只等了 {r.WaitedMs} ms");
-        Assert.True(bridge.Calls.Count > 3);
+        Assert.True(bridge.Calls.Count > 2);
     }
 
     [Fact]
@@ -180,18 +191,37 @@ public class DesktopBridgeTests {
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, Math.Min(++n, 2)));
         var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 60_000, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(4, bridge.Calls.Count);         // 一張舊的，接著三張相同
+        Assert.Equal(3, bridge.Calls.Count);         // 一張舊的，接著兩張相同
     }
 
-    // 比的是整個報表區：要的那一塊可能剛好沒有截到還在轉圈的地方。畫完之後才截那一塊，只截一次
+    // 比的是要的那一塊：頁面別處有一個很慢的視覺時，不用陪它等（P-038）
     [Fact]
-    public async Task A_region_is_captured_once_after_the_whole_view_has_stopped_changing() {
-        int n = 0;
-        await using var bridge = new FakeBridge((_, p) => HasRegion(p) ? Frame(50, 9) : Frame(1_000, Math.Min(++n, 3)));
+    public async Task Only_the_requested_area_is_compared() {
+        await using var bridge = new FakeBridge((_, _) => Frame(50, 9));
         var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", new DesktopBridge.Region(0, 0, 100, 50), 1.0, pauseMs: 2);
         Assert.True(r.Settled);
-        Assert.Equal(50, r.Shot.Png.Length);
-        Assert.Equal(new[] { false, false, false, false, false, true }, bridge.Calls.Select(c => HasRegion(c.Params)).ToArray());
+        Assert.Equal(new[] { true, true }, bridge.Calls.Select(c => HasRegion(c.Params)).ToArray());
+    }
+
+    // 不是 Power BI 目前顯示的頁，實測每張要 2.6 到 3 秒。再截一張來比對就超過使用者要的 3 秒，所以只截一張並標出來
+    [Fact]
+    public async Task A_page_that_takes_seconds_per_frame_is_captured_once_and_marked() {
+        await using var bridge = new FakeBridge((_, _) => { Thread.Sleep(80); return Frame(1_000, 1); });
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, pauseMs: 2, slowFrameMs: 40);
+        Assert.False(r.Settled);
+        Assert.Equal(1, r.Frames);
+        Assert.Single(bridge.Calls);
+        Assert.True(r.FirstFrameMs >= 40);
+    }
+
+    // 剛重新載入的頭一兩張本來就慢（實測 1.6 秒）。那不是別頁，要照常等畫面畫完
+    [Fact]
+    public async Task A_slow_first_frame_right_after_a_reload_is_still_compared() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => { if (++n == 1) Thread.Sleep(80); return Frame(1_000, Math.Min(n, 2)); });
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 0, pauseMs: 2, slowFrameMs: 40);
+        Assert.True(r.Settled);
+        Assert.Equal(3, bridge.Calls.Count);
     }
 
     // 等到上限還在變的頁面（有動畫，或查詢真的很久）：下一次不要再等那麼久。畫完一次或重新載入之後恢復
@@ -209,6 +239,31 @@ public class DesktopBridgeTests {
         DesktopBridge.SetRestless(key, true);
         await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s2");      // 重新載入了
         Assert.False(DesktopBridge.IsRestless(key));
+    }
+
+    // 平常最多等 3 秒；服務自己知道 Power BI 正在重畫（剛重新載入、剛截過別頁）才等到畫完（P-038）
+    [Fact]
+    public async Task The_wait_is_short_unless_power_bi_is_known_to_be_redrawing() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : Reloaded);
+        string key = NewKey();
+        Assert.Equal(3_000, DesktopBridge.WaitBudgetMs(key, "p1"));           // 沒有紀錄
+        Assert.False(DesktopBridge.IsLoaded(key, "s1"));
+        await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1");        // 剛重新載入
+        Assert.True(DesktopBridge.IsLoaded(key, "s1"));
+        Assert.False(DesktopBridge.IsLoaded(key, "s2"));                      // 檔案又改了
+        Assert.Equal(20_000, DesktopBridge.WaitBudgetMs(key, "p1"));
+        DesktopBridge.SetRestless(key, true);
+        Assert.Equal(1_500, DesktopBridge.WaitBudgetMs(key, "p1"));
+    }
+
+    // 截過別頁之後，Power BI 會把目前顯示的那一頁重畫一次（實測約 6 秒）
+    [Fact]
+    public void Right_after_another_page_was_captured_the_page_gets_time_to_redraw() {
+        string key = NewKey();
+        DesktopBridge.NoteCaptured(key, "p1");
+        Assert.Equal(3_000, DesktopBridge.WaitBudgetMs(key, "p1"));           // 上一張就是這一頁
+        Assert.Equal(long.MaxValue, DesktopBridge.MsSinceOtherPage(key, "P1"));
+        Assert.Equal(20_000, DesktopBridge.WaitBudgetMs(key, "p2"));          // 上一張是別頁
     }
 
     // ── P-037：Power BI 開著對話框時不接受任何操作 ─────────────────────────

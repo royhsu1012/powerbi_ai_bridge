@@ -81,6 +81,10 @@ namespace PBIBridgeCSharp {
                     // 檢查的永遠是整頁，不是要截的那一塊：Power BI 照螢幕上的位置裁圖，會裁到別的地方（P-031）。
                     string seen  = ReportPages.FieldsIn(page).Fingerprint;
                     string stamp = ReportPages.FolderStamp(Path.Combine(pagesDir, "..", ".."));
+                    // 報表檔改過、接下來要重新載入：壞掉的檔案不該載入，請呼叫端先跑過報表健檢再送一次。
+                    // 檔案沒改過就不用健檢，每一張省半秒（P-038）
+                    if (req.Checked != true && !DesktopBridge.IsLoaded(DesktopBridge.LoadKey(inst), stamp))
+                        return Results.Ok(new { NeedsCheck = true });
                     bool reloaded = await Task.Run(() => DesktopBridge.EnsureLoaded(inst, stamp));
                     var usage = ReportPages.FieldsIn(page);
                     IResult Changed() => Results.Json("❌ 沒有截圖：檢查的時候這一頁的報表檔被改了，檢查到的不是畫面上的那一份。改完再截一次。", statusCode: 409);
@@ -143,11 +147,21 @@ namespace PBIBridgeCSharp {
 
                     // 視窗開著的期間檔案可能被改過又重新載入：再對一次指紋
                     if (ReportPages.FieldsIn(page).Fingerprint != usage.Fingerprint) return Changed();
-                    // 等畫面畫完才交出圖：連續三張完全相同（P-036）。上一次等到上限還在變的頁面，這一次少等一點
+                    // 視窗的狀態決定一張圖要多久（P-038）：縮到最小先還原，再放到最上面讓它真的被畫出來。
+                    // 都不搶焦點，截完放回原本的位置。KeepBehind 是不要動視窗的前後順序
+                    bool? restored = await DesktopWindow.RestoreAsync(inst.PbiPid);
+                    if (restored == null && DesktopWindow.IsMinimized(inst.PbiPid) == true)
+                        throw new OpException("❌ Power BI 的視窗縮到最小，還原不了。這時畫一張圖要十秒上下，常常逾時。請使用者把視窗還原再截。", 409);
+                    var raised = req.KeepBehind == true ? null : DesktopWindow.Raise(inst.PbiPid);
                     string pipe = DesktopBridge.PipeName(inst.PbiPid), key = DesktopBridge.LoadKey(inst);
-                    var settled = await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0,
-                                      sinceLoadMs: DesktopBridge.MsSinceLoad(key), maxWaitMs: DesktopBridge.IsRestless(key) ? 5_000 : 30_000);
-                    DesktopBridge.SetRestless(key, !settled.Settled);
+                    DesktopBridge.SettledShot settled;
+                    try {
+                        if (raised != null || restored == true) await Task.Delay(250);
+                        settled = await DesktopBridge.CaptureSettledAsync(pipe, page.Id, region, req.Scale ?? 1.0,
+                                      sinceLoadMs: DesktopBridge.MsSinceLoad(key), maxWaitMs: DesktopBridge.WaitBudgetMs(key, page.Id));
+                    } finally { DesktopWindow.PutBack(raised); }
+                    DesktopBridge.NoteCaptured(key, page.Id);
+                    DesktopBridge.SetRestless(key, !settled.Settled && settled.Frames > 1);
                     var shot = settled.Shot;
                     var size = DesktopBridge.PngSize(shot.Png);
                     string file = SaveScreenshot(page.Id, shot.Png);
@@ -157,7 +171,10 @@ namespace PBIBridgeCSharp {
                         File = file, Page = page.Name, PageId = page.Id,
                         Region = region == null ? null : new[] { region.X, region.Y, region.Width, region.Height },
                         Bytes = shot.Png.Length, Width = size?.Width, Height = size?.Height, usage.Visuals, Asked = asked,
-                        Reloaded = reloaded, settled.Settled, settled.WaitedMs, Blank = DesktopBridge.LooksBlank(shot.Png)
+                        Reloaded = reloaded, settled.Settled, settled.WaitedMs, Blank = DesktopBridge.LooksBlank(shot.Png),
+                        settled.Frames, FrameMs = settled.FirstFrameMs, Restored = restored == true,
+                        // 單張就要好幾秒：要的不是 Power BI 目前顯示的那一頁，只截了一張、沒有比對
+                        Single = settled.Frames == 1 && !settled.Settled
                     });
                 } catch (OpException ex) {
                     return Fail(ex);
