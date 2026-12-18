@@ -38,8 +38,9 @@
 | 直接改了報表檔案，使用者接受變更後又變回舊的 | 接受之前有人送了 Ctrl+S（`Save-PbiModel`），舊版面被寫回磁碟 | 從備份的 `.Report` 還原再來一次；順序見 `docs\pbip-report-editing.md` |
 | `Update-PbiReport`、`Get-PbiScreenshot` 回 503「連不上 … Desktop Bridge」 | Power BI Desktop 太舊、選項裡的 Desktop Bridge 被關掉，或公司用原則停用 | 請使用者看「選項 → 安全性 → Desktop Bridge」有沒有勾。不行就退回舊做法：請他按「接受變更」、截圖給你 |
 | 上面兩個指令回 409，訊息提到未存檔的變更 | 重新載入會用磁碟上的內容蓋掉 Power BI 記憶體裡的，所以服務不送 | 你剛寫過模型：`Save-PbiModel -Expect <每一個名稱>`。不是你的變更：請使用者決定要存檔還是放棄，不要替他存 |
-| `Get-PbiScreenshot` 回 504（逾時） | 多半是那一頁不是 Power BI 目前顯示的頁面（原因還沒確認） | 請使用者在 Power BI 點一下那一頁，再試一次。不要連續重送 |
-| `Get-PbiScreenshot` 回 403 | 那一塊的視覺用到不是「開放」的欄位，或有視覺的檔案讀不懂 | 照回應的 `reason` 與 `hint`，先用 `-Visual` 縮小範圍。見 `docs\data-protection.md` 的「截圖」 |
+| `Get-PbiScreenshot` 回 504（逾時） | 那一頁不是 Power BI 目前顯示的頁面（2026-12-18 兩個方向都實測過） | 請使用者在 Power BI 點一下那一頁，再試一次。不要連續重送 |
+| 截到的圖不是要的那一塊（功能區、頁面的其他地方） | Power BI 照螢幕上的位置裁圖，那一塊被捲到畫面外 | 請使用者把那一塊捲到畫面上再截。不要連續重試 |
+| `Get-PbiScreenshot` 回 403 | 那一頁用到不是「開放」的欄位（檢查的一律是整頁），或有檔案讀不懂 | 換範圍沒有用。照回應的 `reason` 與 `hint`；見 `docs\data-protection.md` 的「截圖」 |
 | `Get-PbiScreenshot` 回 409，訊息說報表檔被改了 | 檢查與截圖之間，那一頁的檔案變了 | 等檔案寫完再截一次 |
 | 上面這些指令回 404 | 黑窗裡跑的是舊版服務 | 請使用者關掉黑窗，重新雙擊 `PBI AI Bridge.bat` |
 | 防毒跳警報 | 做了行程終止／遞迴掃描／執行新編譯的 exe | 停下來告訴使用者你剛做了什麼、時間點，讓他對照警報。之後改走「請使用者代勞」的路線 |

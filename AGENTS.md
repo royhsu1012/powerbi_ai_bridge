@@ -45,7 +45,7 @@ Invoke-Dax 'EVALUATE SUMMARIZECOLUMNS(Sales[product_line], "額", SUM(Sales[amou
 
 **在 PowerShell 端過濾。** 管線裡的資料不會進入 context，只有最後的輸出會。先用 `Select-Object`、`Where-Object`、`Measure-Object` 縮小再輸出。
 
-**截圖也是資料。** `Get-PbiScreenshot` 截到的值會原樣進入 context，遮蔽作用不到圖上。只截需要的那一塊（`-Visual`、`-Region`），看數字用查詢。那一塊用到受限欄位時回 403，處理方式同上。有它可用時，不要改用沒有檢查的方式截 Power BI 的視窗。
+**截圖也是資料。** `Get-PbiScreenshot` 截到的值會原樣進入 context，遮蔽作用不到圖上。只截需要的那一塊（`-Visual`、`-Region`），看數字用查詢。那一頁用到受限欄位時回 403，換範圍沒有用，處理方式同上。拿到圖先確認是不是要的那一塊：範圍不在螢幕上時會裁錯。有它可用時，不要改用沒有檢查的方式截 Power BI 的視窗。
 
 模型還沒設定過保護時（`(Get-PbiProtection -Raw).configured` 是 `false`），查資料之前提醒使用者到「資料保護」分頁花一分鐘設定，因為通用規則只認得英文欄名。他說看過了就不要再提。
 

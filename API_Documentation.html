@@ -331,8 +331,8 @@
                         <div class="badges"><span class="tag post">POST</span></div>
                         <h3>/api/desktop-screenshot</h3>
                         <h4>擷取報表頁面（僅 PBIP）</h4>
-                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。圖存在暫存資料夾，回傳檔案路徑。</p>
-                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：服務先重新載入報表，再讀那一塊的視覺用到的欄位（量值會展開）。<span class="hl">都是「開放」才直接截</span>；用到受限欄位回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。</span></span>
+                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。只截得到 Power BI 目前顯示的那一頁。圖存在暫存資料夾，回傳檔案路徑。</p>
+                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：服務先重新載入報表，再讀那一頁用到的欄位（量值會展開，含篩選條件；截哪一塊都檢查整頁）。<span class="hl">都是「開放」才直接截</span>；用到受限欄位回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。</span></span>
                     </div>
                     <div class="api-card">
                         <div class="badges"><span class="tag get">GET</span></div>

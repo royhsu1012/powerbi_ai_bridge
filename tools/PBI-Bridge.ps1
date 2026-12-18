@@ -666,7 +666,10 @@ function Get-PbiScreenshot {
 
       一個指令做完三件事：報表健檢（有錯誤就停，-SkipCheck 跳過）→ 從磁碟重新載入報表 → 截圖。
       所以改完檔案可以直接截，不用另外 Update-PbiReport。
-      服務會檢查那一塊的視覺用到的欄位：都是「開放」才直接截；用到受限欄位回 403，照回應的 hint 處理。
+      服務檢查的是整頁用到的欄位（含篩選條件），不是要截的那一塊：都是「開放」才直接截；
+      用到受限欄位回 403，換範圍沒有用，照回應的 hint 處理。
+      只截得到 Power BI 目前顯示的那一頁，而且範圍要在螢幕上看得到，不然裁到的是別的地方：
+      拿到圖先確認是不是要的那一塊。
 
       -Page    頁面的顯示名稱或 ID
       -Visual  只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
@@ -691,7 +694,7 @@ function Get-PbiScreenshot {
     $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
     "$($r.file)"
     $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '整頁' }
-    "「$($r.page)」$where，$($r.visuals) 個視覺，$([math]::Round([double]$r.bytes / 1KB)) KB$(if ($r.asked) { '，使用者已同意' })"
+    "「$($r.page)」$where，整頁 $($r.visuals) 個視覺都檢查過，$([math]::Round([double]$r.bytes / 1KB)) KB$(if ($r.asked) { '，使用者已同意' })"
 }
 
 function Get-PbiMQuery {
