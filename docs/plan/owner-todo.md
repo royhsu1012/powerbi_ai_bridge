@@ -28,5 +28,6 @@
   1. 打開 `.claude/settings.json`，在 `PreToolUse` 底下刪掉提到 `guard-data-access.ps1` 的那一整組（從 `"matcher": "Bash|PowerShell",` 的前一個 `{` 到對應的 `},`）。留下提到 `hook.ps1` 的那一組。
   2. 刪掉 `.claude/hooks/guard-data-access.ps1`。
   3. 告訴 AI，它會更新打包清單與文件，並跑完整檢查。這個修改要 `consent-approved` 標籤。
-- [ ] **要不要接微軟的 Desktop Bridge。** 它能讓 AI 自己重新載入報表與截圖，不用你按「接受變更」。調查與建議在 `docs/decisions/desktop-reload-and-screenshot.md`。四個方法都在你的電腦試過，可以用：改完報表檔後一秒內重新載入，不用按「接受變更」內容就更新了。還沒試的情況文件裡有列。
+- [ ] **Desktop Bridge 已經做進工具（分支 `feat/desktop-bridge`），要你實機測。** 重新啟動服務後告訴 AI「測試重新載入與截圖」。要看的是：`Update-PbiReport` 有沒有更新畫面、Power BI 有沒有還跳「接受變更」、截到受限欄位的畫面時確認視窗有沒有跳出來、防毒有沒有記錄。
+- [ ] **要不要保留微軟的 Desktop Bridge 這條路。** 它能讓 AI 自己重新載入報表與截圖，不用你按「接受變更」。調查與建議在 `docs/decisions/desktop-reload-and-screenshot.md`。四個方法都在你的電腦試過，可以用：改完報表檔後一秒內重新載入，不用按「接受變更」內容就更新了。還沒試的情況文件裡有列。
 - [ ] **要不要讓 commit 時也檢查問題記錄。** 現在 commit 只跑建置與測試，問題記錄的格式錯誤要跑 `git guard check` 才看得到（P-027）。要改 `tools/guard/guard.sh`，這個修改要 `consent-approved` 標籤。

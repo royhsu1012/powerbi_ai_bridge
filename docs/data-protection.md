@@ -179,7 +179,7 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
 
 ## 確認視窗的共通規矩
 
-三種情況服務會在使用者的螢幕跳確認視窗：放行單一句查詢（`-AskUser`）、放寬欄位等級、
+四種情況服務會在使用者的螢幕跳確認視窗：放行單一句查詢（`-AskUser`）、放行一張截圖（`Get-PbiScreenshot -AskUser`）、放寬欄位等級、
 經由 API 改寫 Power Query（`Set-PbiMQuery`、`Set-PbiExpression`、`New-PbiTable -Kind m`、
 `Add-PbiColumn -SourceColumn`、含 M 的還原與批次 —— 因為 M 可以把受限欄位的內容搬進開放的欄位）。
 
@@ -192,11 +192,24 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
   先確認有沒有寫進去（`Get-PbiProtection`、`(Get-PbiMQuery <表> -Show) -eq $m`），再決定下一步
 - 被拒絕之後不要換個說法再送一次。如實回報，問使用者想怎麼做
 
+## 截圖：比查詢嚴格
+
+`Get-PbiScreenshot` 截到的圖會原樣進入 context，遮蔽與代號都作用不到圖上，所以規則比查詢嚴格：
+**那一塊的視覺只要用到不是「開放」的欄位，就要使用者同意** —— 彙總過的金額也一樣，量值會展開到它用的欄位。
+
+- 服務讀的是 PBIP 的報表檔：視覺檔裡引用到的欄位都算（投影、篩選、條件式格式）。PBIX 讀不到，所以不能截
+- 用 `-Visual` 或 `-Region` 只截一塊時，只檢查那一塊裡的視覺。群組裡的視覺位置算不準，一律算在內
+- 有視覺的檔案讀不懂、量值的定義展開不完整、保護設定讀不到：直接拒絕，不能用 `-AskUser` 放行
+- 403 而且 `canAskUser` 是 `true`：先縮小範圍。真的要看才加 `-AskUser`，規矩同下一節。受限欄位超過 12 個時視窗列不完，不能詢問
+- 每一次截圖都寫進稽核紀錄：放行、擋下、使用者同意或拒絕
+- 使用者把整個模型全開放時，每一欄都算開放
+
 ## 這套機制做不到的事（不要對使用者說成做得到）
 
 - 「只能計數」擋的是列出與分組。`COUNTROWS(FILTER(客戶, 客戶[名稱] = "某公司"))` 仍然會回一個數字 ——
   也就是可以問「有沒有這個值」。**不要用這種方式一步步把內容問出來**
 - 「只能彙總」在條件篩到只剩一筆時，加總就等於那一筆
+- 截圖的檢查只看那一塊用到哪些欄位。全部是「開放」就直接截，圖上的值一樣會進入 context
 - 「換成代號」不是加密：同一個客戶永遠是同一個代號，客戶不多或特徵明顯時，從金額與地區仍然猜得出是誰
 
 ## DMV：只開放中繼資料與儲存統計

@@ -120,7 +120,7 @@ Save-PbiModel -VerifyOnly -Expect 'V3_Amt'     # 不送按鍵，只看磁碟 —
 - 驗證範圍只有**選定實例自己的檔案**：PBIX 看那一個檔；PBIP 看它的 `.Report` 與 `.SemanticModel`
   兩個資料夾（照 `.pbip` 與 `definition.pbir` 裡的指標找，不是看檔名猜）。
   Ctrl+S 也只送給那一個行程 —— 不會誤存到別的 PBI，旁邊不相干的檔案被寫入也不會被當成存檔成功
-- ⚠️ **Ctrl+S 存的是整份檔案，包含報表版面**。你剛直接改過報表檔案、使用者還沒按「接受變更」時，
+- ⚠️ **Ctrl+S 存的是整份檔案，包含報表版面**。你剛直接改過報表檔案、還沒重新載入（`Update-PbiReport`，或使用者按「接受變更」）時，
   這一存會把 Power BI 記憶體裡的舊版面寫回去，蓋掉你的修改（見 `docs\pbip-report-editing.md`）
 
 ### 驗算範例

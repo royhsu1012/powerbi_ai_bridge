@@ -126,24 +126,31 @@
 
 - `objects`、`visualContainerObjects` 底下每個屬性的值都是**陣列**（本報表 374 個視覺全部如此）；
   寫成物件的話，據回報 Desktop 會默默丟掉整個視覺 ⚠️。
-- 視覺類型名稱：堆疊直條圖是 `columnChart`、群組直條圖是 `clusteredColumnChart`、堆疊橫條圖是 `barChart`。
+- 視覺類型名稱：堆疊直條圖是 `columnChart`、群組直條圖是 `clusteredColumnChart`、堆疊橫條圖是 `barChart`。直條加折線是 `lineClusteredColumnComboChart`（群組）與 `lineStackedColumnComboChart`（堆疊）。
   寫錯名稱會被當成沒安裝的自訂視覺。
 - 表格（`tableEx`）的欄位投影不要加 `"active": true`：據回報加了之後只顯示那一欄，量值欄會消失 ⚠️。
   矩陣（`pivotTable`）的列與欄帶 `active` 是正常的（標示展開到哪一層）—— 本報表 18 個矩陣都是這樣，11 個表格都沒有。
-- **驗法**：寫完跑 `Test-PbiReport`；新的視覺類型第一次用時，請使用者接受變更後截圖確認。
+- **驗法**：寫完跑 `Test-PbiReport`；新的視覺類型第一次用時，`Update-PbiReport` 之後用 `Get-PbiScreenshot -Visual` 看一眼。
 
 ### 15. 版面與互動的幾個坑 ⚠️
 
 - 圖層由 `z` 值決定：底色的形狀要給最小的 `z`，否則會蓋住上面的標題與按鈕。
 - 新頁面會吃到報表層級的篩選（`report.json` 的 `filterConfig`），寫新頁之前先看一眼。
 - 不同維度表的切片器不會互相連動：在切片器加視覺層的量值篩選（`[計數] > 0`），不要為此開雙向關聯。
+- 直條圖與組合圖預設會顯示數值軸的標題（量值名稱）。視覺標題已經講過時關掉：`valueAxis` 的 `showAxisTitle` 設成 `false`（2026-12-18 截圖確認）。
+- 比率不要用第二軸疊在數量的直條圖上：分母很小的期間比率會衝得很高，整條線只剩幾個尖點。比率另外放卡片或表格。
+- 卡片的數字預設會自動縮寫成 K、M。要原樣顯示時，把 `labels` 的 `labelDisplayUnits` 設成 `1D`。
 
-### 16. 能不截圖就不截圖 ✅ 2026-10-22
+### 16. 截圖：只截需要的那一塊 ✅ 2026-12-18
 
-- 截圖最貴（token），而且**會把報表畫面上的資料直接送進 context，資料保護完全管不到** ——
+- 截圖最貴（token），而且畫面上的值會原樣進入 context，遮蔽作用不到圖上 ——
   2026-10-22 一張截圖就帶進了切片器上的人名。
-- 優先順序：模型 → 橋接 API；報表 → 讀寫報表檔（`Test-PbiReport` 查結構）；
-  真的要看畫面時請使用者截圖或描述，自己截圖時縮小比例、只放大必要的區域，避開資料多的視覺。
+- PBIP 用 `Get-PbiScreenshot`：服務先檢查那一塊用到的欄位（`docs\data-protection.md` 的「截圖」）。
+  優先 `-Visual`，其次 `-Region`，整頁最後才用。1280 寬的一塊實際拿到約 976 像素寬，夠看版面；
+  `-Scale` 只在字看不清楚時調大。
+- 看數字用查詢，看結構用 `Test-PbiReport`，都不用截圖。
+- PBIX 或連不上 Desktop Bridge 時請使用者截圖或描述。只能用別的方式截圖時，縮小比例、只放大必要的區域，避開資料多的視覺。
+- 圖上會帶到 Power BI 自己的提示框；不是目前顯示的那一頁可能逾時（P-030）。
 
 ---
 

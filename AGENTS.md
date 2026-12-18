@@ -39,11 +39,13 @@ Invoke-Dax 'EVALUATE SUMMARIZECOLUMNS(Sales[product_line], "額", SUM(Sales[amou
 - 讀寫 `%LOCALAPPDATA%\PBI_AI_Bridge\`（API 金鑰與保護設定），或把金鑰印出來。
 - 把代號當成真名解讀或寫進量值，或對使用者說代號是加密。
 
-**會跳確認視窗的動作**，送出之前先在對話裡講要做什麼、為什麼：`-AskUser`、放寬等級，以及改寫 M（`Set-PbiMQuery`、`Set-PbiExpression`、`New-PbiTable -Kind m`、`Add-PbiColumn -SourceColumn`、含 M 的還原與批次）。
+**會跳確認視窗的動作**，送出之前先在對話裡講要做什麼、為什麼：`-AskUser`（查詢、截圖）、放寬等級，以及改寫 M（`Set-PbiMQuery`、`Set-PbiExpression`、`New-PbiTable -Kind m`、`Add-PbiColumn -SourceColumn`、含 M 的還原與批次）。
 
 **M 腳本伺服器管不到，靠你自律。** 裡面有連線字串，篩選步驟可能寫死客戶名稱。`Get-PbiMQuery` 預設只存檔；加 `-Show` 之前先說明用途，一次只讀一張表。寫完一定要問使用者 Power BI 有沒有出現套用提示。不要執行 `Get-PbiSchema | ConvertTo-Json`，那會把全部 M 拉進 context。
 
 **在 PowerShell 端過濾。** 管線裡的資料不會進入 context，只有最後的輸出會。先用 `Select-Object`、`Where-Object`、`Measure-Object` 縮小再輸出。
+
+**截圖也是資料。** `Get-PbiScreenshot` 截到的值會原樣進入 context，遮蔽作用不到圖上。只截需要的那一塊（`-Visual`、`-Region`），看數字用查詢。那一塊用到受限欄位時回 403，處理方式同上。有它可用時，不要改用沒有檢查的方式截 Power BI 的視窗。
 
 模型還沒設定過保護時（`(Get-PbiProtection -Raw).configured` 是 `false`），查資料之前提醒使用者到「資料保護」分頁花一分鐘設定，因為通用規則只認得英文欄名。他說看過了就不要再提。
 
@@ -94,7 +96,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 - **查詢**以 `EVALUATE` 或 `DEFINE` 開頭。`truncated` 是 `true` 代表還有資料沒帶回來，不要當成全部，總數用 `COUNTROWS`。
 - **寫入只進記憶體，存檔才進檔案。** 用 `Save-PbiModel -Expect <剛寫的內容>`，看到 `expectFound = true` 才算存到，`fileChanged` 不是證據。沒找到就等幾秒再存一次，還是不行就請使用者按 Ctrl+S，再用 `-VerifyOnly` 檢查。PBIX 沒辦法檢查內容，回報時要講明。
 - **出錯時先讀回應的內容再判斷**，不要只看狀態碼。
-- **直接改 PBIP 報表檔之前**，先把模型的變更存檔，再備份整個 `.Report` 資料夾。改完之後、使用者按「接受變更」之前**不准存檔**，否則舊版面會蓋掉你的修改。
+- **直接改 PBIP 報表檔之前**，先把模型的變更存檔（`-Expect` 列出每一個剛寫的名稱），再備份整個 `.Report` 資料夾。改完用 `Update-PbiReport` 讓 Power BI 重新載入；連不上時才請使用者按「接受變更」。重新載入之前**不准存檔**，否則舊版面會蓋掉你的修改。
 
 ## 5. 安全守則
 
