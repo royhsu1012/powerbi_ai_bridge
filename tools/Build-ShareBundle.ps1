@@ -66,6 +66,7 @@ $Whitelist = @(
     'pbibridge_csharp\Endpoints\Read.cs'
     'pbibridge_csharp\Endpoints\ReportStyle.cs'
     'pbibridge_csharp\Endpoints\SaveAndRefresh.cs'
+    'pbibridge_csharp\Endpoints\Settings.cs'
     'pbibridge_csharp\Endpoints\Snapshots.cs'
     'pbibridge_csharp\Endpoints\Writes.cs'
     'pbibridge_csharp\pbibridge_csharp.csproj'

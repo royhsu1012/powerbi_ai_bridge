@@ -212,6 +212,7 @@ namespace PBIBridgeCSharp {
             MapReportStyle(app);
             MapSaveAndRefresh(app);
             MapSnapshots(app, snapshotPath);
+            MapSettings(app, projectRoot, snapshotPath);
             MapWrites(app);
             MapBatch(app);
 

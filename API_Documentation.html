@@ -200,6 +200,7 @@
             <a href="#p9"><span class="n">玖</span>批次</a>
             <a href="#p10"><span class="n">拾</span>資料保護</a>
             <a href="#p11"><span class="n">拾壹</span>報表風格</a>
+            <a href="#p12"><span class="n">拾貳</span>設定</a>
         </nav>
 
         <main class="content">
@@ -207,7 +208,7 @@
                 <h1>API 文件</h1>
                 <p>AI 代理與 PowerShell 透過這些端點讀寫執行中的 Power BI Desktop 模型。</p>
                 <div class="facts">
-                    <span class="fact"><i data-icon="list"></i>41 個 API 端點</span>
+                    <span class="fact"><i data-icon="list"></i>42 個 API 端點</span>
                     <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
                     <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
                     <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
@@ -259,7 +260,7 @@
                         <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span><span class="tag">給人用</span></div>
                         <h3>/</h3>
                         <h4>網頁儀表板</h4>
-                        <p>兩個檢視：「模型結構」瀏覽資料表、欄位、DAX 量值與 M 腳本；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
+                        <p>四個分頁：「總覽」看現況；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「客製」列出可以改的設定；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
                         <span class="note"><i data-icon="key"></i><span>金鑰由服務在第一次啟動時產生，存在這台電腦的 <code>%LOCALAPPDATA%\PBI_AI_Bridge\api-key.txt</code> —— 不在工具資料夾裡，也不會印在主控台。<code>tools\PBI-Bridge.ps1</code> 會自己讀；自己寫用戶端時從那個檔案取值，放進 <code>X-API-Key</code> 標頭。</span></span>
                         <span class="note warn"><i data-icon="shield"></i><span>所有請求只接受 Host 為 <code>localhost</code>／<code>127.0.0.1</code>（擋 DNS rebinding），CORS 也不允許 <code>null</code> 來源 —— 其他網站拿不到這個頁面裡的金鑰。</span></span>
                     </div>
@@ -714,11 +715,25 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                     </div>
                 </div>
             </section>
+
+            <section class="part" id="p12">
+                <div class="part-head"><h2><span class="n">拾貳</span>設定</h2><span class="sub">服務目前生效的設定 · 唯讀</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/settings</h3>
+                        <h4>目前生效的通用規則、筆數上限與檔案位置</h4>
+                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>。
+                           不需要指定 Power BI。不含金鑰，也不含任何模型的逐欄設定。</p>
+                        <span class="note"><i data-icon="info"></i><span>沒有對應的寫入端點。設定檔由使用者自己修改，改完要重新啟動服務。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
+                    </div>
+                </div>
+            </section>
         </main>
     </div>
 
     <footer class="footer">
-        PBI AI Bridge · .NET 10 + TOM（寫入）／ADOMD（查詢）· 41 個 API 端點 · 多實例感知<br>
+        PBI AI Bridge · .NET 10 + TOM（寫入）／ADOMD（查詢）· 42 個 API 端點 · 多實例感知<br>
         PowerShell 封裝見 <code>tools/PBI-Bridge.ps1</code>，工作規範見 <code>AGENTS.md</code>
     </footer>
 
