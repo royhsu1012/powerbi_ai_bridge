@@ -203,6 +203,17 @@ public class DesktopBridgeTests {
         Assert.Single(bridge.Calls);
     }
 
+    // P-039：不是目前顯示的頁每一張都不一樣，剛重新載入時上限是 20 秒，比下去只是白等。第一張就慢的不比對
+    [Fact]
+    public async Task A_slow_first_frame_is_handed_over_without_comparing_even_when_there_is_time() {
+        int n = 0;
+        await using var bridge = new FakeBridge((_, _) => { Thread.Sleep(80); return Frame(1_000, (byte)++n); });
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 2_000, pauseMs: 2, slowFrameMs: 50);
+        Assert.False(r.Settled);
+        Assert.Equal(1, r.Frames);
+        Assert.Single(bridge.Calls);
+    }
+
     // 平常最多等 3 秒；剛重新載入時 Power BI 還在重畫，等到畫完。檔案改了沒有，決定要不要先健檢
     [Fact]
     public async Task The_wait_is_three_seconds_unless_the_report_was_just_reloaded() {
