@@ -1,0 +1,196 @@
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+using Xunit;
+
+namespace PBIBridgeCSharp.Tests;
+
+/// <summary>
+/// Desktop Bridge 的用戶端。對面是測試裡的假管道，不需要 Power BI。
+/// 最重要的一條：有未存檔的變更時不重新載入，因為重新載入會用磁碟上的內容蓋掉記憶體裡的。
+/// </summary>
+public class DesktopBridgeTests {
+
+    const string Saved   = "\"result\":{\"currentFilePath\":\"C:\\\\work\\\\Sample.pbip\",\"hasUnsavedChanges\":false}";
+    const string Unsaved = "\"result\":{\"currentFilePath\":\"C:\\\\work\\\\Sample.pbip\",\"hasUnsavedChanges\":true}";
+
+    [Fact]
+    public async Task State_says_which_file_is_open_and_whether_it_has_unsaved_changes() {
+        await using var bridge = new FakeBridge((_, _) => Unsaved);
+        var state = await DesktopBridge.GetStateAsync(bridge.Pipe);
+        Assert.Equal(@"C:\work\Sample.pbip", state.FilePath);
+        Assert.True(state.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task Each_request_carries_the_params_object_the_bridge_requires() {
+        await using var bridge = new FakeBridge((_, _) => Saved);
+        await DesktopBridge.GetStateAsync(bridge.Pipe);
+        var call = Assert.Single(bridge.Calls);
+        Assert.Equal(DesktopBridge.StateMethod, call.Method);
+        Assert.Equal(JsonValueKind.Object, call.Params.GetProperty("args").ValueKind);     // 不帶 params 會被 Desktop 拒絕
+        Assert.False(string.IsNullOrEmpty(call.Params.GetProperty("client").GetString()));
+    }
+
+    [Fact]
+    public async Task Reload_is_refused_while_power_bi_has_unsaved_changes() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Unsaved : "\"result\":{\"success\":true}");
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.ReloadFromDiskAsync(bridge.Pipe, reloadModel: false));
+        Assert.Equal(409, ex.StatusCode);
+        Assert.DoesNotContain(bridge.Calls, c => c.Method == DesktopBridge.ReloadMethod);  // 連送都不能送
+    }
+
+    [Fact]
+    public async Task A_state_reply_without_the_unsaved_flag_is_not_read_as_saved() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod
+            ? "\"result\":{\"currentFilePath\":null}" : "\"result\":{\"success\":true}");
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.ReloadFromDiskAsync(bridge.Pipe, reloadModel: false));
+        Assert.Equal(502, ex.StatusCode);
+        Assert.DoesNotContain(bridge.Calls, c => c.Method == DesktopBridge.ReloadMethod);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reload_passes_on_whether_to_reload_the_model(bool reloadModel) {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : "\"result\":{\"success\":true}");
+        await DesktopBridge.ReloadFromDiskAsync(bridge.Pipe, reloadModel);
+        var reload = Assert.Single(bridge.Calls, c => c.Method == DesktopBridge.ReloadMethod);
+        Assert.Equal(reloadModel, reload.Params.GetProperty("args").GetProperty("reloadModelDefinition").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_reload_that_reports_no_success_is_an_error() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : "\"result\":{\"success\":false}");
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.ReloadFromDiskAsync(bridge.Pipe, reloadModel: false));
+        Assert.Equal(502, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task Capture_returns_the_png_and_sends_the_region() {
+        byte[] png = { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+        string reply = "\"result\":{\"payload\":\"" + Convert.ToBase64String(png) + "\",\"mimeType\":\"image/png\",\"encoding\":\"Base64\","
+                     + "\"pageId\":\"p1\",\"pageDisplayName\":\"Overview\"}";
+        await using var bridge = new FakeBridge((_, _) => reply);
+        var shot = await DesktopBridge.CaptureAsync(bridge.Pipe, "p1", new DesktopBridge.Region(0, 100, 640, 200), scale: 1.0);
+        Assert.Equal(png, shot.Png);
+        Assert.Equal("Overview", shot.PageName);
+        var args = Assert.Single(bridge.Calls).Params.GetProperty("args");
+        Assert.Equal("p1", args.GetProperty("pageId").GetString());
+        Assert.Equal(100, args.GetProperty("region").GetProperty("y").GetDouble());
+        Assert.Equal(200, args.GetProperty("region").GetProperty("height").GetDouble());
+    }
+
+    [Theory]
+    [InlineData(0.2, 1.0)]
+    [InlineData(2.0, 2.0)]
+    [InlineData(9.0, 3.0)]
+    public async Task Scale_is_kept_inside_the_range_the_bridge_accepts(double asked, double sent) {
+        await using var bridge = new FakeBridge((_, _) => "\"result\":{\"payload\":\"AAAA\"}");
+        await DesktopBridge.CaptureAsync(bridge.Pipe, "p1", region: null, scale: asked);
+        var args = Assert.Single(bridge.Calls).Params.GetProperty("args");
+        Assert.Equal(sent, args.GetProperty("scale").GetDouble());
+        Assert.False(args.TryGetProperty("region", out _));                               // 沒指定就是整頁
+    }
+
+    [Fact]
+    public async Task A_missing_pipe_says_the_bridge_is_not_available() {
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.GetStateAsync("pbi-test-nobody-" + Guid.NewGuid().ToString("N")));
+        Assert.Equal(503, ex.StatusCode);
+        Assert.Contains("接受變更", ex.Message);                                           // 要講退路
+    }
+
+    [Fact]
+    public async Task A_timeout_reply_tells_the_caller_not_to_resend() {
+        await using var bridge = new FakeBridge((_, _) => "\"error\":{\"code\":-32504,\"message\":\"report.snapshot.capture exceeded timeout of 30s.\"}");
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0));
+        Assert.Equal(504, ex.StatusCode);
+        Assert.Contains("不要連續重送", ex.Message);
+    }
+
+    [Fact]
+    public async Task An_unknown_method_says_this_version_does_not_have_it() {
+        await using var bridge = new FakeBridge((_, _) => "\"error\":{\"code\":-32601,\"message\":\"Method not found\"}");
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.GetStateAsync(bridge.Pipe));
+        Assert.Equal(501, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_reply_split_across_writes_is_read_whole() {
+        await using var bridge = new FakeBridge((_, _) => Saved, splitWrites: true);
+        var state = await DesktopBridge.GetStateAsync(bridge.Pipe);
+        Assert.False(state.HasUnsavedChanges);
+    }
+
+    /// <summary>假的 Desktop Bridge：一次接一條連線，讀一個請求，照 reply 回一個回應。</summary>
+    sealed class FakeBridge : IAsyncDisposable {
+        public string Pipe { get; } = "pbi-test-" + Guid.NewGuid().ToString("N");
+        public List<(string Method, JsonElement Params)> Calls { get; } = new();
+
+        readonly Func<string, JsonElement, string> _reply;
+        readonly bool _splitWrites;
+        readonly CancellationTokenSource _stop = new();
+        readonly Task _loop;
+
+        public FakeBridge(Func<string, JsonElement, string> reply, bool splitWrites = false) {
+            _reply = reply;
+            _splitWrites = splitWrites;
+            var first = NewServer();           // 建好才回傳，用戶端不用等
+            _loop = Task.Run(() => ServeAsync(first));
+        }
+
+        NamedPipeServerStream NewServer() =>
+            new(Pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+
+        async Task ServeAsync(NamedPipeServerStream server) {
+            try {
+                while (true) {
+                    await using (server) {
+                        await server.WaitForConnectionAsync(_stop.Token);
+                        using var request = JsonDocument.Parse(await ReadFrameAsync(server));
+                        string method = request.RootElement.GetProperty("method").GetString()!;
+                        var parameters = request.RootElement.GetProperty("params").Clone();
+                        lock (Calls) Calls.Add((method, parameters));
+                        byte[] body = Encoding.UTF8.GetBytes("{\"jsonrpc\":\"2.0\",\"id\":1," + _reply(method, parameters) + "}");
+                        byte[] head = Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n");
+                        if (_splitWrites) {
+                            await WriteAsync(server, head[..5]); await WriteAsync(server, head[5..]);
+                            await WriteAsync(server, body[..(body.Length / 2)]); await WriteAsync(server, body[(body.Length / 2)..]);
+                        } else {
+                            await WriteAsync(server, head.Concat(body).ToArray());
+                        }
+                        server.WaitForPipeDrain();
+                    }
+                    server = NewServer();
+                }
+            } catch (OperationCanceledException) {
+            } catch (IOException) {
+            }
+        }
+
+        async Task WriteAsync(Stream s, byte[] bytes) {
+            await s.WriteAsync(bytes, _stop.Token);
+            await s.FlushAsync(_stop.Token);
+            if (_splitWrites) await Task.Delay(20, _stop.Token);
+        }
+
+        async Task<byte[]> ReadFrameAsync(Stream s) {
+            var head = new List<byte>();
+            var one = new byte[1];
+            while (!(head.Count >= 4 && head[^4] == 13 && head[^3] == 10 && head[^2] == 13 && head[^1] == 10)) {
+                if (await s.ReadAsync(one, _stop.Token) == 0) throw new EndOfStreamException();
+                head.Add(one[0]);
+            }
+            int length = int.Parse(Encoding.ASCII.GetString(head.ToArray()).Split(':')[1].Trim());
+            var body = new byte[length];
+            await s.ReadExactlyAsync(body, _stop.Token);
+            return body;
+        }
+
+        public async ValueTask DisposeAsync() {
+            _stop.Cancel();
+            try { await _loop; } catch (Exception) { }
+            _stop.Dispose();
+        }
+    }
+}
