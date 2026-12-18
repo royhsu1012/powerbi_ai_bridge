@@ -7,7 +7,7 @@
 | 文件 | 內容 |
 |---|---|
 | [manual.md](manual.md) | 使用說明書：安裝、設定、日常使用、運作原理、疑難排解 |
-| [API_Documentation.html](../API_Documentation.html) | API 端點。服務開著時從儀表板左下角開啟 |
+| 儀表板的「API 文件」分頁 | API 端點。服務開著時從儀表板左下角開啟（`http://localhost:5500/#api`）。內容在 `PowerBI_Visualizer.html` 裡 |
 | [packs/README.md](../packs/README.md) | 風格文件：有哪些檔案、怎麼做一份自己的、之後怎麼改 |
 
 ## 給 AI 代理的規範

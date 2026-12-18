@@ -47,7 +47,6 @@ $Whitelist = @(
     'AGENTS.md'
     '.gitignore'
     '.gitattributes'
-    'API_Documentation.html'
     'PowerBI_Visualizer.html'
     'packs\README.md'
     'tools\PBI-Bridge.ps1'

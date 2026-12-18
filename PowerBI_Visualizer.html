@@ -109,7 +109,7 @@
         .select-field { flex: 0 1 400px; margin-right: auto; }
         .select-field select { font-weight: 600; cursor: pointer; }
         .search-field { flex: 0 1 340px; }
-        body[data-view="overview"] .search-field, body[data-view="custom"] .search-field { display: none; }
+        body[data-view="overview"] .search-field, body[data-view="custom"] .search-field, body[data-view="api"] .search-field { display: none; }
 
         .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background .12s, border-color .12s; }
         .btn:disabled { opacity: .5; cursor: not-allowed; }
@@ -429,6 +429,54 @@
             .savebar, #toast { left: 50%; }
             .savebar { flex-wrap: wrap; width: auto; max-width: calc(100vw - 24px); }
         }
+
+        /* ── API 文件分頁（內容在 <template id="apiDoc">）─────────────────── */
+        .rail-link.active { background: rgba(255, 255, 255, .10); color: var(--rail-strong); }
+        .apidoc .hl { color: var(--accent-strong); font-weight: 600; }
+        .apidoc .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .apidoc .fact { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12.5px; }
+        .apidoc .fact svg.i { width: 14px; height: 14px; color: var(--accent); }
+        .api-toc { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+        .api-toc button { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 13px/1.4 var(--font); cursor: pointer; }
+        .api-toc button:hover { border-color: var(--accent); background: var(--accent-soft); }
+        .api-toc .n { color: var(--accent); font-weight: 600; }
+        .apidoc .callout { margin-bottom: 16px; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+        .apidoc .callout h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font: 600 16px/1.4 var(--display); }
+        .apidoc .callout h2 svg.i { width: 18px; height: 18px; color: var(--accent); }
+        .apidoc .callout p, .apidoc .callout li { line-height: 1.75; }
+        .apidoc .callout p + p { margin-top: 10px; }
+        .apidoc .callout ul { margin: 8px 0 0; padding-left: 22px; }
+        .apidoc table.simple { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13.5px; }
+        .apidoc table.simple th, .apidoc table.simple td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+        .apidoc table.simple th { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+        .apidoc table.simple tr:last-child td { border-bottom: 0; }
+        .apidoc .table-wrap { overflow-x: auto; }
+        .apidoc section.part { margin-top: 40px; scroll-margin-top: 12px; }
+        .apidoc .part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+        .apidoc .part-head h2 { font: 600 20px/1.3 var(--display); letter-spacing: -.01em; }
+        .apidoc .part-head .n { margin-right: 4px; color: var(--accent); }
+        .apidoc .part-head .sub { color: var(--muted); font-size: 13px; }
+        .api-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+        .api-card { min-width: 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+        .api-card.wide { grid-column: 1 / -1; }
+        .api-card.destructive { border-top: 3px solid var(--danger); }
+        .api-card h3 { font: 500 15px/1.45 var(--mono); word-break: break-all; }
+        .api-card h4 { margin: 2px 0 10px; font: 600 15px/1.4 var(--display); color: var(--muted); }
+        .api-card p + p { margin-top: 8px; }
+        .api-card ul { margin: 8px 0 0; padding-left: 20px; }
+        .api-card li { margin: 2px 0; }
+        .apidoc .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .apidoc .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--muted); font: 600 11.5px/1 var(--font); letter-spacing: .02em; }
+        .apidoc .tag.get { border-color: transparent; background: var(--ok-soft); color: var(--ok); font-family: var(--mono); }
+        .apidoc .tag.post { border-color: transparent; background: var(--accent-soft); color: var(--accent-strong); font-family: var(--mono); }
+        .apidoc .tag.danger { border-color: transparent; background: var(--danger-soft); color: var(--danger); }
+        .apidoc .code { display: block; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .apidoc .note { display: flex; gap: 8px; margin-top: 10px; padding: 9px 12px; border-left: 3px solid var(--line-strong); border-radius: 8px; background: var(--surface-2); font-size: 13px; line-height: 1.6; }
+        .apidoc .note svg.i { flex: none; margin-top: 3px; color: var(--accent); }
+        .apidoc .note.warn { border-left-color: var(--warn); }
+        .apidoc .note.danger { border-left-color: var(--danger); background: var(--danger-soft); }
+        .apidoc .note.danger svg.i { color: var(--danger); }
+        .apidoc .note code { background: var(--surface); }
     </style>
 </head>
 <body>
@@ -450,7 +498,7 @@
             </nav>
             <div class="rail-foot">
                 <div class="conn" id="connState"><span class="dot"></span><span id="connText">連線中…</span></div>
-                <a class="rail-link" href="API_Documentation.html" title="給開發者與 AI 代理看的 API 說明"><i data-icon="book"></i><span>API 文件</span></a>
+                <a class="rail-link" href="#api" data-view="api" title="給開發者與 AI 代理看的 API 說明"><i data-icon="book"></i><span>API 文件</span></a>
                 <button id="themeBtn" class="rail-link" type="button" aria-label="切換深色／淺色"></button>
             </div>
         </aside>
@@ -511,11 +559,581 @@
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
 
+    <!-- API 文件：靜態內容，切到「API 文件」分頁時由 renderApi() 放進主畫面。端點有沒有漏由 tools/Test-BridgeClient.ps1 核對 -->
+    <template id="apiDoc">
+            <div class="page-head" id="start">
+                <div>
+                    <h1>API 文件</h1>
+                    <p>AI 代理與 PowerShell 透過這些端點讀寫執行中的 Power BI Desktop 模型。平常用 <code>tools/PBI-Bridge.ps1</code> 的指令就夠，這一頁給要直接呼叫端點的人看。</p>
+                </div>
+            </div>
+            <div class="facts">
+                <span class="fact"><i data-icon="list"></i>45 個 API 端點</span>
+                <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
+                <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
+                <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
+            </div>
+            <nav class="api-toc" aria-label="目錄">
+                <button type="button" data-jump="p1"><span class="n">壹</span>讀取與診斷</button>
+                <button type="button" data-jump="p2"><span class="n">貳</span>查詢引擎</button>
+                <button type="button" data-jump="p3"><span class="n">參</span>安全網</button>
+                <button type="button" data-jump="p4"><span class="n">肆</span>讓變更生效</button>
+                <button type="button" data-jump="p5"><span class="n">伍</span>量值與資料行</button>
+                <button type="button" data-jump="p6"><span class="n">陸</span>表格與改名</button>
+                <button type="button" data-jump="p7"><span class="n">柒</span>關聯線</button>
+                <button type="button" data-jump="p8"><span class="n">捌</span>進階建模</button>
+                <button type="button" data-jump="p9"><span class="n">玖</span>批次</button>
+                <button type="button" data-jump="p10"><span class="n">拾</span>資料保護</button>
+                <button type="button" data-jump="p11"><span class="n">拾壹</span>報表風格</button>
+                <button type="button" data-jump="p12"><span class="n">拾貳</span>設定</button>
+            </nav>
+
+            <div class="callout">
+                <h2><i data-icon="window"></i>這是通用工具：先選定要操作哪一個 Power BI</h2>
+                <p>一台機器可以同時開好幾個 Power BI Desktop，每一個都有自己的 <code>msmdsrv</code> 子行程與連接埠。
+                   本服務<strong>不綁定</strong>任何特定檔案 —— 所有路徑都在每次請求時從執行中的行程即時推導
+                   （<code>msmdsrv.ParentProcessId</code> → <code>PBIDesktop</code> → 命令列 → 開啟的檔案）。</p>
+                <p>請求用 <code>X-PBI-Target</code> 標頭指定目標，值可以是 <strong>Port 數字</strong>或<strong>檔名／路徑片段</strong>：</p>
+                <ul>
+                    <li><strong>只有一個實例</strong> → 可以不帶，自動採用</li>
+                    <li><strong>多個實例卻沒指定</strong> → 一律回 <strong>400</strong> 並列出清單，<u>連讀取也拒絕</u>。猜錯的代價是改到別的模型，所以寧可回錯誤也不預設挑一個</li>
+                    <li>片段同時符合多個 → 回 400，要求改用 Port 精確指定</li>
+                </ul>
+                <p>HTTP 標頭只能放 ASCII，中文檔名不能直接當標頭值 —— <code>Use-PbiInstance</code> 內部一律換算成 Port 再送出，
+                   並記住完整路徑，PBI 關掉重開（Port 會變）時自動重新解析。</p>
+                <p>回應的欄位名稱一律是 <strong>camelCase</strong>（<code>rows</code>、<code>truncated</code>、<code>elapsedMs</code>…）；請求的參數名稱不分大小寫。</p>
+            </div>
+
+            <div class="callout">
+                <h2><i data-icon="alert"></i>開始之前，兩件必須知道的事</h2>
+                <p><strong>1. 寫入只進記憶體，不會自動存檔。</strong>
+                   TOM 的 <code>SaveChanges()</code> 只改 Power BI Desktop 記憶體中的模型。要落到 <code>.pbix</code>／<code>.pbip</code>
+                   必須呼叫 <code>/api/save</code>。<code>fileChanged</code> 只代表「有檔案被寫了」；PBIP 請帶 <code>Expect</code>，
+                   確認 <code>expectFound</code> 為 <code>true</code> 才算剛寫的內容真的進了磁碟。</p>
+                <p><strong>2. 結構性變更後必須重算，否則查不到資料。</strong>
+                   只寫量值不用重算；但建立計算表、關聯線、計算項目之後，不跑 <code>/api/refresh</code>
+                   查詢就會回「需要重新計算，因此未包含任何資料」。</p>
+                <div class="table-wrap">
+                    <table class="simple">
+                        <tr><th>做了什麼</th><th>要跑什麼</th><th>耗時</th></tr>
+                        <tr><td>建立計算表／計算項目</td><td><code>refresh</code>（指定該表）</td><td>秒級</td></tr>
+                        <tr><td>建立或修改關聯線／計算資料行</td><td><code>refresh</code> + <code>RefreshType: "calculate"</code></td><td>秒級</td></tr>
+                        <tr><td>M 腳本（使用者在 Power Query 編輯器「關閉並套用」）</td><td>不用 —— Power BI 會自己重整</td><td>—</td></tr>
+                        <tr><td>M 腳本（用 <code>/api/update-m</code> 寫入，Desktop 沒有出現套用提示）</td><td><code>refresh</code>（指定該表，<code>full</code>）</td><td>看資料源</td></tr>
+                        <tr><td>M 多輸出了新欄位</td><td>先 <code>add-column</code>（給 <code>SourceColumn</code>），再 <code>refresh</code> 該表</td><td>看資料源</td></tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ================= 第壹部 ================= -->
+            <section class="part" id="p1">
+                <div class="part-head"><h2><span class="n">壹</span>讀取與診斷</h2><span class="sub">GET · 唯讀，隨時可呼叫</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span><span class="tag">給人用</span></div>
+                        <h3>/</h3>
+                        <h4>網頁儀表板</h4>
+                        <p>四個分頁：「總覽」看現況；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「客製」列出可以改的設定。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
+                        <span class="note"><i data-icon="key"></i><span>金鑰由服務在第一次啟動時產生，存在這台電腦的 <code>%LOCALAPPDATA%\PBI_AI_Bridge\api-key.txt</code> —— 不在工具資料夾裡，也不會印在主控台。<code>tools\PBI-Bridge.ps1</code> 會自己讀；自己寫用戶端時從那個檔案取值，放進 <code>X-API-Key</code> 標頭。</span></span>
+                        <span class="note warn"><i data-icon="shield"></i><span>所有請求只接受 Host 為 <code>localhost</code>／<code>127.0.0.1</code>（擋 DNS rebinding），CORS 也不允許 <code>null</code> 來源 —— 其他網站拿不到這個頁面裡的金鑰。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span></div>
+                        <h3>/ping</h3>
+                        <h4>健康檢查</h4>
+                        <p>回傳 <code>pong</code> 代表服務就緒。API 之中唯一不需要 <span class="hl">X-API-Key</span> 的端點。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/schema</h3>
+                        <h4>全域結構掃描</h4>
+                        <p>所有資料表、欄位（含資料類型、DisplayFolder、SortByColumn）、DAX 量值原始碼、計算項目，以及 Power Query M 腳本。</p>
+                        <span class="note warn"><i data-icon="shield"></i><span>M 腳本含連線字串與伺服器位址，非必要不要整包倒進 AI 的對話。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/relationships</h3>
+                        <h4>關聯模型透視</h4>
+                        <p>所有關聯線的來源／目標欄位、基數、跨篩選方向、是否啟用。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span><span class="tag">切換檔案的第一站</span></div>
+                        <h3>/api/instances</h3>
+                        <h4>列出所有執行中的 Power BI</h4>
+                        <p>每個實例回傳 <code>port</code>、<code>pbiPid</code>、<code>msmdsrvPid</code>、<code>filePath</code>、<code>fileName</code>、<code>windowTitle</code>、<code>kind</code>（PBIX／PBIP／Unknown）。</p>
+                        <span class="note"><i data-icon="info"></i><span>檔案路徑只能從 Power BI 的啟動參數得知。先開 Power BI 再從裡面選檔案時拿不到路徑：<code>kind</code> 是 <code>Unknown</code>、<code>filePath</code> 是空的，<code>fileName</code> 改用視窗標題。這時讀寫模型與資料保護照常，但 <code>/api/save</code>、<code>/api/validate-report</code> 不能用，快照資料夾以 Port 命名（重開就找不回來）。用雙擊檔案的方式開啟就沒有這些限制。</span></span>
+                        <p>這是唯一<span class="hl">不需要指定目標</span>的實例相關端點 —— 你得先看到清單才能選。</p>
+                        <span class="code">PowerShell：Get-PbiInstances / Use-PbiInstance &lt;片段或 Port&gt;</span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/pbi-info</h3>
+                        <h4>你到底在改哪個檔案</h4>
+                        <p>回報<span class="hl">目前這次請求解析到的目標實例</span>：檔案路徑、格式、Port、行程 ID。</p>
+                        <p>同一台機器常有多份同名 .pbip／.pbix（例如桌面一份、專案資料夾一份）—— 動手前先確認，改錯檔案比改錯公式難救。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/validate</h3>
+                        <h4>模型健檢</h4>
+                        <p>引擎回報的壞掉公式、雙向／多對多關聯、停用關聯、跨表重複的量值名稱、沒有格式字串的量值、孤島表、自動日期表數量、疑似沒人用的欄位、用了彙總函式的計算資料行。</p>
+                        <span class="note"><i data-icon="info"></i><span>只有 <code>brokenObjects</code> 是「確定壞掉」（引擎回報），其餘皆為建議。<code>possiblyUnusedColumns</code> 只比對 DAX 文字，未涵蓋報表視覺，刪除前務必人工確認。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/validate-report</h3>
+                        <h4>報表健檢（僅 PBIP）</h4>
+                        <p>檢查報表資料夾裡的檔案：JSON 能否解析、引用的欄位與量值在模型裡存不存在、頁面清單是否對得上、視覺是否<span class="hl">超出頁面或互相重疊</span>、互動設定與格式設定有沒有指向不存在的對象。直接改過 <code>visual.json</code> 之後、請使用者接受變更之前先跑一次。</p>
+                        <span class="note"><i data-icon="info"></i><span><code>Errors</code> 會讓視覺壞掉或空白；<code>Warnings</code> 是值得看一眼的版面與設定問題。只回傳結構（頁面、視覺類型與標題、欄位名稱、座標），<strong>不回傳篩選條件裡的值</strong>。文字有沒有被擠壓、配色好不好看查不到 —— 那要看畫面。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/desktop-state</h3>
+                        <h4>Power BI Desktop 的狀態</h4>
+                        <p>開的是哪個檔、<span class="hl">有沒有未存檔的變更</span>。走微軟的 Desktop Bridge（Power BI Desktop 內建的本機具名管道），不需要另外安裝東西。</p>
+                        <span class="note"><i data-icon="info"></i><span><code>available</code> 是 <code>false</code> 代表連不上：版本太舊、選項被關掉，或公司用原則停用。這時重新載入與截圖要退回請使用者動手。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/desktop-reload</h3>
+                        <h4>從磁碟重新載入（僅 PBIP）</h4>
+                        <p>改完報表檔之後讓 Power BI 重新載入，取代請使用者按「接受變更」。<code>ReloadModel</code> 預設是 <code>false</code>，只載入報表、模型不動。</p>
+                        <span class="note"><i data-icon="info"></i><span>Power BI 裡有未存檔的變更時回 <code>409</code>，不會送出重新載入：重新載入會用磁碟上的內容蓋掉記憶體裡的。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/desktop-screenshot</h3>
+                        <h4>擷取報表頁面（僅 PBIP）</h4>
+                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。只截得到 Power BI 目前顯示的那一頁。圖存在暫存資料夾，回傳檔案路徑。</p>
+                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：服務先重新載入報表，再讀那一頁用到的欄位（量值會展開，含篩選條件；截哪一塊都檢查整頁）。<span class="hl">都是「開放」才直接截</span>；用到受限欄位回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/model-props</h3>
+                        <h4>模型層級屬性</h4>
+                        <p>模型名稱、<code>DiscourageImplicitMeasures</code>、相容性層級、計算群組數量。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/roles</h3>
+                        <h4>RLS 角色清單</h4>
+                        <p>所有資料列層級安全性角色、權限等級，以及每個角色的資料表篩選規則。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/expressions</h3>
+                        <h4>Power Query 共用運算式</h4>
+                        <p>模型層級的 M 參數與共用函式（不屬於任何單一資料表的那些）。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/snapshots</h3>
+                        <h4>快照清單</h4>
+                        <p>只列出<span class="hl">目標實例自己的</span>快照，最新的排最前面。</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第貳部 ================= -->
+            <section class="part" id="p2">
+                <div class="part-head"><h2><span class="n">貳</span>查詢引擎</h2><span class="sub">POST · 唯讀，寫完量值用來驗算</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/query</h3>
+                        <h4>唯讀 DAX 查詢</h4>
+                        <p>查詢<span class="hl">必須以 EVALUATE 或 DEFINE 開頭</span>（唯讀防護，擋掉會變更模型的 XMLA 命令）。回傳欄位清單、列數、是否截斷，以及 <code>elapsedMs</code>。</p>
+                        <p>回傳列數由伺服器封頂：逐列明細 <strong>50</strong> 列、彙總結果 <strong>300</strong> 列，<code>MaxRows</code> 只能調低。
+                           <code>truncated: true</code> 代表還有資料沒帶回來，要總數請用 <code>COUNTROWS</code>。</p>
+                        <p>DAX 語法錯誤回 <strong>400</strong>，body 含引擎的訊息與錯誤位置，可直接據此修正公式。查詢碰到受限欄位時，訊息裡引用的資料內容會換成 <code>‹已遮蔽›</code>。</p>
+                        <span class="code">{ "Query": "EVALUATE ...", "MaxRows": 50,
+  "TimeoutSeconds": 60, "AskUser": false }</span>
+                        <span class="note warn"><i data-icon="shield"></i><span><strong>資料保護（伺服器端強制）</strong>：每個欄位有一個等級（見<a href="#p10">第拾部</a>）。<strong>只能計數</strong>的欄位只准出現在計數類函式內（<code>DISTINCTCOUNT</code>／<code>COUNTROWS</code>…）；<strong>只能彙總</strong>的欄位必須包在聚合函式內，或寫在篩選條件裡；<strong>換成代號</strong>的欄位可以當分組鍵，回傳的值是穩定代號 <code>ID_3FA2B81C07</code>（回應的 <code>pseudonymized</code> 會列出是哪些欄位）。量值、計算資料行、計算表與計算群組的定義會展開一起檢查。違者回 <strong>403</strong>。</span></span>
+                        <span class="note"><i data-icon="info"></i><span><code>AskUser: true</code>：這句查詢被擋下時，在使用者的螢幕跳確認視窗，由他決定要不要放行這一次（最多 <code>MaxRows</code> 列，沒給就是逐列明細的上限，封頂 1000）。放行後的回應 <code>approvedByUser</code> 為 <code>true</code>、內容沒有經過遮蔽（每格最多 200 個字，超過會截斷）。沒被擋的查詢不會跳視窗。</span></span>
+                        <span class="note"><i data-icon="info"></i><span>被擋下的 <strong>403</strong> 回應有 <code>reason</code>（為什麼）、<code>hint</code>（怎麼改寫）、<code>verdict</code>（判定代碼）與 <code>canAskUser</code>。<code>canAskUser: false</code> 的情況不會跳視窗：寫法本身被禁（<code>BLOCKED-FUNC</code>）、模型定義讀不完整（<code>BLOCKED-LOAD</code>／<code>BLOCKED-INCOMPLETE</code>）、保護設定檔讀不出來（<code>BLOCKED-SETTINGS</code>），或查詢碰到超過 12 個受限欄位、去掉註解後超過 700 個字（視窗列不完）。使用者同意的是視窗裡那一句連同當時的量值定義 —— 按「是」之後定義有變會回 <code>BLOCKED-CHANGED</code>。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/dmv</h3>
+                        <h4>系統檢視查詢</h4>
+                        <p>執行 <code>$SYSTEM</code> DMV，用於查中繼資料、儲存統計與記憶體佔用。這些檢視只含中繼資料與統計，<span class="hl">不會回傳事實資料列</span>。</p>
+                        <p>格式必須是<strong>單一來源</strong>的 <code>SELECT &lt;欄位或 *&gt; FROM $SYSTEM.&lt;檢視&gt; [WHERE … | ORDER BY …]</code>：開頭的註解、第二個 <code>$SYSTEM</code> 或第二個 <code>FROM</code>（子查詢、JOIN）都會被拒絕。</p>
+                        <span class="code">SELECT DIMENSION_NAME, COLUMN_ID, USED_SIZE
+FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
+                        <span class="note warn"><i data-icon="shield"></i><span>資料保護啟用時是<strong>白名單制</strong>：只開放模型的中繼資料與儲存統計（<code>TMSCHEMA_TABLES</code>／<code>COLUMNS</code>／<code>MEASURES</code>／<code>RELATIONSHIPS</code>…、<code>DISCOVER_STORAGE_*</code>、<code>DISCOVER_OBJECT_MEMORY_USAGE</code>）。其他檢視回 <strong>403</strong> —— 有些會回傳欄位的每一個相異值（<code>MDSCHEMA_MEMBERS</code>）、M 腳本（<code>TMSCHEMA_PARTITIONS</code>）或別的連線跑過的查詢文字。回應的 <code>allowed</code> 會列出可以查的。相依性檢視（<code>DISCOVER_CALC_DEPENDENCY</code>）不在名單內，要查量值之間的引用請讀 <code>/api/schema</code> 的定義。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第參部 ================= -->
+            <section class="part" id="p3">
+                <div class="part-head"><h2><span class="n">參</span>安全網</h2><span class="sub">破壞性操作前先做這個</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/snapshot</h3>
+                        <h4>模型快照</h4>
+                        <p>把整個模型定義序列化成 TMSL JSON 存檔，附時間戳與自訂標籤。刪除、改名之前都該先跑一次。</p>
+                        <p><strong>每個模型有自己的資料夾</strong>：<code>snapshots/&lt;檔名&gt;_&lt;路徑雜湊&gt;/</code>。
+                           路徑雜湊是必要的 —— 桌面的 <code>X.pbix</code> 和專案裡的 <code>X.pbip</code> 檔名相同但是<span class="hl">完全不同的模型</span>，混在一起會互相污染。</p>
+                        <span class="code">{ "Label": "before-refactor" }</span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">會刪東西</span></div>
+                        <h3>/api/restore</h3>
+                        <h4>從快照還原</h4>
+                        <p>還原量值、資料行的公式與屬性、關聯線、M 腳本、共用運算式，改過的名稱會改回來。沒有還原的逐項列在 <code>Uncovered.Items</code>。支援 <code>DryRun</code> 先看差異清單。</p>
+                        <span class="note danger"><i data-icon="alert"></i><span><strong>還原不是合併，是回到當時的狀態</strong> —— 快照中不存在的量值與關聯<u>會被刪掉</u>。另外它<u>不會刪除表格與角色</u>，也不改模型層級屬性；沒被涵蓋的項目會列在回應的 <code>uncovered</code> 裡，別忽略。</span></span>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>預設範圍包含 M 腳本</strong>。還原 M 和直接寫 M 一樣：資料保護啟用時會先跳<a href="#p10">確認視窗</a>，寫入後還要讓它生效並確認留下的版本（見<a href="#p8">第捌部</a>）—— 只想還原量值請明確給 <code>Scope: ["measures"]</code>。</span></span>
+                        <span class="note"><i data-icon="shield"></i><span>只在<strong>目標模型自己的</strong>快照資料夾裡找檔案，路徑分隔字元一律拒絕 —— 結構上就不可能把 A 模型的快照還原到 B 模型。</span></span>
+                        <span class="code">{ "File": "20260805_121110__before.json",
+  "DryRun": true, "Scope": ["measures"] }</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第肆部 ================= -->
+            <section class="part" id="p4">
+                <div class="part-head"><h2><span class="n">肆</span>讓變更生效</h2><span class="sub">不跑這兩個，改了等於沒改</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/refresh</h3>
+                        <h4>重新整理資料</h4>
+                        <p>不指定 <code>TableName</code> 就是整個模型。<code>RefreshType</code> 可用
+                           <code>full</code>／<code>calculate</code>／<code>dataOnly</code>／<code>automatic</code>／<code>add</code>／<code>clearValues</code>／<code>defragment</code>。沒寫就是 <code>full</code>；寫了卻不在這份清單裡的回 400，不會自己改成完整重新整理。</p>
+                        <p><code>calculate</code> 只重算 DAX、不重抓資料源，很便宜 —— 結構性變更後直接跑一次就好。</p>
+                        <span class="code">{ "TableName": "銷售", "RefreshType": "calculate" }</span>
+                        <span class="note"><i data-icon="info"></i><span><strong>跑完才回應</strong>：<code>message</code> 是「已完成」，<code>elapsedMs</code> 是實際耗時 —— 收到回應就可以直接驗算。失敗會是錯誤回應。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/save</h3>
+                        <h4>模擬 Ctrl+S 存檔並驗證</h4>
+                        <p>把<span class="hl">目標那一個</span> PBI Desktop 帶到前景送出 Ctrl+S，然後輪詢到檔案寫完為止（<code>WaitSeconds</code> 是上限，預設 30；寫完就提早回應）。</p>
+                        <p>驗證範圍只有該實例自己的檔案：<code>.pbix</code> 看那一個檔；<code>.pbip</code> 看它的 <code>.Report</code> 與 <code>.SemanticModel</code> 兩個資料夾（照 <code>.pbip</code> 與 <code>definition.pbir</code> 裡的指標找）。旁邊不相干的檔案被寫入不會被當成存檔成功。</p>
+                        <span class="code">{ "WaitSeconds": 30, "Expect": ["銷售總額"] }
+{ "VerifyOnly": true, "Expect": ["銷售總額"] }   // 不送按鍵，只看磁碟</span>
+                        <p>回應：<code>fileChanged</code>（有沒有檔案被寫）、<code>changedFiles</code>（哪些檔）、<code>expectFound</code>（<code>Expect</code> 指定的文字在不在磁碟上，僅 PBIP）。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span><code>fileChanged = true</code> <strong>不是</strong>「存到了」的證據 —— 遇過檔案有寫、但剛改的內容不在裡面。PBIP 請帶 <code>Expect</code> 看 <code>expectFound</code>。沒存到時<strong>最多重試一次</strong>，不要連續重送（跨行程送按鍵連按會被防毒視為可疑）；要確認就用 <code>VerifyOnly</code>。會短暫搶走鍵盤焦點 —— 這是 SendKeys 的固有限制。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第伍部 ================= -->
+            <section class="part" id="p5">
+                <div class="part-head"><h2><span class="n">伍</span>量值與資料行</h2><span class="sub">POST · 會改動模型</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-measure</h3>
+                        <h4>新增或覆寫量值</h4>
+                        <p>同名者直接覆蓋。可設定 DAX 公式、格式字串、說明、<span class="hl">DisplayFolder</span> 與 IsHidden。未指定的屬性維持原值。</p>
+                        <span class="code">{ "TableName": "量值", "MeasureName": "銷售總額",
+  "Expression": "SUM(f[Amount])", "FormatString": "#,0",
+  "DisplayFolder": "核心指標" }</span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-measure</h3>
+                        <h4>刪除量值</h4>
+                        <p>刪除指定量值。<strong>無法復原</strong> —— 執行前先建快照。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/move-measure</h3>
+                        <h4>量值搬家</h4>
+                        <p>把量值從 A 表搬到 B 表，公式與所有屬性一併帶走。若目標表不存在，會<span class="hl">自動建立一張量值專用空殼表</span>。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/add-column</h3>
+                        <h4>新增資料行</h4>
+                        <p>給 <code>Expression</code>：用 DAX 新增<span class="hl">計算資料行</span>，同名計算資料行會被覆寫。給 <code>SourceColumn</code>：新增對應 M 輸出欄位的<span class="hl">來源資料行</span> —— 用 <code>/api/update-m</code> 讓查詢多輸出一欄時，模型不會自己長出那個資料行。兩者擇一。<code>DataType</code> 可用 text／int／decimal／currency／bool／date。</p>
+                        <span class="code">{ "TableName": "訂單", "ColumnName": "region",
+  "SourceColumn": "region", "DataType": "text" }</span>
+                        <span class="note"><i data-icon="info"></i><span>計算資料行新增後需要 <code>refresh</code>（calculate）才會有值；來源資料行要對該表 <code>refresh</code>（full）。</span></span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-column</h3>
+                        <h4>刪除資料行</h4>
+                        <p>仍被關聯線使用時<span class="hl">會被擋下</span>，需先刪關聯。</p>
+                        <span class="note"><i data-icon="info"></i><span>若刪的是來源資料行（非計算），下次重新整理時可能會依 M 腳本重新出現。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/set-column-props</h3>
+                        <h4>資料行屬性</h4>
+                        <p>格式字串、DisplayFolder、隱藏、<span class="hl">SortByColumn</span>、SummarizeBy、資料類別、說明。只送出有指定的欄位，其餘維持原值。</p>
+                        <span class="note"><i data-icon="info"></i><span>只有計算資料行能改資料類型；來源資料行的類型由 Power Query 決定，要改請在 Power Query 編輯器調整。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第陸部 ================= -->
+            <section class="part" id="p6">
+                <div class="part-head"><h2><span class="n">陸</span>表格與改名</h2><span class="sub">POST · 結構性變更</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/create-table</h3>
+                        <h4>建立新表格</h4>
+                        <p><code>Kind: "calculated"</code> —— 用 DAX 建計算表，資料行由引擎自動推導。</p>
+                        <p><code>Kind: "m"</code> —— 用 M 腳本建表，<strong>必須同時指定 Columns</strong>（引擎不會替 TOM 建立的 M 表推導結構）。</p>
+                        <p><code>Kind: "measureHolder"</code> —— 只放量值的空殼表。</p>
+                        <span class="code">{ "TableName": "指標", "Kind": "calculated",
+  "Expression": "DATATABLE(\"k\", STRING, {{\"a\"}})" }</span>
+                        <span class="note"><i data-icon="info"></i><span>建立後需要 <code>refresh</code> 該表，否則查詢會回「未包含任何資料」。</span></span>
+                        <span class="note warn"><i data-icon="alert"></i><span><code>Kind: "m"</code> 同樣是用 API 寫 M：資料保護啟用時會先跳<a href="#p10">確認視窗</a>；寫入後 Desktop 可能出現待套用提示、也可能沒有（見<a href="#p8">第捌部</a>），生效後要確認留下的是預期的版本。</span></span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-table</h3>
+                        <h4>刪除表格</h4>
+                        <p>連同表上的所有量值一併刪除。仍有關聯線指向它時<span class="hl">會被擋下</span>並列出是哪幾條。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/rename</h3>
+                        <h4>改名 + 同步改寫 DAX 引用</h4>
+                        <p>支援 <code>measure</code>／<code>column</code>／<code>table</code>。TOM 本身<strong>不會</strong>更新引用，這個端點會掃過全模型的量值、計算資料行、計算表、計算項目與 RLS 篩選式，把引用一起改掉。</p>
+                        <p>回傳完整的 <code>rewrites</code> 清單（每一筆的 before／after）。</p>
+                        <span class="note"><i data-icon="shield"></i><span>改資料表或資料行的名稱時，受限欄位會<strong>維持原本的等級</strong>：通用規則是看欄名的，改名之後樣式對不上的欄位，服務會自動補一筆逐欄設定（補了幾筆印在主控台）。</span></span>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>一律先用 <code>DryRun: true</code></strong> 檢視改寫清單，確認沒有誤改再實際執行。</span></span>
+                        <span class="code">{ "ObjectType": "measure", "TableName": "量值",
+  "OldName": "銷售額", "NewName": "銷售總額", "DryRun": true }</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第柒部 ================= -->
+            <section class="part" id="p7">
+                <div class="part-head"><h2><span class="n">柒</span>關聯線</h2><span class="sub">POST · 建模的另一半工作</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-relationship</h3>
+                        <h4>建立或更新關聯</h4>
+                        <p>依來源／目標的表與欄位比對，存在就更新、不存在就新建。可設定基數（<code>one</code>／<code>many</code>）、跨篩選方向（<code>single</code>／<code>both</code>／<code>auto</code>）、是否啟用。</p>
+                        <span class="code">{ "FromTable": "銷售", "FromColumn": "DateKey",
+  "ToTable": "日期", "ToColumn": "DateKey",
+  "FromCardinality": "many", "ToCardinality": "one",
+  "CrossFilterDirection": "single" }</span>
+                        <span class="note"><i data-icon="info"></i><span>建立後需要 <code>refresh</code> + <code>calculate</code> 才能用於查詢。</span></span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-relationship</h3>
+                        <h4>刪除關聯</h4>
+                        <p>以來源／目標的表與欄位四元組指定要刪的關聯線。</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第捌部 ================= -->
+            <section class="part" id="p8">
+                <div class="part-head"><h2><span class="n">捌</span>進階建模</h2><span class="sub">Power Query · 計算群組 · RLS</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/update-m</h3>
+                        <h4>覆寫資料表的 M 腳本</h4>
+                        <p>讀 M 請用 <code>GET /api/schema</code> 的 <code>MQuery</code> 欄位（PowerShell：<code>Get-PbiMQuery</code> / <code>Set-PbiMQuery</code>）。</p>
+                        <span class="note warn"><i data-icon="shield"></i><span>資料保護啟用時，這個請求會先在使用者的螢幕跳<a href="#p10">確認視窗</a>，他按「是」才執行。</span></span>
+                        <span class="code">{ "TableName": "訂單", "Expression": "let ... in ..." }</span>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>只改模型那一份，而且寫入本身不會重抓資料：</strong>Power BI Desktop 的 Power Query 文件與 TOM 模型是<u>兩份獨立的東西</u>。寫入後 Desktop 的反應有兩種，兩種都遇過 —— 顯示「查詢中有暫止的變更尚未套用」（<strong>由使用者按「套用」</strong>），或完全沒有提示（對該表跑 <code>/api/refresh</code>，新的 M 才會套用到資料上）。兩份內容不同時，套用有可能以 Desktop 那份為準，所以生效後務必確認留下的是這次寫入的版本。<br>
+                        <strong>另一條路：</strong>把完整的 <code>let...in</code> 交給使用者，請他在 Power Query 編輯器的進階編輯器貼上，再「關閉並套用」。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-expression<br>/api/delete-expression</h3>
+                        <h4>M 參數與共用函式</h4>
+                        <p>建立、更新或刪除模型層級的 Power Query 共用運算式。</p>
+                        <span class="note warn"><i data-icon="shield"></i><span>資料保護啟用時，<code>upsert-expression</code> 會先跳<a href="#p10">確認視窗</a>。寫完之後要對<strong>用到它的資料表</strong>重新整理才會生效。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-calc-group</h3>
+                        <h4>計算群組</h4>
+                        <p>時間智慧的殺手鐧：一組計算項目就能讓<span class="hl">所有量值</span>支援 YTD／MTD／YoY，不必為每個量值手寫衍生版本。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>前提：模型的 <code>DiscourageImplicitMeasures</code> 必須為 true（引擎強制）。</strong>開啟後使用者<u>無法再把數值欄位直接拖進視覺自動彙總</u>，一律得改用量值。這是模型層級的行為改變，務必先取得同意。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-calc-item<br>/api/delete-calc-item</h3>
+                        <h4>計算項目</h4>
+                        <p>用 <code>SELECTEDMEASURE()</code> 代表被套用的量值。可指定排序 <code>Ordinal</code> 與格式字串運算式。</p>
+                        <span class="code">{ "TableName": "時間智慧", "ItemName": "YTD",
+  "Expression": "CALCULATE(SELECTEDMEASURE(), DATESYTD('日期'[Date]))" }</span>
+                        <span class="note"><i data-icon="info"></i><span>新增項目後需要 <code>refresh</code> 該計算群組表，項目才會真的作用在量值上。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-role<br>/api/delete-role</h3>
+                        <h4>資料列層級安全性</h4>
+                        <p>建立或更新 RLS 角色與其資料表篩選規則。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span><code>TablePermissions</code> 是<strong>整組取代</strong>：送什麼就是最終狀態，未列出的舊規則會被清掉。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/set-model-props</h3>
+                        <h4>模型層級屬性</h4>
+                        <p>設定 <code>DiscourageImplicitMeasures</code> 與模型說明。</p>
+                        <span class="note"><i data-icon="info"></i><span>要把 <code>DiscourageImplicitMeasures</code> 改回 false，必須先刪掉模型中所有計算群組。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第玖部 ================= -->
+            <section class="part" id="p9">
+                <div class="part-head"><h2><span class="n">玖</span>批次</h2><span class="sub">效能與交易語意</span></div>
+                <div class="api-grid">
+                    <div class="api-card wide">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/batch</h3>
+                        <h4>一次連線、一次 SaveChanges</h4>
+                        <p>寫 20 個量值 = 20 次 HTTP + 20 次 <code>SaveChanges()</code> + 20 次模型重算。批次只重算一次。</p>
+                        <p>更關鍵的是<span class="hl">失敗語意</span>：預設 <code>StopOnError: true</code> 且最後才存檔 ——
+                           任一步失敗，<strong>整批變更全部丟棄，模型維持原狀</strong>。只有在後續操作依賴前面結果「已生效」時才需要
+                           <code>SavePerOp: true</code>（此時失敗不會回滾，回應會明確告訴你前幾個已經寫進去了）。</p>
+                        <p>單次上限 200 個操作。支援 <code>DryRun</code>。<code>Args</code> 的欄位和對應的單一端點相同，寫錯名稱會回 400 並列出可用的名稱，不會略過。</p>
+                        <span class="code">{ "Operations": [
+    { "Op": "upsert-measure", "Args": { "TableName": "量值", "MeasureName": "銷售總額",
+                                        "Expression": "SUM(f[Amount])", "FormatString": "#,0" } },
+    { "Op": "upsert-measure", "Args": { "TableName": "量值", "MeasureName": "訂單數",
+                                        "Expression": "COUNTROWS(f)" } }
+  ], "StopOnError": true }</span>
+                        <p style="margin-top:14px"><strong>可用的 Op：</strong>
+                           <code>upsert-measure</code>、<code>delete-measure</code>、<code>move-measure</code>、
+                           <code>add-column</code>、<code>delete-column</code>、<code>set-column-props</code>、
+                           <code>create-table</code>、<code>delete-table</code>、
+                           <code>rename</code>、<code>upsert-relationship</code>、<code>delete-relationship</code>、
+                           <code>upsert-calc-group</code>、<code>upsert-calc-item</code>、<code>delete-calc-item</code>、
+                           <code>upsert-role</code>、<code>delete-role</code>、<code>upsert-expression</code>、
+                           <code>delete-expression</code>、<code>set-model-props</code>、<code>update-m</code></p>
+                        <span class="note"><i data-icon="info"></i><span><code>update-m</code> 也可以放進批次。批次裡有任何會動到 Power Query 的操作時，資料保護啟用下會先跳一次<a href="#p10">確認視窗</a>（列出全部，一次最多 8 項）；寫完一樣要讓它生效並確認留下的版本（見<a href="#p8">第捌部</a>）。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第拾部 ================= -->
+            <section class="part" id="p10">
+                <div class="part-head"><h2><span class="n">拾</span>資料保護</h2><span class="sub">每個欄位的內容 AI 能看到多少 · 由使用者決定</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/protection</h3>
+                        <h4>每個欄位的保護等級</h4>
+                        <p>逐表、逐欄回傳 <code>level</code>（<code>open</code> 開放／<code>pseudonym</code> 換成代號／<code>countOnly</code> 只能計數／<code>aggregateOnly</code> 只能彙總）、
+                           <code>source</code>（<code>explicit</code> 使用者逐欄設定／<code>pattern</code> 通用規則／<code>default</code> 預設開放）與符合的樣式 <code>rule</code>。
+                           另有 <code>enabled</code>、<code>configured</code>（存過至少一筆逐欄設定）、<code>savedAt</code>、<code>limits</code>（列數上限）、<code>summary</code>、
+                           <code>pathKnown</code>（服務知不知道檔案路徑）、<code>canSave</code>（認不認得出這份模型、設定存不存得起來）、
+                           <code>inheritedFrom</code>（設定是靠內容認回來的時候，當初儲存它的檔案）、<code>stale</code>（對不到現有欄位的設定）。</p>
+                        <p><code>allOpen</code> 為 <code>true</code> 時，使用者在儀表板按過「一鍵關閉保護」：每一欄的 <code>level</code> 都是 <code>open</code>、<code>source</code> 是 <code>allOpen</code>，
+                           另有 <code>underlying</code>／<code>underlyingSource</code>／<code>underlyingRule</code>（恢復之後會回到的等級）與 <code>underlyingSummary</code>、<code>allOpenSince</code>。
+                           只影響欄位等級 —— 列數上限、<code>TOCSV</code>／<code>INFO.*</code> 的禁令、DMV 白名單照舊。</p>
+                        <p>等級是<span class="hl">結構資訊</span>，AI 可以放心讀 —— 先知道哪些欄位受限，才寫得出一次就過的查詢。</p>
+                        <span class="code">PowerShell：Get-PbiProtection [-Table 表] [-All] [-Raw]</span>
+                        <span class="note"><i data-icon="info"></i><span>等級怎麼決定：<strong>逐欄設定 ＞ 通用規則 ＞ 開放</strong>。通用規則是 <code>appsettings.json</code> 的 <code>DataProtection</code> 清單（欄名樣式，對每個模型都生效）。逐欄設定每個模型一份，存在 <code>%LOCALAPPDATA%\PBI_AI_Bridge\protection\</code>，只由服務讀寫。設定跟著<strong>模型</strong>走：先比完整路徑，對不上就靠資料行的固定代號（LineageTag）認 —— 檔案搬家、改名、另存新檔，或從 Power BI 裡面開啟（拿不到路徑）時設定都還在。靠內容認回來的設定只套用到認得出來的同一個資料行。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag">放寬要使用者確認</span></div>
+                        <h3>/api/protection</h3>
+                        <h4>變更欄位的保護等級</h4>
+                        <p><strong>收緊</strong>（開放 → 受限、任何等級 → 只能計數）立刻生效。只要有任何一欄<strong>變寬鬆</strong>，服務就在使用者的螢幕跳出 Windows 確認視窗、列出每一欄的變更，他按「是」才套用；否則<u>整批不套用</u>並回 <strong>403</strong>。一次最多放寬 12 欄（視窗要列得完）。</p>
+                        <span class="code">{ "Changes": [
+    { "Table": "客戶", "Column": "電話", "Level": "countOnly" },
+    { "Table": "客戶", "Column": "客戶名稱", "Level": "pseudonym" } ] }</span>
+                        <p style="margin-top:14px"><code>Level: "default"</code> 拿掉逐欄設定、回到通用規則；<code>{ "Reset": true }</code> 清除這個模型全部的逐欄設定（有任何一欄因此變寬鬆，或設定檔讀不出來時，會跳確認視窗；不受 12 欄的限制）。文字欄位不能設成 <code>aggregateOnly</code>。</p>
+                        <p>把一個本來就開放、也沒有逐欄設定的欄位設成 <code>open</code> 不會存任何東西（回「沒有需要變更的項目」）。等待確認的期間設定被別的請求改過時回 <strong>409</strong>、這一批不套用 —— 重新讀取後再送。</p>
+                        <span class="code">PowerShell：Set-PbiProtection -Table 客戶 -Column 電話, 地址 -Level countOnly</span>
+                        <span class="note warn"><i data-icon="shield"></i><span>人平常在儀表板的「資料保護」分頁用點的。儀表板會把一次儲存拆成兩次送：先送收緊、再送放寬 —— 錯過確認視窗時，收緊的部分已經生效。保護關閉中（<code>allOpen</code>）時逐欄變更回 <strong>409</strong>：先恢復保護再改；<code>Reset</code> 例外，它連全開放一起清掉。</span></span>
+                    </div>
+                    <div class="api-card wide">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag">儀表板專用</span><span class="tag">從 API 關閉要使用者確認</span></div>
+                        <h3>/api/protection/all-open/preview · /api/protection/all-open</h3>
+                        <h4>整個模型一鍵關閉（全開放）／恢復</h4>
+                        <p>給儀表板上的「一鍵關閉保護」與「恢復保護」用。<code>preview</code> 回會影響什麼：<code>totalColumns</code>、目前受限的 <code>restricted</code>（拆成通用規則 <code>byPattern</code>、逐欄設定 <code>explicit</code>）、前幾筆 <code>samples</code>。
+                           接著送 <code>{ "AllOpen": true, "Ticket": "…" }</code> 關閉、<code>{ "AllOpen": false }</code> 恢復。關閉後每一欄都是開放；逐欄設定留著不動，恢復時原樣回來。
+                           稽核記錄各寫一筆（<code>PROTECTION-ALLOPEN</code>／<code>PROTECTION-RESTORE</code>：幾欄、由誰決定、來源）。</p>
+                        <p><strong>關閉是放寬，所以仍然要使用者本人決定 —— 差別只在「怎麼決定」：</strong></p>
+                        <ul>
+                            <li><strong>在儀表板按的</strong>：不跳 Windows 確認視窗。服務認三件事：瀏覽器自己帶、頁面腳本改不了的同源標頭（<code>Sec-Fetch-Site</code>／<code>Origin</code>／<code>Referer</code>）；<code>preview</code> 發給儀表板的一次性 <code>ticket</code>（看過說明才有，綁著當時的設定，3 分鐘內有效、用一次就作廢）；
+                                以及人在不在儀表板前面（最前面的視窗標題是「資料保護 · PBI AI Bridge」、幾秒內有鍵盤或滑鼠動作）。三樣都成立才直接生效。</li>
+                            <li><strong>從 API 用戶端送的</strong>（PowerShell、AI），或上面任何一樣不成立：改走 Windows 確認視窗，和逐欄放寬一樣 —— 視窗會寫明這個請求不是從儀表板來的。沒獲得同意回 <strong>403</strong>（格式同下）。<code>preview</code> 對 API 用戶端照樣回數字，但 <code>fromDashboard</code> 是 <code>false</code>、沒有 <code>ticket</code>。</li>
+                            <li><strong>恢復是收緊</strong>：誰送都立刻生效。</li>
+                        </ul>
+                        <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：這條路是給使用者自己按的。<code>tools\PBI-Bridge.ps1</code> 刻意沒有包裝它，hook 也會攔下指令列上出現這個端點或 <code>Sec-Fetch-*</code> 標頭的指令。需要更多欄位時，向使用者說明要哪些、為什麼，由他在儀表板決定；看目前狀態用 <code>Get-PbiProtection</code>（<code>allOpen</code>）。</span></span>
+                    </div>
+                    <div class="api-card wide">
+                        <div class="badges"><span class="tag">確認視窗</span><span class="tag">AI 繞不過去</span></div>
+                        <h3>請使用者本人確認</h3>
+                        <h4>三種情況服務會自己跳出 Windows 確認視窗</h4>
+                        <div class="table-wrap">
+                            <table class="simple">
+                                <tr><th>情況</th><th>觸發的請求</th><th>視窗會列出</th></tr>
+                                <tr><td>放寬欄位等級</td><td><code>POST /api/protection</code>（有任何一欄變寬鬆 —— 包含 <code>Reset</code> 造成的；或設定檔讀不出來時的重設）</td><td>每一欄從什麼等級變成什麼等級</td></tr>
+                                <tr><td>關閉整個模型的保護</td><td><code>POST /api/protection/all-open</code>（<code>AllOpen: true</code>）—— 只有從 API 用戶端送的、或儀表板那一下服務認不出是人按的才跳；使用者在儀表板按的不跳</td><td>目前受限幾欄（通用規則／逐欄設定各幾欄）、前幾筆、這個請求來自哪裡</td></tr>
+                                <tr><td>放行一句被擋下的查詢</td><td><code>POST /api/query</code> 帶 <code>AskUser: true</code></td><td>被擋的原因、查詢提到的受限欄位、最多幾列、查詢內容</td></tr>
+                                <tr><td>經由 API 改寫 Power Query</td><td><code>update-m</code>、<code>upsert-expression</code>、<code>create-table</code>（<code>Kind: "m"</code>）、<code>add-column</code>（給 <code>SourceColumn</code>）、<code>restore</code>（範圍含 <code>mquery</code>／<code>expressions</code>）、含上述操作的 <code>batch</code></td><td>要改哪些表／共用查詢（一次最多 8 項）</td></tr>
+                            </table>
+                        </div>
+                        <p>為什麼需要：儀表板與 AI 用的是同一把金鑰，只靠金鑰的話 AI 可以自己放寬保護。視窗是服務行程自己畫的，內容由伺服器決定，按鈕只有坐在電腦前的人按得到。Power Query 也要確認，是因為 M 可以把受限欄位的內容搬進開放的欄位，而查詢掃描看不懂 M。</p>
+                        <p>預設按鈕是「否」；<strong>120 秒</strong>沒回答當成否；被拒絕之後 <strong>30 秒</strong>內不再詢問；同一時間只會有一個視窗。請求會等到使用者回答才回應。沒獲得同意時回 <strong>403</strong>：</p>
+                        <span class="code">{ "error": "⛔ …", "reason": "你在確認視窗選了「否」。…",
+  "answer": "No",            // No / Timeout / Busy / CoolingDown / Unavailable
+  "retryAfterSeconds": 30 }</span>
+                        <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：會跳視窗的動作，送出之前先在對話裡向使用者說明；被拒絕之後不要連續重送，也不要換個寫法再試。資料保護未啟用（<code>DataProtection:Enabled = false</code>）時，Power Query 的寫入不會跳視窗。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="part" id="p11">
+                <div class="part-head"><h2><span class="n">拾壹</span>報表風格</h2><span class="sub">照原報表，或照一份風格文件 · 每份報表各一個，由使用者在儀表板切換</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/report-style</h3>
+                        <h4>這份報表做頁面時照什麼，以及有哪些風格文件</h4>
+                        <p>回傳 <code>mode</code>：<code>default</code> 照原報表（沿用報表既有頁面的寫法，預設），或一份風格文件的 <code>id</code>。選了風格文件時另有 <code>style</code>：<code>guide</code> 是 AI 要先讀的檔案，<code>found</code> 是 <code>false</code> 代表那一份現在找不到（設定會留著）。
+                           <code>styles</code> 列出 <code>packsFolder</code> 裡所有的風格文件，<code>problems</code> 是不能用的資料夾與原因，每次請求現讀。另有 <code>file</code> 與可用的 <code>modes</code>。
+                           以完整路徑認報表（不知道路徑時用視窗標題），搬家或改名之後回到預設。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/report-style</h3>
+                        <h4>切換報表風格</h4>
+                        <p>只影響 AI 之後怎麼做頁面，不會改動報表。設定存在 <code>%LOCALAPPDATA%\PBI_AI_Bridge\report-style.json</code>，不跟專案資料夾走。</p>
+                        <span class="code">{ "Mode": "neutral" }   // 風格文件的 id，或 "default"。找不到那一份時回 400，並列出可以用的</span>
+                        <span class="note"><i data-icon="info"></i><span>給 AI 代理：平常由使用者在儀表板切換；使用者明確要求時才用 <code>Set-PbiReportStyle</code> 改。做頁面之前看 <code>Get-PbiOverview</code> 的「報表風格」那一行。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="part" id="p12">
+                <div class="part-head"><h2><span class="n">拾貳</span>設定</h2><span class="sub">服務目前生效的設定 · 唯讀</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/settings</h3>
+                        <h4>目前生效的通用規則、筆數上限與檔案位置</h4>
+                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>，以及 <code>stylePacks</code>（風格文件的資料夾、清單與不能用的資料夾；只有這一項是每次請求現讀）。
+                           不需要指定 Power BI。不含金鑰，也不含任何模型的逐欄設定。</p>
+                        <span class="note"><i data-icon="info"></i><span>沒有對應的寫入端點。設定檔由使用者自己修改，改完要重新啟動服務。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
+                    </div>
+                </div>
+            </section>
+    </template>
+
     <script>
         // ── 圖示（內嵌 SVG，不依賴外部圖示庫）────────────────────────────
         const ICONS = {
             bridge:  '<path d="M3 18h18"/><path d="M5 18v-4a7 7 0 0 1 14 0v4"/><path d="M9 18v-4.5M12 18v-6M15 18v-4.5"/>',
             window:  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+            list:    '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+            key:     '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16 7l3 3M14 9l2 2"/>',
+            info:    '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
             search:  '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
             refresh: '<path d="M20 11a8 8 0 0 0-14.9-3.5"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5"/><path d="M20 20v-4h-4"/>',
             book:    '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
@@ -556,7 +1174,7 @@
         let exportTime = null;
         let activeTab = 'structure';
 
-        // 目前的分頁：'overview'（總覽）、'protection'（資料保護）、'model'（模型）、'custom'（客製）。共用實例選擇與深淺色。
+        // 目前的分頁：'overview'（總覽）、'protection'（資料保護）、'model'（模型）、'custom'（客製）、'api'（API 文件）。共用實例選擇與深淺色。
         let view = 'overview';
         let instances = [];              // /api/instances 的清單
         let modelProblem = null;         // 讀不到模型時要顯示的畫面（沒開 Power BI、連不上…）；null 表示模型讀到了
@@ -616,6 +1234,7 @@
             if (Object.hasOwn(PAGE_TITLE, location.hash.slice(1))) view = location.hash.slice(1);
             window.addEventListener('hashchange', () => setView(location.hash.slice(1)));
             document.title = PAGE_TITLE[view];
+            if (view === 'api') renderApi();
             markNav();
             updateThemeButton();
             $('themeBtn').addEventListener('click', toggleTheme);
@@ -815,6 +1434,7 @@
 
         // ── 畫面 ────────────────────────────────────────────────────────
         function renderState({ tone = '', icon = 'table', spin = false, title = '', text = '', checklist = null, detail = '' }) {
+            if (view === 'api') return;                      // API 文件不需要模型：狀態畫面不蓋掉它
             $('mainContent').innerHTML = `
                 <div class="state ${tone}">
                     <div class="state-icon">${svg(icon, spin ? 'spin' : '')}</div>
@@ -993,7 +1613,7 @@
                 ? tables.filter(t => tableName(t).toLowerCase().includes(q) || countMatches(t, q) > 0)
                 : tables;
             renderSidebar(list, q);
-            if (view === 'overview' || view === 'custom') { showView(); return; }
+            if (view === 'overview' || view === 'custom' || view === 'api') { showView(); return; }
             if (view === 'protection') { if (prot) renderProtection(); return; }
             if (q.length >= 2 && list.length === 1 && list[0] !== activeTable) selectTable(list[0]);
             else if (activeTable) renderTableDetails(activeTable);   // 更新符合項目的標示
@@ -1050,12 +1670,12 @@
         // 它會看最前面的視窗是不是這一頁，才把那一下當成你本人按的（否則退回 Windows 確認視窗）
         const PAGE_TITLE = {
             overview: '總覽 · PBI AI Bridge', protection: '資料保護 · PBI AI Bridge',
-            model: '模型 · PBI AI Bridge', custom: '客製 · PBI AI Bridge',
+            model: '模型 · PBI AI Bridge', custom: '客製 · PBI AI Bridge', api: 'API 文件 · PBI AI Bridge',
         };
 
         function markNav() {
             document.body.dataset.view = view;
-            document.querySelectorAll('.vs[data-view]').forEach(b => {
+            document.querySelectorAll('.vs[data-view], .rail-link[data-view]').forEach(b => {
                 const on = b.dataset.view === view;
                 b.classList.toggle('active', on);
                 if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1867,7 +2487,20 @@
         }
 
         // 畫出目前的分頁（資料保護另外處理）。模型還沒讀到時留著原本的狀態畫面
+        // API 文件：靜態內容，放在 <template id="apiDoc">。不需要模型，沒開 Power BI 也看得到
+        function renderApi() {
+            const main = $('mainContent');
+            if (main.querySelector('.apidoc')) return;       // 已經在畫面上：資料重新讀取時不要把捲動位置洗掉
+            main.innerHTML = `<div class="page apidoc">${$('apiDoc').innerHTML}</div>`;
+            main.querySelectorAll('i[data-icon]').forEach(el => { el.outerHTML = svg(el.dataset.icon); });
+            main.querySelector('.api-toc').addEventListener('click', e => {
+                const b = e.target.closest('[data-jump]');
+                if (b) main.querySelector('#' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+
         function showView() {
+            if (view === 'api') { renderApi(); return; }
             if (view === 'custom') { renderCustom(); return; }
             if (modelProblem) { renderState(modelProblem); return; }
             if (tables.length === 0) { if (loading) renderState(LOADING_STATE); return; }      // 還在讀：蓋掉上一個分頁留下的內容

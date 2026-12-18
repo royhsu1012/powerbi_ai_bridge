@@ -47,7 +47,7 @@ Get-PbiHelp                                                  # 所有指令
 - 每次工具呼叫都是全新的 PowerShell：**每次都要重新載入 `PBI-Bridge.ps1`**；開了多個 Power BI 時，每次呼叫的開頭也要重新
   `Use-PbiInstance`（只開一個時不用）。載入時只印一行，連那一行都不要就先設 `$env:PBI_BRIDGE_QUIET = '1'`
 - **不要自己手刻 `Invoke-RestMethod`**（原因見 `docs\troubleshooting.md` 的「編碼陷阱」），一律用 `tools/PBI-Bridge.ps1` 的指令。
-  指令的用途與參數寫在那個檔案的註解裡；端點層級的說明在 `API_Documentation.html`，平常用不到
+  指令的用途與參數寫在那個檔案的註解裡；端點層級的說明在儀表板的「API 文件」分頁，平常用不到
 
 ---
 ## 標準開發循環

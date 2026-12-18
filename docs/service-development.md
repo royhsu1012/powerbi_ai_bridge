@@ -26,9 +26,8 @@ PBI_AI_Bridge/
 ├── PBI AI Bridge.bat                ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
 │                                     畫面文字在 tools\launcher-text.txt，.bat 只寫代號（call :SAY 代號）
-├── PowerBI_Visualizer.html        ← 網頁儀表板：總覽、資料保護、模型、客製四個分頁（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
+├── PowerBI_Visualizer.html        ← 網頁儀表板：總覽、資料保護、模型、客製四個分頁，加上左下角的「API 文件」（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
 │                                     由服務在 http://localhost:5500/ 提供並帶入金鑰（直接雙擊會自動轉址）
-├── API_Documentation.html         ← 端點總覽（網頁版）
 ├── tools/
 │   ├── guard/                     ← 守門程式。policy.txt 是唯一的規則來源：hook.ps1（代理動手之前）與 guard.sh（提交與 CI）都讀它。
 │   │                                 規則的意思、被擋下時怎麼辦見 docs\plan\workflow.md。改這個資料夾要使用者同意

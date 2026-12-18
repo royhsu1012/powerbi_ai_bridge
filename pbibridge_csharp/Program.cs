@@ -205,7 +205,7 @@ namespace PBIBridgeCSharp {
             }
             app.MapGet("/", (HttpContext ctx) => ServePage(ctx, "PowerBI_Visualizer.html", injectKey: true));
             app.MapGet("/PowerBI_Visualizer.html", (HttpContext ctx) => ServePage(ctx, "PowerBI_Visualizer.html", injectKey: true));
-            app.MapGet("/API_Documentation.html", (HttpContext ctx) => ServePage(ctx, "API_Documentation.html", injectKey: false));
+            app.MapGet("/API_Documentation.html", () => Results.Redirect("/#api"));     // 舊網址：API 文件已經併進儀表板
 
             MapRead(app);
             MapProtection(app);
