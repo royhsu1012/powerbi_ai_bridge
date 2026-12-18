@@ -4,12 +4,15 @@ using Field = PBIBridgeCSharp.ReportPages.FieldRef;
 namespace PBIBridgeCSharp.Tests;
 
 /// <summary>
-/// 截圖之前的檢查。截圖會把畫面上的值原樣交給 AI，所以那一塊只要用到不是「開放」的欄位就不能直接截。
+/// 截圖之前的檢查。截圖會把畫面上的值原樣交給 AI，所以那一頁只要會顯示受限欄位的內容就不能直接截。
 /// 這裡測兩段：從報表檔讀出用到的欄位，以及判斷哪些受限。
 /// </summary>
 public class SnapshotGuardTests : IDisposable {
 
     readonly string _root = Path.Combine(Path.GetTempPath(), "pbi-bridge-tests-" + Guid.NewGuid().ToString("N"));
+
+    // 量值照查詢的規則判斷，那一段在保護關閉時一律放行，所以這裡要先開
+    public SnapshotGuardTests() { DataGuard.Enabled = true; }
 
     public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
 
@@ -40,11 +43,66 @@ public class SnapshotGuardTests : IDisposable {
         Assert.Contains(list, m => m.Contains("probe_pid"));
     }
 
+    // 2026-12-18 使用者決定：量值照查詢的規則判斷。只是計數或彙總的量值，圖上顯示的是查詢本來就查得到的數字，不用問。
     [Fact]
-    public void An_aggregate_of_an_aggregate_only_column_still_needs_confirmation() {
-        // 查詢可以彙總這種欄位，截圖不行：圖上的數字遮不掉，規則照計畫寫的「用到受限欄位就詢問」
+    public void A_measure_that_only_aggregates_needs_no_confirmation() {
         var world = World.Probe().Measure("Total", "SUM(probe[probe_val])");
-        Assert.Contains(Restricted(world, new Field("Measure", "probe", "Total")), m => m.Contains("probe_val"));
+        Assert.Empty(Restricted(world, new Field("Column", "probe", "probe_grp"), new Field("Measure", "probe", "Total")));
+    }
+
+    [Fact]
+    public void A_measure_that_only_counts_needs_no_confirmation() {
+        var world = World.Probe(pid: DataGuard.Level.CountOnly).Measure("Customers", "DISTINCTCOUNT(probe[probe_pid])");
+        Assert.Empty(Restricted(world, new Field("Measure", "probe", "Customers")));
+    }
+
+    [Fact]
+    public void A_measure_that_takes_a_value_out_of_a_count_only_column_is_listed() {
+        var world = World.Probe(pid: DataGuard.Level.CountOnly).Measure("AnyOne", "MAX(probe[probe_pid])");
+        Assert.Contains(Restricted(world, new Field("Measure", "probe", "AnyOne")), m => m.Contains("probe_pid"));
+    }
+
+    // 直接放進視覺的欄位，從檔案看不出畫面上是逐列還是彙總：照舊要問
+    [Fact]
+    public void The_same_column_shown_directly_still_needs_confirmation() {
+        var world = World.Probe().Measure("Total", "SUM(probe[probe_val])");
+        var list = Restricted(world, new Field("Column", "probe", "probe_val"), new Field("Measure", "probe", "Total"));
+        Assert.Contains(list, m => m.Contains("probe_val"));
+    }
+
+    [Fact]
+    public void A_calculated_column_built_from_a_restricted_column_still_needs_confirmation() {
+        var world = World.Probe().CalcColumn("probe", "Tag", "probe[probe_pid] & \"-x\"");
+        Assert.Contains(Restricted(world, new Field("Column", "probe", "Tag")), m => m.Contains("probe_pid"));
+    }
+
+    // 實機遇到的狀況：定義裡引用的是整張表，沒有指名任何受限欄位。表裡有受限欄位不等於畫面上看得到它
+    [Fact]
+    public void Counting_the_rows_of_a_table_that_has_restricted_columns_needs_no_confirmation() {
+        var world = World.Probe().Measure("Rows", "COUNTROWS(probe)");
+        Assert.Empty(Restricted(world, new Field("Measure", "probe", "Rows")));
+    }
+
+    [Fact]
+    public void A_calculated_column_that_only_aggregates_over_the_table_needs_no_confirmation() {
+        var world = World.Probe().CalcColumn("probe", "Band",
+            "IF(CALCULATE(SUM(probe[probe_val]), ALLEXCEPT(probe, probe[probe_grp])) > 0, \"high\", \"low\")");
+        Assert.Empty(Restricted(world, new Field("Column", "probe", "Band")));
+    }
+
+    // 查詢可以拿「換成代號」的欄位當分組鍵，因為結果會換成代號。圖上換不了，所以直接放上去的欄位自己必須是開放
+    [Fact]
+    public void A_code_column_shown_directly_needs_confirmation_although_a_query_may_group_by_it() {
+        var list = Restricted(World.Probe(), new Field("Column", "probe", "probe_pid"));
+        Assert.Contains(list, m => m.Contains("probe_pid"));
+    }
+
+    [Fact]
+    public void A_measure_that_shows_content_does_not_hide_behind_one_that_only_aggregates() {
+        var world = World.Probe().Measure("Total", "SUM(probe[probe_val])").Measure("Biggest", "MAX(probe[probe_pid])");
+        var list = Restricted(world, new Field("Measure", "probe", "Total"), new Field("Measure", "probe", "Biggest"));
+        Assert.Contains(list, m => m.Contains("probe_pid"));
+        Assert.DoesNotContain(list, m => m.Contains("probe_val"));
     }
 
     [Fact]

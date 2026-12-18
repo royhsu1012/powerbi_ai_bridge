@@ -93,19 +93,19 @@ namespace PBIBridgeCSharp {
                                 Restricted = verdict.Restricted,
                                 CanAskUser = canAsk,
                                 Hint       = canAsk
-                                    ? "換一個範圍沒有用：這一頁只要用到受限欄位，截哪一塊都要使用者同意。只是要看數字就改用查詢。真的要看畫面時，"
+                                    ? "換一個範圍沒有用：這一頁會顯示受限欄位的內容，截哪一塊都要使用者同意。只是要看數字就改用查詢。真的要看畫面時，"
                                     + "先向使用者說明要看哪一頁、為什麼，再加 -AskUser 重送，由他在確認視窗決定。"
                                     : verdict.CanAsk ? "這一頁用到的受限欄位多到確認視窗列不完，不能截圖。請使用者自己截圖給你。" : "這個狀況不能用單次同意放行。"
                             }, statusCode: 403);
                         }
 
                         var text = new System.Text.StringBuilder();
-                        text.AppendLine("AI 想看一張報表的截圖，那一頁用到受限欄位。要讓它看這一次嗎？");
+                        text.AppendLine("AI 想看一張報表的截圖，那一頁會顯示受限欄位的內容。要讓它看這一次嗎？");
                         text.AppendLine();
                         text.AppendLine($"報表：{OneLine(inst.FileName ?? "未命名的報表", 80)}");
                         text.AppendLine($"範圍：{what}");
                         text.AppendLine();
-                        text.AppendLine("這一頁用到的受限欄位（含量值與篩選條件裡用到的）：");
+                        text.AppendLine("這一頁會顯示內容的受限欄位（直接放在視覺或篩選條件裡，或量值、計算資料行會把值取出來）：");
                         foreach (var m in verdict.Restricted) text.AppendLine("  • " + OneLine(m, 120));
                         text.AppendLine();
                         text.AppendLine("按「是」之後，這張圖會原樣交給 AI —— 圖上看得到的值都不會遮蔽，內容會離開這台電腦。");
