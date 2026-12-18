@@ -208,7 +208,7 @@
                 <h1>API 文件</h1>
                 <p>AI 代理與 PowerShell 透過這些端點讀寫執行中的 Power BI Desktop 模型。</p>
                 <div class="facts">
-                    <span class="fact"><i data-icon="list"></i>42 個 API 端點</span>
+                    <span class="fact"><i data-icon="list"></i>45 個 API 端點</span>
                     <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
                     <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
                     <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
@@ -312,6 +312,27 @@
                         <h4>報表健檢（僅 PBIP）</h4>
                         <p>檢查報表資料夾裡的檔案：JSON 能否解析、引用的欄位與量值在模型裡存不存在、頁面清單是否對得上、視覺是否<span class="hl">超出頁面或互相重疊</span>、互動設定與格式設定有沒有指向不存在的對象。直接改過 <code>visual.json</code> 之後、請使用者接受變更之前先跑一次。</p>
                         <span class="note"><i data-icon="info"></i><span><code>Errors</code> 會讓視覺壞掉或空白；<code>Warnings</code> 是值得看一眼的版面與設定問題。只回傳結構（頁面、視覺類型與標題、欄位名稱、座標），<strong>不回傳篩選條件裡的值</strong>。文字有沒有被擠壓、配色好不好看查不到 —— 那要看畫面。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/desktop-state</h3>
+                        <h4>Power BI Desktop 的狀態</h4>
+                        <p>開的是哪個檔、<span class="hl">有沒有未存檔的變更</span>。走微軟的 Desktop Bridge（Power BI Desktop 內建的本機具名管道），不需要另外安裝東西。</p>
+                        <span class="note"><i data-icon="info"></i><span><code>available</code> 是 <code>false</code> 代表連不上：版本太舊、選項被關掉，或公司用原則停用。這時重新載入與截圖要退回請使用者動手。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/desktop-reload</h3>
+                        <h4>從磁碟重新載入（僅 PBIP）</h4>
+                        <p>改完報表檔之後讓 Power BI 重新載入，取代請使用者按「接受變更」。<code>ReloadModel</code> 預設是 <code>false</code>，只載入報表、模型不動。</p>
+                        <span class="note"><i data-icon="info"></i><span>Power BI 裡有未存檔的變更時回 <code>409</code>，不會送出重新載入：重新載入會用磁碟上的內容蓋掉記憶體裡的。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/desktop-screenshot</h3>
+                        <h4>擷取報表頁面（僅 PBIP）</h4>
+                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。圖存在暫存資料夾，回傳檔案路徑。</p>
+                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：服務先重新載入報表，再讀那一塊的視覺用到的欄位（量值會展開）。<span class="hl">都是「開放」才直接截</span>；用到受限欄位回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。</span></span>
                     </div>
                     <div class="api-card">
                         <div class="badges"><span class="tag get">GET</span></div>
@@ -734,7 +755,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
     </div>
 
     <footer class="footer">
-        PBI AI Bridge · .NET 10 + TOM（寫入）／ADOMD（查詢）· 42 個 API 端點 · 多實例感知<br>
+        PBI AI Bridge · .NET 10 + TOM（寫入）／ADOMD（查詢）· 45 個 API 端點 · 多實例感知<br>
         PowerShell 封裝見 <code>tools/PBI-Bridge.ps1</code>，工作規範見 <code>AGENTS.md</code>
     </footer>
 

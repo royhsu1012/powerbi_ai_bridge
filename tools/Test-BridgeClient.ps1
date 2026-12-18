@@ -504,6 +504,32 @@ Expect-Call Get-PbiExpressions   '端點' { Get-PbiExpressions }   '/api/express
 Expect-Call Test-PbiModel        '端點' { Test-PbiModel }        '/api/validate'
 Expect-Call Test-PbiReport       '端點' { Test-PbiReport }       '/api/validate-report'
 Expect-Call Get-PbiInfo          '端點' { Get-PbiInfo }          '/api/pbi-info'
+Expect-Call Get-PbiDesktopState  '端點' { Get-PbiDesktopState }  '/api/desktop-state'
+Expect-Call Update-PbiReport     '預設只載入報表' { Update-PbiReport } '/api/desktop-reload' -Has @{ ReloadModel = $false }
+Expect-Call Update-PbiReport     '-Model 連模型一起' { Update-PbiReport -Model -SkipCheck } '/api/desktop-reload' -Has @{ ReloadModel = $true }
+Expect-Call Get-PbiScreenshot    '整頁不送範圍' { Get-PbiScreenshot -Page 總覽 } '/api/desktop-screenshot' -Has @{ Page = '總覽'; Scale = 1 } -Lacks 'Region', 'Visual', 'AskUser'
+Expect-Call Get-PbiScreenshot    '範圍是四個數字的陣列' { Get-PbiScreenshot -Page 總覽 -Region 0, 480, 1280, 300 } '/api/desktop-screenshot' -Has @{ Region = @(0, 480, 1280, 300) } -Lacks 'Visual'
+Expect-Call Get-PbiScreenshot    '-Visual 與 -AskUser' { Get-PbiScreenshot -Page 總覽 -Visual abc123 -AskUser } '/api/desktop-screenshot' -Has @{ Visual = 'abc123'; AskUser = $true } -Lacks 'Region'
+# 重新載入之前先跑報表健檢：有錯誤就不能送出重新載入
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ errorCount = 2; warningCount = 0 }
+$n = $script:Calls.Count; $thrown = $null
+try { $null = Update-PbiReport } catch { $thrown = "$_" }
+Check 'Update-PbiReport：報表健檢有錯誤就不重新載入' (
+    $thrown -match '2 個錯誤' -and @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-reload' }).Count -eq 0) "例外：$thrown"
+$script:Canned.Remove('/api/validate-report')
+$script:Canned['/api/desktop-reload'] = [PSCustomObject]@{ message = '已從磁碟重新載入報表（模型沒有動）'; seconds = 0.9 }
+$line = @(Update-PbiReport)
+Check 'Update-PbiReport：成功時只回一行' ($line.Count -eq 1 -and $line[0] -match '重新載入' -and $line[0] -match '0\.9 秒' -and $line[0] -match '報表健檢 0 個錯誤') "輸出：$($line -join ' | ')"
+$script:Canned.Remove('/api/desktop-reload')
+$script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $true; file = 'C:\work\Sample.pbip'; kind = 'PBIP'; hasUnsavedChanges = $true }
+Check 'Get-PbiDesktopState -Text：一行講檔名與有沒有未存檔的變更' ((Get-PbiDesktopState -Text) -ceq 'Sample.pbip（PBIP）：有未存檔的變更') "輸出：$(Get-PbiDesktopState -Text)"
+$script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $false; reason = '連不上' }
+Check 'Get-PbiDesktopState -Text：連不上時講原因' ((Get-PbiDesktopState -Text) -match '連不上') ''
+$script:Canned.Remove('/api/desktop-state')
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; region = @(0, 480, 1280, 300); bytes = 45000; visuals = 2; asked = $false }
+$shot = @(Get-PbiScreenshot -Page 總覽 -Region 0, 480, 1280, 300)
+Check 'Get-PbiScreenshot：第一行是檔案路徑，第二行是說明' ($shot.Count -eq 2 -and $shot[0] -ceq 'C:\temp\shot.png' -and $shot[1] -match '2 個視覺' -and $shot[1] -match '44 KB') "輸出：$($shot -join ' | ')"
+$script:Canned.Remove('/api/desktop-screenshot')
 Expect-Call Get-PbiModelProps    '端點' { Get-PbiModelProps }    '/api/model-props'
 
 $script:Canned['/api/snapshots'] = [PSCustomObject]@{ Snapshots = @('a.json', 'b.json') }

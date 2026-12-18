@@ -217,6 +217,7 @@ namespace PBIBridgeCSharp {
             MapSettings(app, projectRoot, snapshotPath, packsRoot);
             MapWrites(app);
             MapBatch(app);
+            MapDesktop(app);
 
             Console.WriteLine("✅ 伺服器已在背景運行 (等待網頁於 Port 5500 呼叫)！");
             // 服務真的開始接受連線後才開瀏覽器 —— 由啟動檔先開的話，頁面會比服務早到而顯示連線失敗。

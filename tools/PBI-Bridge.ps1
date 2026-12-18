@@ -620,6 +620,73 @@ function Test-PbiReport {
     }
 }
 
+function Get-PbiDesktopState {
+    <#
+      Power BI Desktop 本身的狀態：開的是哪個檔、有沒有未存檔的變更。
+      available 是 false 代表這台電腦連不上 Desktop Bridge：重新載入與截圖要退回請使用者動手。
+      給 AI 讀請加 -Text，只回一行。
+    #>
+    param([switch]$Text)
+    $r = Invoke-PbiApi -Path "/api/desktop-state"
+    if (-not $Text) { return $r }
+    if (-not $r.available) { return "Desktop Bridge 連不上：$($r.reason)" }
+    $name = if ($r.file) { Split-Path ([string]$r.file) -Leaf } else { '(未命名)' }
+    "${name}（$($r.kind)）：$(if ($r.hasUnsavedChanges) { '有未存檔的變更' } else { '沒有未存檔的變更' })"
+}
+
+function Update-PbiReport {
+    <#
+      改完 PBIP 的報表檔之後，讓 Power BI 從磁碟重新載入。取代「請使用者按接受變更」。
+      會先跑報表健檢，有錯誤就不載入（-SkipCheck 跳過）。成功時只回一行。
+
+      Power BI 裡有未存檔的變更時服務會拒絕（409）：重新載入會用磁碟上的內容蓋掉記憶體裡的。
+      所以模型的變更要先存檔：Save-PbiModel -Expect <每一個剛寫的名稱>。
+
+      -Model  連模型定義一起重新載入。只有磁碟上的模型檔被改過才需要。
+    #>
+    param([switch]$Model, [switch]$SkipCheck)
+    $checked = ''
+    if (-not $SkipCheck) {
+        $check = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+        if ([int]$check.errorCount -gt 0) {
+            throw "沒有重新載入：報表健檢有 $($check.errorCount) 個錯誤。先跑 Test-PbiReport -Text 看是哪些，修好再載入。"
+        }
+        $checked = "；報表健檢 0 個錯誤、$([int]$check.warningCount) 個警告"
+    }
+    $r = Invoke-PbiApi -Path "/api/desktop-reload" -Method POST -Body @{ ReloadModel = [bool]$Model } -TimeoutSec 240
+    "$($r.message)（$($r.seconds) 秒）$checked"
+}
+
+function Get-PbiScreenshot {
+    <#
+      擷取報表的一頁或其中一塊，存成 PNG，回傳檔案路徑與一行說明。只適用 PBIP。
+
+      截圖會把畫面上的值原樣帶進對話，資料保護遮不到圖裡的內容。先想能不能不截；
+      要截就只截需要的那一塊，圖越小也越省。看版面用截圖，看數字用 Invoke-Dax。
+
+      服務會先從磁碟重新載入報表（所以改完檔案可以直接截，不用另外 Update-PbiReport），
+      再檢查那一塊的視覺用到的欄位：都是「開放」才直接截；用到受限欄位回 403，照回應的 hint 處理。
+
+      -Page    頁面的顯示名稱或 ID
+      -Visual  只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
+      -Region  只截這一塊：x, y, 寬, 高，和 visual.json 的 position 同一種座標
+      -AskUser 被 403 擋下、回應的 canAskUser 是 true，而且已經向使用者說明過，才加
+
+      範例：
+        Get-PbiScreenshot -Page 總覽 -Region 0,480,1280,300
+    #>
+    param([Parameter(Mandatory)][string]$Page, [string]$Visual, [double[]]$Region,
+          [double]$Scale = 1.0, [switch]$AskUser)
+    $body = @{ Page = $Page; Scale = $Scale }
+    if ($Visual)  { $body.Visual = $Visual }
+    if ($Region)  { $body.Region = @($Region) }
+    if ($AskUser) { $body.AskUser = $true }
+    $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
+    "$($r.file)"
+    $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '整頁' }
+    "「$($r.page)」$where，$($r.visuals) 個視覺，$([math]::Round([double]$r.bytes / 1KB)) KB$(if ($r.asked) { '，使用者已同意' })"
+}
+
 function Get-PbiMQuery {
     <#
       讀取單一資料表的 Power Query M 腳本。
@@ -1466,6 +1533,7 @@ function Get-PbiHelp {
     Write-Host "   PQ    Get-PbiMQuery / Set-PbiMQuery / Get-PbiTableProfile / Compare-PbiTableProfile" -ForegroundColor Gray
     Write-Host "   安全  New-PbiSnapshot / Get-PbiSnapshots / Restore-PbiSnapshot" -ForegroundColor Gray
     Write-Host "   生效  Save-PbiModel / Invoke-PbiRefresh" -ForegroundColor Gray
+    Write-Host "   報表  Get-PbiDesktopState / Update-PbiReport / Get-PbiScreenshot   ← 改完 PBIP 報表檔：重新載入、看畫面" -ForegroundColor Yellow
     Write-Host "   量值  Set-PbiMeasure / Remove-PbiMeasure / Move-PbiMeasure" -ForegroundColor Gray
     Write-Host "   結構  Add-PbiColumn / Set-PbiColumn / Remove-PbiColumn / New-PbiTable / Remove-PbiTable / Rename-PbiObject" -ForegroundColor Gray
     Write-Host "   關聯  Set-PbiRelationship / Remove-PbiRelationship" -ForegroundColor Gray

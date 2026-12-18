@@ -56,6 +56,15 @@ namespace PBIBridgeCSharp {
             return before;
         }
 
+        /// <summary>
+        /// 重新載入這個實例。期間不讓查詢與寫入插進來：連模型一起載入時，模型的定義會整份換掉。
+        /// 鎖不能跨 await，所以這個方法是同步的，呼叫端要放在背景執行緒上跑。
+        /// </summary>
+        public static State Reload(PbiInstance inst, bool reloadModel) {
+            using var gate = ModelGate.EnterGate(inst.Port, write: true);
+            return ReloadFromDiskAsync(PipeName(inst.PbiPid), reloadModel).GetAwaiter().GetResult();
+        }
+
         /// <summary>擷取一頁（或其中一塊）的 PNG。scale 的範圍是 1.0 到 3.0。</summary>
         public static async Task<Snapshot> CaptureAsync(string pipe, string pageId, Region? region, double scale) {
             scale = Math.Clamp(scale, 1.0, 3.0);

@@ -70,6 +70,16 @@ namespace PBIBridgeCSharp {
     public record ExpressionRequest(string Name, string Expression, string Description);
     public record ExpressionRefRequest(string Name);
 
+    // Desktop Bridge：從磁碟重新載入、擷取報表頁面
+    //   ReloadModel  連模型定義一起重新載入。預設只載入報表，模型不動
+    public record DesktopReloadRequest(bool? ReloadModel = null);
+    //   Page     頁面的顯示名稱或 ID
+    //   Visual   只截這個視覺（visuals 底下的資料夾名稱）
+    //   Region   只截這一塊：x、y、寬、高，單位是 PBIR 的頁面座標。Visual 與 Region 擇一，都沒給就是整頁
+    //   AskUser  這一塊用到受限欄位時，在使用者的螢幕跳出確認視窗，由他決定要不要放行這一張
+    public record DesktopScreenshotRequest(string? Page, string? Visual = null, double[]? Region = null,
+                                           double? Scale = null, bool? AskUser = null);
+
     // 批次
     public record BatchOp(string Op, System.Text.Json.JsonElement Args);
     public record BatchRequest(BatchOp[] Operations, bool? StopOnError, bool? SavePerOp, bool? DryRun);
