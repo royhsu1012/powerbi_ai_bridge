@@ -21,6 +21,8 @@
 # =============================================================================
 
 param([switch]$ShowPassed)
+# 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
+try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } } catch { }
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -81,6 +83,17 @@ foreach ($f in $scripts) {
 
 $bats = @(Get-ChildItem -LiteralPath $root -Filter *.bat)
 Check "專案根目錄有啟動檔 .bat" ($bats.Count -ge 1) "找不到任何 .bat"
+Check "啟動檔 .bat：只有一個，名稱是 PBI AI Bridge.bat" ($bats.Count -eq 1 -and $bats[0].Name -eq 'PBI AI Bridge.bat') `
+      "實際是：$($bats.Name -join '、')"
+# 舊的啟動檔名稱帶火箭圖示與「終極」。使用者照著畫面或文件找不到那個檔案，所以不能再出現。
+# 這裡用字碼寫，否則這一行自己就會被找到。
+$oldName = '🚀|終極'
+$shown   = @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -in '.md', '.html' }) +
+           @(Get-ChildItem -LiteralPath (Join-Path $root 'docs') -Filter *.md) +
+           @(Get-ChildItem -LiteralPath (Join-Path $root 'tools') -File | Where-Object { $_.Extension -in '.ps1', '.txt' })
+$stale   = @($shown | Where-Object { $_.Name -ne 'Test-BridgeClient.ps1' -and
+                                     [regex]::IsMatch([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8), $oldName) })
+Check "文件與畫面：沒有舊的啟動檔名稱" ($stale.Count -eq 0) "還在用舊名稱：$($stale.Name -join '、')"
 foreach ($b in $bats) {
     $raw = $latin1.GetString([System.IO.File]::ReadAllBytes($b.FullName))
     Check "啟動檔 .bat：只有 ASCII 字元" (-not [regex]::IsMatch($raw, '[\x80-\xFF]')) `
@@ -91,6 +104,43 @@ foreach ($b in $bats) {
     Check "啟動檔 .bat：不產生、也不寫入 API 金鑰" (-not [regex]::IsMatch($raw, 'NewGuid|PUT_YOUR_OWN')) `
           "金鑰由服務第一次啟動時產生，存在使用者資料夾 —— 專案資料夾裡不該有任何一份"
 }
+
+# 啟動檔只在原始檔比上次編譯新時才重新編譯。漏看一個檔案，改了它卻會跑到舊的程式，畫面上也看不出來。
+# 所以把 .bat 裡負責比對的那一行拿出來，對著假的專案資料夾實際跑（exit 換成 return，才不會結束這支腳本）。
+$batText = ($bats | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+$compare = [regex]::Match($batText, '(?m)^powershell -NoProfile -Command "(\$s=[^"\r\n]*\$env:STAMP[^"\r\n]*)"')
+$misjudged = @()
+if ($compare.Success) {
+    $decide  = [scriptblock]::Create(($compare.Groups[1].Value -replace '\bexit (\d)', 'return $1'))
+    $box     = Join-Path ([System.IO.Path]::GetTempPath()) "pbi-launcher-$PID\bin\app"     # 上層有 bin 也不能影響判斷
+    $stamp   = 'pbibridge_csharp\bin\Release\build.stamp'
+    $sources = 'pbibridge_csharp\Program.cs', 'pbibridge_csharp\pbibridge_csharp.csproj', 'pbibridge_csharp\Endpoints\A.cs',
+               'src\Core\Core.csproj', 'src\Core\Guard\A.cs', 'src\Connectors\Desktop\A.cs'
+    $others  = 'pbibridge_csharp\obj\A.cs', 'src\Core\obj\A.cs', 'src\Core\bin\A.cs', 'pbibridge_csharp\appsettings.json'
+    $oldEnv  = $env:ROOT, $env:PROJECT, $env:STAMP
+    try {
+        $env:ROOT = "$box\"; $env:PROJECT = "$box\pbibridge_csharp"; $env:STAMP = "$box\$stamp"
+        $built = [DateTime]::SpecifyKind([DateTime]'2026-01-01', 'Utc')
+        foreach ($f in @($sources) + $others + $stamp) {
+            $path = Join-Path $box $f
+            [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+            [System.IO.File]::WriteAllText($path, '')
+            [System.IO.File]::SetLastWriteTimeUtc($path, $built)
+        }
+        if ((& $decide) -ne 0) { $misjudged += '沒有任何修改' }
+        foreach ($f in @($sources) + $others) {
+            [System.IO.File]::SetLastWriteTimeUtc((Join-Path $box $f), $built.AddHours(1))
+            if ((& $decide) -ne [int]($sources -contains $f)) { $misjudged += $f }
+            [System.IO.File]::SetLastWriteTimeUtc((Join-Path $box $f), $built)
+        }
+    } finally {
+        $env:ROOT, $env:PROJECT, $env:STAMP = $oldEnv
+        $top = Join-Path ([System.IO.Path]::GetTempPath()) "pbi-launcher-$PID"
+        if (Test-Path -LiteralPath $top) { [System.IO.Directory]::Delete($top, $true) }
+    }
+}
+Check "啟動檔 .bat：比對範圍涵蓋所有 .cs 與 .csproj" ($compare.Success -and $misjudged.Count -eq 0) `
+      $(if ($compare.Success) { "改了這些檔案時判斷錯誤：$($misjudged -join '、')" } else { "找不到比對修改時間的那一行" })
 
 # 啟動檔畫面上的中文放在 tools\launcher-text.txt（.bat 只能有 ASCII），.bat 依代號印出。
 # 代號對不上時 .bat 什麼都不印、也不報錯；提問行對不上更糟 —— choice 沒有執行，
@@ -168,15 +218,160 @@ if (Test-Path -LiteralPath $template) {
     }
 }
 
-# CLAUDE.md 只放常駐的規則，其餘章節搬到 docs\ 讓 AI 用到才讀 —— 指過去的路徑不能是斷的，
-# 否則那一類工作的規範等於不存在
-$claudeMd = Join-Path $root 'CLAUDE.md'
-if (Test-Path -LiteralPath $claudeMd) {
-    $text    = Get-Content -LiteralPath $claudeMd -Raw -Encoding UTF8
+# 套件的版本寫在三個地方：專案檔（真正生效的）、啟動檔（判斷要不要下載）、說明書（給 IT 放行用）。
+# 啟動檔沒跟著改，升級之後會說「已經下載過」；說明書沒跟著改，IT 放行的是舊的套件。
+$desktopProj = Join-Path $root 'src\Connectors\Desktop\Desktop.csproj'
+if (Test-Path -LiteralPath $desktopProj) {
+    $packages = @([regex]::Matches((Get-Content -LiteralPath $desktopProj -Raw -Encoding UTF8), '<PackageReference Include="([^"]+)" Version="([^"]+)"'))
+    $amo      = @($packages | Where-Object { $_.Groups[1].Value -eq 'Microsoft.AnalysisServices' } | ForEach-Object { $_.Groups[2].Value })
+    $libver   = [regex]::Match($batText, '(?m)^set "LIBVER=([^"]+)"').Groups[1].Value
+    Check "套件版本：啟動檔和專案檔一致（$libver）" ($amo.Count -eq 1 -and $amo[0] -eq $libver) "專案檔是 $($amo -join '、')，啟動檔的 LIBVER 是 $libver"
+    $manual   = Get-Content -LiteralPath (Join-Path $root 'docs\manual.md') -Raw -Encoding UTF8
+    $unlisted = @($packages | Where-Object { -not $manual.Contains("| $($_.Groups[1].Value) | $($_.Groups[2].Value) |") } | ForEach-Object { $_.Groups[1].Value })
+    Check "套件版本：說明書的放行清單和專案檔一致（$($packages.Count) 個）" ($packages.Count -gt 0 -and $unlisted.Count -eq 0) "說明書沒有或版本不同：$($unlisted -join '、')"
+}
+
+# API 說明要列出程式裡的每一個端點，文件提到的指令都要存在。改名或新增時最容易漏掉這兩件。
+$apiSources = @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints') -Filter *.cs -ErrorAction SilentlyContinue) +
+              @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp') -Filter *.cs -ErrorAction SilentlyContinue)
+$apiPage = Join-Path $root 'PowerBI_Visualizer.html'        # API 文件是儀表板的一個分頁，內容在 <template id="apiDoc"> 裡
+if ($apiSources.Count -gt 0 -and (Test-Path -LiteralPath $apiPage)) {
+    $inCode = @($apiSources | ForEach-Object { [regex]::Matches([System.IO.File]::ReadAllText($_.FullName), '\.Map(?:Get|Post|Put|Delete)\("(/api/[^"]+)"') } |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $page   = [regex]::Match([System.IO.File]::ReadAllText($apiPage), '(?s)<template id="apiDoc">(.*?)</template>').Groups[1].Value
+    $inPage = @([regex]::Matches($page, '/api/[a-z][a-z/-]*[a-z]') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+    $absent = @($inCode | Where-Object { $inPage -notcontains $_ })
+    $ghost  = @($inPage | Where-Object { $inCode -notcontains $_ })
+    Check "API 說明：端點和程式一致（$($inCode.Count) 個）" ($inCode.Count -gt 0 -and $absent.Count -eq 0 -and $ghost.Count -eq 0) `
+          "沒寫到的：$($absent -join '、')；程式裡沒有的：$($ghost -join '、')"
+    $said   = @([regex]::Matches($page, '(\d+) 個 API 端點') | ForEach-Object { $_.Groups[1].Value })
+    Check "API 說明：寫的端點數是對的" (@($said | Where-Object { $_ -ne "$($inCode.Count)" }).Count -eq 0) "寫的是 $($said -join '、')，程式裡有 $($inCode.Count) 個"
+}
+$clientText = [System.IO.File]::ReadAllText((Join-Path $root 'tools\PBI-Bridge.ps1'))
+$commands   = @([regex]::Matches($clientText, '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value })
+$guides     = @('AGENTS.md', 'README.md' | ForEach-Object { Join-Path $root $_ }) + @(Get-ChildItem -LiteralPath (Join-Path $root 'docs') -Filter *.md | ForEach-Object { $_.FullName })
+$unknown    = @($guides | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
+    $file = Split-Path $_ -Leaf
+    [regex]::Matches([System.IO.File]::ReadAllText($_), '\b[A-Z][a-z]+-Pbi[A-Za-z]+') | ForEach-Object { $_.Value } | Sort-Object -Unique |
+        Where-Object { $commands -notcontains $_ } | ForEach-Object { "$file 的 $_" } })
+Check "文件提到的指令都存在" ($commands.Count -gt 0 -and $unknown.Count -eq 0) "找不到：$($unknown -join '、')"
+$help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').Value
+$unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'New-PbiError', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
+Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
+
+# 儀表板（PowerBI_Visualizer.html）。這三件事壞掉的時候沒有任何錯誤訊息：頁面連到外面去（這是管資料外流的工具）、
+# 呼叫了服務沒有的端點、「資料保護」分頁的標題和服務認的那一串對不上
+# （服務靠視窗標題判斷「一鍵關閉保護」是不是使用者本人在那一頁按的）。
+$dashFile = Join-Path $root 'PowerBI_Visualizer.html'
+if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
+    $dash     = [System.IO.File]::ReadAllText($dashFile)
+    $outside  = @([regex]::Matches($dash, '(?i)(?:src|href)\s*=\s*["'']\s*(?:https?:)?//(?!localhost[:/])[^"'']+|@import|url\(\s*["'']?https?:') | ForEach-Object { $_.Value })
+    Check "儀表板：不載入任何外部資源" ($outside.Count -eq 0) "找到：$($outside -join '、')"
+    $called   = @([regex]::Matches($dash, '[''"`](/api/[a-z][a-z/-]*[a-z])') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $missing  = @($called | Where-Object { $inCode -notcontains $_ })
+    Check "儀表板：呼叫的端點服務都有（$($called.Count) 個）" ($called.Count -gt 0 -and $missing.Count -eq 0) "服務沒有：$($missing -join '、')"
+    $presence = [System.IO.File]::ReadAllText((Join-Path $root 'pbibridge_csharp\Approval\HumanPresence.cs'))
+    $mark     = [regex]::Match($presence, 'DashboardTitleMark\s*=\s*"([^"]+)"').Groups[1].Value
+    $titles   = [regex]::Match($dash, '(?s)const PAGE_TITLE = \{(.*?)\};').Groups[1].Value
+    $pairs    = @([regex]::Matches($titles, "(\w+):\s*'([^']*)'") | ForEach-Object { [pscustomobject]@{ View = $_.Groups[1].Value; Title = $_.Groups[2].Value } })
+    $marked   = @($pairs | Where-Object { $_.Title.Contains($mark) } | ForEach-Object { $_.View })
+    Check "儀表板：只有「資料保護」分頁的標題帶著服務認的那一串" ($mark -ne '' -and $pairs.Count -ge 2 -and $marked.Count -eq 1 -and $marked[0] -eq 'protection') `
+          "服務認的是「$mark」，帶著它的分頁：$($marked -join '、')"
+
+    # 下面四件事壞掉時畫面看起來正常，要到特定操作才出錯（問題紀錄 P-026）
+    $loadStart  = [regex]::Match($dash, '(?s)async function fetchSchema\(\) \{(.*?)\bawait\b').Groups[1].Value
+    Check "儀表板：讀新的模型之前先清掉上一份" ($loadStart -match 'tables\s*=\s*\[\]' -and $loadStart -match 'activeTable\s*=\s*null') `
+          "換檔案失敗或還在讀的時候，搜尋會把上一份模型的資料表畫出來"
+    $loose      = @([regex]::Matches($dash, '(?:if \(|!)\s*PAGE_TITLE\[') | ForEach-Object { $_.Value })
+    Check "儀表板：網址的 # 只認自己的分頁名稱" ($loose.Count -eq 0 -and $dash.Contains('Object.hasOwn(PAGE_TITLE')) "#constructor 這類字會被當成分頁"
+    Check "儀表板：對話框開著或儲存中，後面的頁面不能操作" ($dash -match '\.inert\s*=') "鍵盤還走得到檔案選單，等確認的那幾輪會送到另一份檔案"
+    $narrow     = [regex]::Match($dash, '(?s)@media \(max-width: 900px\) \{(.*?)\n        \}').Groups[1].Value
+    $hiddenOnes = @([regex]::Matches($narrow, '([^{}]+)\{[^}]*display:\s*none[^}]*\}') | ForEach-Object { $_.Groups[1].Value })
+    $navButtons = @([regex]::Matches($dash, '<button class="vs"[^>]*>') | ForEach-Object { $_.Value })
+    Check "儀表板：窄螢幕的分頁按鈕還有名稱，模型分頁選得到資料表" (
+        $narrow -ne '' -and @($hiddenOnes | Where-Object { $_ -match '\.vs \.lbl' }).Count -eq 0 -and
+        $navButtons.Count -ge 4 -and @($navButtons | Where-Object { $_ -notmatch 'title="' }).Count -eq 0 -and
+        $narrow -match 'data-view="model"\] \.sidebar') "按鈕只剩圖示、沒有名稱，或資料表清單被整個藏起來"
+}
+
+# 報表風格是「風格文件」，不綁任何一家公司（2026-12-17 的決定）。程式、頁面與給 AI 的規範裡不該再出現公司名稱；
+# 說明書裡交代舊版模式怎麼接續的那幾句不在這裡檢查。
+$neutralFiles = @('PowerBI_Visualizer.html', 'AGENTS.md', 'tools\PBI-Bridge.ps1', 'tools\Build-ShareBundle.ps1',
+                  'packs\README.md', 'packs\style.neutral\pack.yaml', 'packs\style.neutral\guide.md', 'packs\style.neutral\theme.json', 'packs\style.neutral\README.md') +
+                 @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints'), (Join-Path $root 'pbibridge_csharp\Stores'), (Join-Path $root 'src\Core\Packs') -Filter *.cs |
+                   ForEach-Object { $_.FullName.Substring($root.Length).TrimStart('\') })
+$named = @($neutralFiles | Where-Object { $p = Join-Path $root $_; (Test-Path -LiteralPath $p) -and [System.IO.File]::ReadAllText($p) -match '(?i)moxa' })
+Check "報表風格：程式、頁面與規範不出現公司名稱（$($neutralFiles.Count) 個檔案）" ($neutralFiles.Count -gt 12 -and $named.Count -eq 0) "出現在：$($named -join '、')"
+
+# .NET 的版本也寫在好幾個地方。啟動檔的輸出路徑沒跟著改，會一直跑舊版的服務而沒有任何錯誤訊息。
+$projects = @('pbibridge_csharp\pbibridge_csharp.csproj', 'src\Core\Core.csproj', 'src\Connectors\Desktop\Desktop.csproj', 'tests\Core.Tests\Core.Tests.csproj' |
+    ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
+if ($projects.Count -gt 0) {
+    $tfms  = @($projects | ForEach-Object { [regex]::Match((Get-Content -LiteralPath $_ -Raw -Encoding UTF8), '<TargetFramework>net(\d+)\.0<').Groups[1].Value } | Sort-Object -Unique)
+    $major = $tfms[0]
+    $named = @([regex]::Matches($batText, 'DotNet\.SDK\.(\d+)|GEQ (\d+) set|"TFM=net(\d+)\.0"|download/dotnet/(\d+)\.0') |
+        ForEach-Object { @($_.Groups[1].Value, $_.Groups[2].Value, $_.Groups[3].Value, $_.Groups[4].Value) -ne '' })
+    $ci    = Join-Path $root '.github\workflows\check.yml'
+    if (Test-Path -LiteralPath $ci) { $named += [regex]::Match((Get-Content -LiteralPath $ci -Raw -Encoding UTF8), 'dotnet-version: (\d+)\.0\.x').Groups[1].Value }
+    $other = @($named | Where-Object { $_ -ne $major } | Sort-Object -Unique)
+    Check ".NET 版本：專案、啟動檔與 CI 一致（.NET $major，$($named.Count) 處）" ($tfms.Count -eq 1 -and $named.Count -ge 4 -and $other.Count -eq 0) "專案檔是 $($tfms -join '、')，其他地方還有 $($other -join '、')"
+}
+
+# AGENTS.md 是所有代理共用的規範，每次對話都會載入，所以有上限；其餘章節在 docs\ 讓 AI 用到才讀。
+# 指過去的路徑不能是斷的，否則那一類工作的規範等於不存在。
+# 位元組上限是 Antigravity 的：規則檔超過 24,000 位元組的部分會被截掉，後面的規則就等於沒有。
+$rulesMd = Join-Path $root 'AGENTS.md'
+if (Test-Path -LiteralPath $rulesMd) {
+    $text    = Get-Content -LiteralPath $rulesMd -Raw -Encoding UTF8
+    $chars   = ($text -replace "`r", '').Length
+    $bytes   = [System.Text.Encoding]::UTF8.GetByteCount($text)
+    Check "AGENTS.md 沒有超過上限（$chars 字元、$bytes 位元組）" ($chars -le 9000 -and $bytes -le 24000) "上限是 9,000 字元、24,000 位元組。把細節搬到 docs\"
+    $claude  = Get-Content -LiteralPath (Join-Path $root 'CLAUDE.md') -Raw -Encoding UTF8
+    Check "CLAUDE.md 只引用 AGENTS.md，沒有另一份規範" ($claude -match '(?m)^@AGENTS\.md\s*$' -and $claude.Length -le 500) "規範只寫在 AGENTS.md，兩邊各寫一份會不一致"
     $refs    = @([regex]::Matches($text, 'docs\\([\w\-]+\.md)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     $missing = @($refs | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root "docs\$_")) })
-    Check "CLAUDE.md 指到的 docs\ 文件都存在（$($refs.Count) 份）" ($refs.Count -gt 0 -and $missing.Count -eq 0) "找不到：$($missing -join '、')"
+    Check "AGENTS.md 指到的 docs\ 文件都存在（$($refs.Count) 份）" ($refs.Count -gt 0 -and $missing.Count -eq 0) "找不到：$($missing -join '、')"
 }
+
+# 文件之間的指路不能斷：刪掉或搬走一份文件時，還指著它的地方要一起改。
+# 檢查三種寫法：Markdown 連結（含頁內的標題錨點）、反引號裡的 docs 路徑、反引號裡只寫檔名的 .md。
+# docs\decisions 是歷史記錄，不檢查；匯出的計畫只放在維護者的電腦，所以略過。
+$docFiles = @('README.md', 'CLAUDE.md', 'AGENTS.md' | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
+$docFiles += @('docs', 'docs\plan' | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ } |
+    ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter *.md -File } | Where-Object { $_.Name -ne 'productization-plan.md' } |
+    ForEach-Object { $_.FullName })
+function Get-HeadingAnchors([string]$Path) {
+    foreach ($line in (Get-Content -LiteralPath $Path -Encoding UTF8)) {
+        if ($line -match '^#+\s+(.+?)\s*$') { (($Matches[1] -replace '[^\w\- ]', '') -replace ' ', '-').ToLowerInvariant() }
+    }
+}
+$knownNames = @($docFiles | ForEach-Object { Split-Path -Leaf $_ }) + @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\decisions') -Filter *.md -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$otherNames = @('GEMINI.md', 'SKILL.md', 'productization-plan.md', 'guide.md')      # 別的工具的檔案、不進 repo 的計畫，以及每份風格文件裡的指南
+$broken = @(); $linkCount = 0
+foreach ($file in $docFiles) {
+    $text = Get-Content -LiteralPath $file -Raw -Encoding UTF8
+    $name = $file.Substring($root.Length).TrimStart('\')
+    foreach ($m in [regex]::Matches($text, '\]\((?!https?:)([^)#\s]*)(?:#([^)\s]+))?\)')) {
+        $linkCount++
+        $target = $file
+        if ($m.Groups[1].Value) { $target = Join-Path (Split-Path -Parent $file) ($m.Groups[1].Value -replace '/', '\') }
+        if (-not (Test-Path -LiteralPath $target)) { $broken += "$name → $($m.Groups[1].Value)"; continue }
+        if ($m.Groups[2].Success -and @(Get-HeadingAnchors $target) -notcontains $m.Groups[2].Value) { $broken += "$name → #$($m.Groups[2].Value)" }
+    }
+    foreach ($m in [regex]::Matches($text, '`(docs[\\/][\w\-\\/]+\.md)`')) {
+        $path = $m.Groups[1].Value -replace '/', '\'
+        if ($path -match 'phase-N-|productization-plan') { continue }
+        $linkCount++
+        if (-not (Test-Path -LiteralPath (Join-Path $root $path))) { $broken += "$name → $path" }
+    }
+    foreach ($m in [regex]::Matches($text, '`([\w\-]+\.md)`')) {
+        $leaf = $m.Groups[1].Value
+        if ($leaf -match 'phase-N-' -or $otherNames -contains $leaf) { continue }
+        $linkCount++
+        if ($knownNames -notcontains $leaf) { $broken += "$name → $leaf" }
+    }
+}
+Check "文件之間的連結都指得到（$linkCount 個）" ($linkCount -gt 0 -and $broken.Count -eq 0) "斷掉的：$($broken -join '、')"
 
 # =============================================================================
 # ② 載入橋接函式
@@ -237,6 +432,12 @@ Check 'Invoke-PbiApi POST：中文經過 UTF-8 編碼後原樣還原' (
 Check 'Invoke-PbiApi POST：Content-Type 標明 charset=utf-8' ($script:Rest.ContentType -match 'charset=utf-8') ""
 Check 'Invoke-PbiApi：選定目標後帶上 X-PBI-Target' ($script:Rest.Headers['X-PBI-Target'] -eq '55820') ""
 $script:PbiTarget = $null
+# 丟字串的話 PowerShell 會把整段說明印三次（訊息、CategoryInfo、FullyQualifiedErrorId）。403 的說明很長，只該印一次
+function Invoke-RestMethod { throw '連不上服務' }
+$apiError = $null; try { $null = Invoke-PbiApi -Path '/api/schema' } catch { $apiError = $_ }
+Check 'Invoke-PbiApi：錯誤的說明只在訊息裡出現一次，不重複印在錯誤代號與分類上' (
+    $apiError -and "$apiError" -match '^API 錯誤 \(/api/schema\): .*連不上服務' -and
+    $apiError.FullyQualifiedErrorId -eq 'PbiApi' -and "$($apiError.CategoryInfo)" -notmatch '連不上服務') "代號：$($apiError.FullyQualifiedErrorId)"
 Remove-Item function:Invoke-RestMethod
 
 # ── ②-b 把 Invoke-PbiApi 換成記錄用的替身，逐一核對每個函式送出的請求 ──────────
@@ -252,7 +453,11 @@ function Invoke-PbiApi {
     [void]$script:Calls.Add([PSCustomObject]@{
         Path = $Path; Method = $Method; Body = $Body; Json = $json
     })
-    if ($script:Canned.ContainsKey($Path)) { return $script:Canned[$Path] }
+    if ($script:Canned.ContainsKey($Path)) {
+        $canned = $script:Canned[$Path]
+        if ($canned -is [scriptblock]) { return (& $canned $json) }      # 回應要看送了什麼的時候用
+        return $canned
+    }
     [PSCustomObject]@{ message = 'ok' }
 }
 
@@ -309,6 +514,73 @@ Expect-Call Get-PbiExpressions   '端點' { Get-PbiExpressions }   '/api/express
 Expect-Call Test-PbiModel        '端點' { Test-PbiModel }        '/api/validate'
 Expect-Call Test-PbiReport       '端點' { Test-PbiReport }       '/api/validate-report'
 Expect-Call Get-PbiInfo          '端點' { Get-PbiInfo }          '/api/pbi-info'
+Expect-Call Get-PbiDesktopState  '端點' { Get-PbiDesktopState }  '/api/desktop-state'
+Expect-Call Update-PbiReport     '預設只載入報表' { Update-PbiReport } '/api/desktop-reload' -Has @{ ReloadModel = $false }
+Expect-Call Update-PbiReport     '-Model 連模型一起' { Update-PbiReport -Model -SkipCheck } '/api/desktop-reload' -Has @{ ReloadModel = $true }
+Expect-Call Get-PbiScreenshot    '整頁不送範圍' { Get-PbiScreenshot -Page 總覽 } '/api/desktop-screenshot' -Has @{ Page = '總覽'; Scale = 1 } -Lacks 'Region', 'Visual', 'AskUser'
+Expect-Call Get-PbiScreenshot    '範圍是四個數字的陣列' { Get-PbiScreenshot -Page 總覽 -Region 0, 480, 1280, 300 } '/api/desktop-screenshot' -Has @{ Region = @(0, 480, 1280, 300) } -Lacks 'Visual'
+Expect-Call Get-PbiScreenshot    '-Visual 與 -AskUser' { Get-PbiScreenshot -Page 總覽 -Visual abc123 -AskUser } '/api/desktop-screenshot' -Has @{ Visual = 'abc123'; AskUser = $true } -Lacks 'Region'
+# 重新載入之前先跑報表健檢：有錯誤就不能送出重新載入
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ errorCount = 2; warningCount = 0 }
+$n = $script:Calls.Count; $thrown = $null
+try { $null = Update-PbiReport } catch { $thrown = "$_" }
+Check 'Update-PbiReport：報表健檢有錯誤就不重新載入' (
+    $thrown -match '2 個錯誤' -and @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-reload' }).Count -eq 0) "例外：$thrown"
+# 截圖：報表檔改過（服務回 needsCheck）才跑健檢，有錯誤就不帶 Checked 重送，服務也就不會重新載入（P-038）
+$script:Canned['/api/desktop-screenshot'] = { param($sent) if ($sent.Checked) { [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; reloaded = $true } } else { [PSCustomObject]@{ needsCheck = $true } } }
+$n = $script:Calls.Count; $thrown = $null
+try { $null = Get-PbiScreenshot -Page 總覽 } catch { $thrown = "$_" }
+$sent = @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-screenshot' })
+Check 'Get-PbiScreenshot：報表檔改過而健檢有錯誤，就不重新載入也不截圖' (
+    $thrown -match '2 個錯誤' -and $sent.Count -eq 1 -and -not $sent[0].Json.Checked) "例外：$thrown；送了 $($sent.Count) 次"
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ errorCount = 0; warningCount = 0 }
+$n = $script:Calls.Count
+$shot = @(Get-PbiScreenshot -Page 總覽)
+$sent = @($script:Calls | Select-Object -Skip $n | Where-Object { $_.Path -eq '/api/desktop-screenshot' })
+Check 'Get-PbiScreenshot：報表檔改過而健檢通過，帶 Checked 再送一次' (
+    $sent.Count -eq 2 -and $sent[1].Json.Checked -eq $true -and $shot[0] -ceq 'C:\temp\shot.png' -and $shot[1] -match '重新載入') "送了 $($sent.Count) 次；輸出：$($shot -join ' | ')"
+$n = $script:Calls.Count
+$null = Get-PbiScreenshot -Page 總覽 -SkipCheck
+$after = @($script:Calls | Select-Object -Skip $n)
+Check 'Get-PbiScreenshot：-SkipCheck 直接帶 Checked，不跑健檢' (
+    $after.Count -eq 1 -and $after[0].Json.Checked -eq $true) "呼叫：$(($after | ForEach-Object Path) -join ', ')"
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2 }
+$n = $script:Calls.Count
+$null = Get-PbiScreenshot -Page 總覽
+$after = @($script:Calls | Select-Object -Skip $n)
+Check 'Get-PbiScreenshot：報表檔沒改過就不跑健檢，只呼叫一次' (
+    $after.Count -eq 1 -and $after[0].Path -eq '/api/desktop-screenshot' -and -not $after[0].Json.Checked) "呼叫：$(($after | ForEach-Object Path) -join ', ')"
+$script:Canned.Remove('/api/desktop-screenshot')
+$script:Canned.Remove('/api/validate-report')
+$script:Canned['/api/desktop-reload'] =[PSCustomObject]@{ message = '已從磁碟重新載入報表（模型沒有動）'; seconds = 0.9 }
+$line = @(Update-PbiReport)
+Check 'Update-PbiReport：成功時只回一行' ($line.Count -eq 1 -and $line[0] -match '重新載入' -and $line[0] -match '0\.9 秒' -and $line[0] -match '報表健檢 0 個錯誤') "輸出：$($line -join ' | ')"
+$script:Canned.Remove('/api/desktop-reload')
+$script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $true; file = 'C:\work\Sample.pbip'; kind = 'PBIP'; hasUnsavedChanges = $true }
+Check 'Get-PbiDesktopState -Text：一行講檔名與有沒有未存檔的變更' ((Get-PbiDesktopState -Text) -ceq 'Sample.pbip（PBIP）：有未存檔的變更') "輸出：$(Get-PbiDesktopState -Text)"
+$script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $false; reason = '連不上' }
+Check 'Get-PbiDesktopState -Text：連不上時講原因' ((Get-PbiDesktopState -Text) -match '連不上') ''
+# P-037：Power BI 開著對話框。不要說成連不上，照服務給的說明請使用者關掉
+$script:Canned['/api/desktop-state'] = [PSCustomObject]@{ available = $false; blocked = $true; reason = '❌ Power BI 現在不接受操作。多半是它開著一個對話框' }
+$state = Get-PbiDesktopState -Text
+Check 'Get-PbiDesktopState：Power BI 開著對話框時照實講，不說成連不上' ($state -match '對話框' -and $state -notmatch '連不上') "輸出：$state"
+$script:Canned.Remove('/api/desktop-state')
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; region = @(0, 480, 1280, 300); bytes = 45000; visuals = 2; asked = $false }
+$shot = @(Get-PbiScreenshot -Page 總覽 -Region 0, 480, 1280, 300)
+Check 'Get-PbiScreenshot：第一行是檔案路徑，第二行是說明' ($shot.Count -eq 2 -and $shot[0] -ceq 'C:\temp\shot.png' -and $shot[1] -match '2 個視覺' -and $shot[1] -match '44 KB') "輸出：$($shot -join ' | ')"
+# P-033：不在螢幕上的範圍是一張空白的圖。直接講，不要讓 AI 把空白的圖讀進對話
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; region = @(0, 1220, 1280, 392); bytes = 1560; width = 976; height = 299; visuals = 2; asked = $false; reloaded = $false; settled = $true; waitedMs = 0; blank = $true }
+$shot = @(Get-PbiScreenshot -Page 總覽 -Region 0, 1220, 1280, 392)
+Check 'Get-PbiScreenshot：空白的圖多一行，講那一塊不在螢幕上' ($shot.Count -eq 3 -and $shot[1] -match '976x299' -and $shot[2] -match '空白' -and $shot[2] -match '不用開') "輸出：$($shot -join ' | ')"
+# P-032：剛重新載入，等到上限畫面還在變
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; asked = $false; reloaded = $true; settled = $false; waitedMs = 15200; blank = $false }
+$shot = @(Get-PbiScreenshot -Page 總覽)
+Check 'Get-PbiScreenshot：畫面還在變時多一行，講再截一次' ($shot.Count -eq 3 -and $shot[1] -match '重新載入' -and $shot[2] -match '15 秒' -and $shot[2] -match '再截一次') "輸出：$($shot -join ' | ')"
+$script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; asked = $false; settled = $false; single = $true; frames = 1; restored = $true }
+$shot = @(Get-PbiScreenshot -Page 總覽)
+Check 'Get-PbiScreenshot：不是目前顯示的頁只截一張，輸出講明沒有比對' ($shot.Count -eq 3 -and $shot[2] -match '不是目前顯示的頁' -and $shot[2] -match '沒有比對' -and $shot[2] -notmatch '還在變') "輸出：$($shot -join ' | ')"
+Check 'Get-PbiScreenshot：視窗原本縮到最小時講已經還原' ($shot[1] -match '縮到最小' -and $shot[1] -match '還原') "輸出：$($shot[1])"
+$script:Canned.Remove('/api/desktop-screenshot')
 Expect-Call Get-PbiModelProps    '端點' { Get-PbiModelProps }    '/api/model-props'
 
 $script:Canned['/api/snapshots'] = [PSCustomObject]@{ Snapshots = @('a.json', 'b.json') }
@@ -426,10 +698,11 @@ $null = Set-PbiProtection -Table '客戶' -Column '電話', '地址' -Level pseu
 Check 'Set-PbiProtection：多個欄位各一筆變更' ($script:Calls[$script:Calls.Count - 1].Json.Changes.Count -eq 2) ""
 Expect-Throw Set-PbiProtection '不認得的等級 → 本機先擋下' { Set-PbiProtection -Table T -Column c -Level readable }
 
-# ── 報表風格（MOXA 模式）────────────────────────────────────────────────────
+# ── 報表風格（風格文件）──────────────────────────────────────────────────────
 Expect-Call  Get-PbiReportStyle '端點' { Get-PbiReportStyle } '/api/report-style'
-Expect-Call  Set-PbiReportStyle '送出模式' { Set-PbiReportStyle moxa } '/api/report-style' -Has @{ Mode = 'moxa' }
-Expect-Throw Set-PbiReportStyle '不認得的模式 → 本機先擋下' { Set-PbiReportStyle fancy }
+Expect-Call  Set-PbiReportStyle '送出選的那一份' { Set-PbiReportStyle acme } '/api/report-style' -Has @{ Mode = 'acme' }
+Expect-Call  Set-PbiReportStyle '-Style 是同一個參數' { Set-PbiReportStyle -Style default } '/api/report-style' -Has @{ Mode = 'default' }
+Expect-Throw Set-PbiReportStyle '不像 id 的值 → 本機先擋下' { Set-PbiReportStyle '..\secret' }
 
 # ── 資料表剖析（改 M 前後的量化比對）─────────────────────────────────────────
 $script:Covered['Get-PbiTableProfile']     = $true
@@ -614,16 +887,176 @@ Check 'Get-PbiOverview：各等級的欄數，並提醒「還沒設定過」與�
     $o.Contains('開放 2／換成代號 1／只能計數 1／只能彙總 0') -and $o.Contains('還沒設定過') -and $o.Contains('路徑不明')) $o
 Check 'Get-PbiOverview：不輸出 M 腳本、公式與引擎的錯誤訊息' (
     -not $o.Contains('機密連線字串') -and -not $o.Contains('COUNTROWS') -and -not $o.Contains('語法錯誤')) ""
-Check 'Get-PbiOverview：報表風格沒設過 → 照原報表' ($o.Contains('報表風格：照原報表') -and -not $o.Contains('MOXA 模式')) $o
+Check 'Get-PbiOverview：報表風格沒設過 → 照原報表' ($o.Contains('報表風格：照原報表') -and -not $o.Contains('風格文件「')) $o
 
 $script:Canned['/api/protection'].configured = $true
 $script:Canned['/api/protection'].inheritedFrom = 'C:\舊位置\週報.pbix'
-$script:Canned['/api/report-style'] = [PSCustomObject]@{ mode = 'moxa' }
+$script:Canned['/api/report-style'] = [PSCustomObject]@{ mode = 'acme'; style = [PSCustomObject]@{ id = 'acme'; found = $true; name = 'Acme 風格'; guide = 'C:\tools\packs\style.acme\guide.md' } }
 $o = @(Get-PbiOverview -Tables 1) -join "`n"
 Check 'Get-PbiOverview：設定是靠內容認回來的時候會講；-Tables 限制清單長度' (
     $o.Contains('C:\舊位置\週報.pbix') -and -not $o.Contains('還沒設定過') -and
     $o.Contains('還有 1 張') -and -not $o.Contains('訂單：')) $o
-Check 'Get-PbiOverview：MOXA 模式時指向 moxa-pbi-style' ($o.Contains('報表風格：MOXA 模式') -and $o.Contains('moxa-pbi-style')) $o
+Check 'Get-PbiOverview：選了風格文件 → 指向要先讀的那一份' ($o.Contains('報表風格：照風格文件「Acme 風格」') -and $o.Contains('C:\tools\packs\style.acme\guide.md')) $o
+# 選過的那一份不見了，或服務是舊版只回模式名稱：都要講出來，不能悄悄當成照原報表
+foreach ($gone in ([PSCustomObject]@{ mode = 'legacy'; style = [PSCustomObject]@{ id = 'legacy'; found = $false; name = 'legacy' } }), ([PSCustomObject]@{ mode = 'legacy' })) {
+    $script:Canned['/api/report-style'] = $gone
+    $o = @(Get-PbiOverview -Tables 1) -join "`n"
+    Check "Get-PbiOverview：選的風格文件找不到 → 講出來（$(if ($gone.style) { '服務說找不到' } else { '舊版服務' })）" (
+        $o.Contains('風格文件「legacy」') -and $o.Contains('找不到') -and -not $o.Contains('報表風格：照原報表')) $o
+}
+
+# ── 給 AI 讀的文字輸出（Get-PbiMap、-Text）────────────────────────────────────
+# PowerShell 預設的表格只印多行公式的第一行，查詢結果只印前幾列，而且都不會說少了什麼。
+# 這裡核對的是「該有的一個都沒少」，不只是長度。
+$script:Covered['Get-PbiMap'] = $true
+$script:Covered['Format-PbiName'] = $true; $script:Covered['Format-PbiRows'] = $true     # 由下面 Get-PbiMap 與 Invoke-Dax -Text 的檢查涵蓋
+$before = @{}; foreach ($k in '/api/schema', '/api/relationships', '/api/protection') { $before[$k] = $script:Canned[$k] }
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(
+    [PSCustomObject]@{
+        Name = "客戶's"; IsHidden = $false; IsCalculationGroup = $false; MQuery = 'let 機密連線字串 = 1 in 機密連線字串'
+        Columns  = @([PSCustomObject]@{ Name = '客戶名稱'; DataType = 'String' }, [PSCustomObject]@{ Name = 'a]b'; DataType = 'Int64' },
+                     [PSCustomObject]@{ Name = '新欄位'; DataType = 'String' }, [PSCustomObject]@{ Name = '地區'; DataType = 'String'; IsHidden = $true })
+        Measures = @([PSCustomObject]@{ Name = '成長率'; Expression = "VAR t = 1`r`nRETURN`r`n    t + 2"; FormatString = '0.0%' },
+                     [PSCustomObject]@{ Name = '客戶數'; Expression = 'COUNTROWS(x)'; FormatString = '' })
+    },
+    [PSCustomObject]@{ Name = '時間'; IsHidden = $true; IsCalculationGroup = $true; Columns = @([PSCustomObject]@{ Name = '項目'; DataType = 'String' })
+        Measures = @(); CalculationItems = @([PSCustomObject]@{ Name = 'YTD'; Expression = '機密運算式' }) }) }
+$script:Canned['/api/relationships'] = [PSCustomObject]@{ Relationships = @(
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'k'; ToTable = "客戶's"; ToColumn = 'k'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'd'; ToTable = '時間'; ToColumn = 'd'; IsActive = $false; Cardinality = 'Many -> Many'; CrossFilterDirection = 'BothDirections' }) }
+$script:Canned['/api/protection'] = [PSCustomObject]@{ enabled = $true; problem = $null; allOpen = $false; configured = $true; tables = @(
+    [PSCustomObject]@{ name = "客戶's"; columns = @([PSCustomObject]@{ name = '客戶名稱'; level = 'pseudonym' }, [PSCustomObject]@{ name = 'a]b'; level = 'aggregateOnly' },
+                                                  [PSCustomObject]@{ name = '地區'; level = 'countOnly' }) },
+    [PSCustomObject]@{ name = '時間'; columns = @([PSCustomObject]@{ name = '項目'; level = 'open' }) }) }
+$map = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：每張表一行，名稱是可以直接貼進 DAX 的寫法（跳脫單引號與右中括號）' (
+    $map.Contains("'客戶''s'") -and $map.Contains('[a]]b]+') -and $map.Contains('[成長率]') -and $map.Contains('[YTD]') -and $map.Contains("'時間' [隱藏]")) $map
+Check 'Get-PbiMap：受限的欄位有記號，開放的沒有，查不到等級的標問號而不是當成開放' (
+    $map.Contains('[客戶名稱]~') -and $map.Contains('[地區]#') -and $map.Contains('[新欄位]?') -and $map.Contains('[項目]') -and -not $map.Contains('[項目]?')) $map
+Check 'Get-PbiMap：關聯線只標出不尋常的（停用、雙向、不是多對一）' (
+    $map.Contains("'訂單'[k] → '客戶''s'[k]`n") -and $map.Contains("'訂單'[d] → '時間'[d]（停用、雙向、Many -> Many）")) $map
+Check 'Get-PbiMap：不輸出 M 腳本與公式' (-not $map.Contains('機密') -and -not $map.Contains('COUNTROWS')) ""
+# 大模型的完整地圖動輒幾萬字元：沒指定表時先給目錄，要哪張再讀哪張
+$savedSchema = $script:Canned['/api/schema']
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(1..40 | ForEach-Object { $n = $_
+    [PSCustomObject]@{ Name = "大表$n"; Columns = @(1..30 | ForEach-Object { [PSCustomObject]@{ Name = "很長的欄位名稱_${n}_$_"; DataType = 'String' } })
+                       Measures = @([PSCustomObject]@{ Name = "量值$n"; Expression = '1' }) } }) }
+$big = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：模型很大時只列每張表的欄位數與量值數，並講怎麼看單一張表' (
+    $big.Length -lt 3000 -and $big.Contains("'大表7'") -and $big.Contains('欄位 30') -and $big.Contains('量值 1') -and
+    $big.Contains('Get-PbiMap -Table') -and -not $big.Contains('很長的欄位名稱_7_1')) "長度 $($big.Length)"
+Check 'Get-PbiMap：模型很大時 -Table 與 -All 照樣印出欄位' (
+    (@(Get-PbiMap -Table '大表7') -join "`n").Contains('[很長的欄位名稱_7_1]') -and (@(Get-PbiMap -All) -join "`n").Contains('[很長的欄位名稱_40_30]')) ""
+$manyText = @(Get-PbiMeasures -Text) -join "`n"
+Check 'Get-PbiMeasures -Text：量值很多時只列名稱，並講怎麼看公式' (
+    $manyText.Contains('共 40 個量值') -and $manyText.Contains('[量值7]') -and $manyText.Contains('-Name') -and -not $manyText.Contains('── ')) "長度 $($manyText.Length)"
+Check 'Get-PbiMeasures -Text：量值很多時 -Name 與 -All 照樣印出公式' (
+    (@(Get-PbiMeasures -Name '量值7' -Text) -join "`n").Contains("'大表7'`n── [量值7]") -and @(Get-PbiMeasures -Text -All | Where-Object { $_ -like '── *' }).Count -eq 40) ""
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @([PSCustomObject]@{ Name = '很長的資料表名稱'; Columns = @()
+    Measures = @(1..3 | ForEach-Object { [PSCustomObject]@{ Name = "量值$_"; Expression = '1'; FormatString = '#,0' } }) }) }
+$grouped = @(Get-PbiMeasures -Text)
+Check 'Get-PbiMeasures -Text：表名每張表只印一次，不是每個量值都重複一次' (
+    $grouped[0] -eq "'很長的資料表名稱'" -and @($grouped | Where-Object { $_.Contains('很長的資料表名稱') }).Count -eq 1 -and
+    @($grouped | Where-Object { $_.StartsWith('── [量值') }).Count -eq 3) "$($grouped -join ' / ')"
+$script:Canned['/api/schema'] = $savedSchema
+$oneTable = @(Get-PbiMap -Table '時*') -join "`n"
+Check 'Get-PbiMap：-Table 只留那張表與接到它的關聯線' ($oneTable.Contains("'時間'") -and $oneTable.Contains("'訂單'[d]") -and -not $oneTable.Contains('[成長率]') -and -not $oneTable.Contains('[k]')) $oneTable
+$script:Canned['/api/protection'].allOpen = $true
+Check 'Get-PbiMap：使用者關掉保護時，開頭就講' ("$(@(Get-PbiMap)[0])".Contains('全開放')) ""
+$saved = $script:Canned['/api/protection']; $script:Canned['/api/protection'] = [PSCustomObject]@{ enabled = $true; problem = '壞了'; tables = @() }
+$bad = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：讀不到等級時講明，而且每一欄都標問號' ($bad.Contains('⚠️') -and $bad.Contains('[客戶名稱]?') -and $bad.Contains('[項目]?')) $bad
+$script:Canned['/api/protection'] = $saved
+
+$mt = @(Get-PbiMeasures -Name '成長*' -Text) -join "`n"
+Check 'Get-PbiMeasures：-Text 印出完整的多行公式，-Name 只留指名的量值' (
+    $mt.Contains("'客戶''s'`n── [成長率]") -and $mt.Contains('0.0%') -and $mt.Contains("VAR t = 1`nRETURN`n    t + 2") -and -not $mt.Contains('客戶數')) $mt
+Check 'Get-PbiMeasures：沒加 -Text 時照舊回物件' (@(Get-PbiMeasures -Name '客戶數').Count -eq 1 -and (Get-PbiMeasures -Name '客戶數').Expression -eq 'COUNTROWS(x)') ""
+
+$script:Canned['/api/query'] = [PSCustomObject]@{ Columns = @('S[a]', 'S[d]', '[v]'); RowCount = 3; Truncated = $true; Pseudonymized = @('S[a]'); ApprovedByUser = $false; Rows = @(
+    [PSCustomObject]@{ 'S[a]' = 'ID_1'; 'S[d]' = '2026-01-02T00:00:00'; '[v]' = 1234567.891234 },
+    [PSCustomObject]@{ 'S[a]' = "x`ty`r`nz"; 'S[d]' = '2026-01-02T03:04:05'; '[v]' = $null },
+    [PSCustomObject]@{ 'S[a]' = ''; 'S[d]' = $null; '[v]' = 0 }) }
+$q = @(Invoke-Dax 'EVALUATE S' -Text)
+Check 'Invoke-Dax：-Text 的欄名只出現一次，每列一行，數字不四捨五入' (
+    (($q -join "`n") -split 'S\[d\]').Count -eq 2 -and ($q -contains "S[a]`tS[d]`t[v]") -and ($q -contains "ID_1`t2026-01-02`t1234567.891234")) ($q -join "`n")
+Check 'Invoke-Dax：-Text 分得出空白與空字串，值裡的 Tab 與換行不會拆成別的欄或列' (
+    ($q -contains "x\ty\nz`t2026-01-02T03:04:05`t") -and ($q -contains "`"`"`t`t0")) ($q -join "`n")
+Check 'Invoke-Dax：-Text 第一行就講被截斷，並列出哪些欄位是代號' ($q[0].Contains('後面還有') -and ($q -join "`n").Contains('代號')) ($q -join "`n")
+$script:Canned['/api/query'] = [PSCustomObject]@{ Columns = @('[v]'); RowCount = 0; Truncated = $false; Pseudonymized = @(); ApprovedByUser = $true; Rows = @() }
+$q = @(Invoke-Dax 'EVALUATE S' -Text)
+Check 'Invoke-Dax：-Text 沒有資料時寫 0 列；使用者放行的結果要講明是真實內容' ($q[0].StartsWith('0 列') -and ($q -join "`n").Contains('使用者放行') -and $q[-1] -eq '[v]') ($q -join "`n")
+$script:Canned.Remove('/api/query')
+
+$hc = @(Test-PbiModel -Text) -join "`n"
+Check 'Test-PbiModel：-Text 列出壞掉的公式與錯誤，只列有東西的項目' ($hc.Contains("'客戶'[壞掉的量值]") -and $hc.Contains('語法錯誤') -and $hc.Contains("'客戶'[客戶數]") -and -not $hc.Contains('雙向關聯')) $hc
+# 引擎的錯誤訊息會引用資料（型別轉換失敗時，引號裡就是那個值）
+$script:Canned['/api/validate'].findings.brokenObjects[0].error = "無法將類型 Text 的值 '機密客戶' 轉換為類型 Number"
+$hc = @(Test-PbiModel -Text) -join "`n"
+Check 'Test-PbiModel：-Text 的錯誤訊息遮掉引號裡的內容' (-not $hc.Contains('機密客戶') -and $hc.Contains('轉換為類型 Number')) $hc
+$script:Canned['/api/validate'].findings.brokenObjects[0].error = '語法錯誤'
+# 實機看到的兩種多餘內容：自動日期表的關聯線（每條都帶一長串代碼）、同一張表的名稱重複幾十次
+$script:Canned['/api/relationships'] = [PSCustomObject]@{ Relationships = @(
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'k'; ToTable = "客戶's"; ToColumn = 'k'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = '下單日'; ToTable = 'LocalDateTable_2ef85ea3-925a-4be7-bc85-1bde45257e4e'; ToColumn = 'Date'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
+    [PSCustomObject]@{ FromTable = '訂單'; FromColumn = '出貨日'; ToTable = 'LocalDateTable_e793c1f5-d96c-4c18-a756-0c94391a9577'; ToColumn = 'Date'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' }) }
+$auto = @(Get-PbiMap) -join "`n"
+Check 'Get-PbiMap：自動日期表的關聯線合併成一行，不列出那些表的名稱' (
+    -not $auto.Contains('LocalDateTable_') -and $auto.Contains("'訂單' [下單日] [出貨日]") -and $auto.Contains("'訂單'[k] → '客戶''s'[k]")) $auto
+$unusedBefore = $script:Canned['/api/validate'].findings.possiblyUnusedColumns
+$script:Canned['/api/validate'].findings.possiblyUnusedColumns = @(
+    [PSCustomObject]@{ path = "'客戶''s'[a]" }, [PSCustomObject]@{ path = "'客戶''s'[b]]c]" }, [PSCustomObject]@{ path = "'訂單'[x]" })
+$hc = @(Test-PbiModel -Text) -join "`n"
+Check 'Test-PbiModel：-Text 同一張表的項目只寫一次表名' ($hc.Contains("3：'客戶''s' [a] [b]]c]、'訂單'[x]")) $hc
+$script:Canned['/api/validate'].findings.possiblyUnusedColumns = $unusedBefore
+# 物件輸出超過 4 個欄位會變成一欄一行，陣列還會被截成「...」（實機看到 7 個錯誤只印出 4 個）。要讀的都要有 -Text
+$pt = @(Get-PbiProtection -Text) -join "`n"
+Check 'Get-PbiProtection：-Text 每個等級一行，只列受限的欄位' (
+    $pt.Contains("換成代號 1：'客戶''s'[客戶名稱]") -and $pt.Contains("只能彙總 1：'客戶''s'[a]]b]") -and $pt.Contains('只能計數 1') -and -not $pt.Contains('項目')) $pt
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ report = 'X.Report'; pages = 2; visuals = 9; errorCount = 3; warningCount = 1
+    errors = @([PSCustomObject]@{ page = '第 1 頁'; visual = 'pivotTable「A」'; kind = '引用不存在的欄位'; detail = "資料表 'T' 不存在（引用的是 [年]）" },
+               [PSCustomObject]@{ page = '第 1 頁'; visual = 'pivotTable「A」'; kind = '引用不存在的欄位'; detail = "資料表 'T' 不存在（引用的是 [季]）" },
+               [PSCustomObject]@{ page = '第 2 頁'; visual = 'card「B」'; kind = 'JSON 格式錯誤'; detail = '第 3 行' })
+    warnings = @([PSCustomObject]@{ page = '第 2 頁'; visual = 'card「B」'; kind = '超出頁面'; detail = '右邊超出 12' })
+    notes = @('這段說明每次都一樣') }
+$keep = $script:Canned['/api/validate-report']
+$script:Canned['/api/validate-report'] = [PSCustomObject]@{ report = 'X.Report'; pages = 2; visuals = 3; errorCount = 0; warningCount = 0; errors = @(); warnings = @()
+    layout = @([PSCustomObject]@{ page = '總覽'; visual = 'bbb'; type = 'barChart'; title = '月趨勢'; x = 16; y = 200; w = 600; h = 300; pageW = 1280; pageH = 720; hidden = $false; grouped = $false },
+               [PSCustomObject]@{ page = '總覽'; visual = 'aaa'; type = 'card'; title = $null; x = 16; y = 70; w = 300; h = 120; pageW = 1280; pageH = 720; hidden = $true; grouped = $false },
+               [PSCustomObject]@{ page = '明細'; visual = 'ccc'; type = 'tableEx'; title = '清單'; x = 0; y = 0; w = 1280; h = 720; pageW = 1280; pageH = 720; hidden = $false; grouped = $false }) }
+$lay = @(Test-PbiReport -Page 總覽)
+Check 'Test-PbiReport：-Page 列出那一頁每個視覺的位置與大小，由上到下，不列別頁' (
+    $lay.Count -eq 4 -and $lay[1] -match '「總覽」1280x720，2 個視覺' -and $lay[2] -match '16,70 300x120\s+card\s+aaa（隱藏）' -and
+    $lay[3] -match '16,200 600x300\s+barChart「月趨勢」\s+bbb' -and ($lay -join ' ') -notmatch 'ccc') "輸出：$($lay -join ' | ')"
+$lay = @(Test-PbiReport -Page 沒有這一頁)
+Check 'Test-PbiReport：-Page 找不到頁面時講明沒有列出版面' ($lay[-1] -match '找不到' -and $lay[-1] -match '沒有這一頁') "輸出：$($lay -join ' | ')"
+Check 'Test-PbiReport：不加 -Text 也不加 -Page 時回傳物件' ((Test-PbiReport).layout.Count -eq 3) ''
+$script:Canned['/api/validate-report'] = $keep
+$rt = @(Test-PbiReport -Text) -join "`n"
+Check 'Test-PbiReport：-Text 列出每一個錯誤與警告，同一個視覺只寫一次，不印固定的說明' (
+    $rt.Contains('2 頁／9 個視覺：3 個錯誤、1 個警告') -and $rt.Contains('[年]') -and $rt.Contains('[季]') -and $rt.Contains('第 3 行') -and $rt.Contains('右邊超出 12') -and
+    ([regex]::Matches($rt, 'pivotTable「A」').Count -eq 1) -and -not $rt.Contains('每次都一樣')) $rt
+$script:Canned.Remove('/api/validate-report')
+
+# 輸出被程式擷取時（AI 代理、管線）要是 UTF-8。系統碼頁沒有的字會變成問號，其他代理會整段讀成亂碼。
+# 主控台的編碼在第一次輸出之後就改不動，所以要比任何輸出都早。
+$encodingProblems = @()
+foreach ($f in 'PBI-Bridge.ps1', 'Test-BridgeClient.ps1', 'Test-DataGuard.ps1', 'Build-ShareBundle.ps1') {
+    $scriptText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $f))
+    $setAt = $scriptText.IndexOf('[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false')
+    $firstOutput = [regex]::Match($scriptText, '(?m)^[ \t]*(Write-Host|Write-Output|Write-Warning)\b')
+    if ($setAt -lt 0) { $encodingProblems += "$f 沒有設定" }
+    elseif ($firstOutput.Success -and $firstOutput.Index -lt $setAt) { $encodingProblems += "$f 在設定之前就有輸出" }
+}
+Check '輸出被程式擷取時改用 UTF-8（四支腳本，都在第一次輸出之前）' ($encodingProblems.Count -eq 0) ($encodingProblems -join '；')
+Check '輸出被程式擷取時，載入只印一行，不印整份指令清單' (
+    [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PBI-Bridge.ps1')) -match '\$pbiBrief\s*=\s*\$script:PbiCaptured') ""
+foreach ($k in $before.Keys) { if ($null -eq $before[$k]) { $script:Canned.Remove($k) } else { $script:Canned[$k] = $before[$k] } }
+
+# 規範與說明書教的寫法不能用會把公式截斷的那一種
+$cut = @('AGENTS.md', 'docs\manual.md', 'docs\model-editing.md', 'docs\data-protection.md', 'tools\PBI-Bridge.ps1' | Where-Object {
+    (Get-Content -LiteralPath (Join-Path $root $_) -Raw -Encoding UTF8) -match 'Get-PbiMeasures[^\r\n]*Select-Object[^\r\n]*Expression' })
+Check '文件教的讀公式寫法不會截斷多行公式' ($cut.Count -eq 0) "這些檔案要改成 Get-PbiMeasures -Text：$($cut -join '、')"
 
 # 使用者按了「一鍵關閉保護」：要講明是他關的、恢復後幾欄受限，而且不再提醒「還沒設定過」
 $script:Canned['/api/protection'] | Add-Member -NotePropertyName allOpen -NotePropertyValue $true -Force
@@ -652,11 +1085,62 @@ $null = Use-PbiInstance 6>$null
 foreach ($p in '/api/instances', '/api/schema', '/api/validate', '/api/protection', '/api/report-style') { $script:Canned.Remove($p) }
 
 # =============================================================================
+# ②-c 指令送出的欄位，服務都要認得
+# =============================================================================
+# 服務解析請求時會略過不認得的欄位，不會報錯：指令這邊改了名稱而服務沒跟著改，那個參數就悄悄失效。
+# 這裡直接讀兩邊的原始碼核對，不靠上面的測試有沒有剛好用到那個參數。
+$recordFields = @{}
+foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $root 'src\Core\Operations\Requests.cs')), '(?s)public record (\w+)\((.*?)\);')) {
+    $recordFields[$m.Groups[1].Value] = @([regex]::Matches($m.Groups[2].Value, '(\w+)\s*(?:=[^,]*)?(?:,|$)') | ForEach-Object { $_.Groups[1].Value })
+}
+$routeRecord = @{}
+foreach ($f in Get-ChildItem (Join-Path $root 'pbibridge_csharp\Endpoints') -Filter *.cs) {
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), 'MapPost\("(/api/[a-z-]+)",\s*(?:async\s*)?\((\w+)\??\s+\w+')) {
+        $routeRecord[$m.Groups[1].Value] = $m.Groups[2].Value
+    }
+}
+$clientAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'PBI-Bridge.ps1'), [ref]$null, [ref]$null)
+$senders = 0; $unknownFields = @()
+foreach ($fn in $clientAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+    foreach ($call in $fn.FindAll({ param($n) ($n -is [System.Management.Automation.Language.CommandAst]) -and $n.GetCommandName() -eq 'Invoke-PbiApi' }, $true)) {
+        $path = $null; $body = $null; $el = $call.CommandElements
+        for ($i = 1; $i -lt $el.Count - 1; $i++) {
+            if ($el[$i] -is [System.Management.Automation.Language.CommandParameterAst]) {
+                if ($el[$i].ParameterName -eq 'Path') { $path = $el[$i + 1] } elseif ($el[$i].ParameterName -eq 'Body') { $body = $el[$i + 1] }
+            }
+        }
+        if (-not $body -or -not ($path -is [System.Management.Automation.Language.StringConstantExpressionAst])) { continue }
+        $keys = @()
+        if ($body -is [System.Management.Automation.Language.HashtableAst]) { $keys += $body.KeyValuePairs | ForEach-Object { "$($_.Item1)" } }
+        elseif ($body -is [System.Management.Automation.Language.VariableExpressionAst]) {
+            $v = $body.VariablePath.UserPath
+            foreach ($as in $fn.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+                $left = $as.Left
+                if (($left -is [System.Management.Automation.Language.VariableExpressionAst]) -and $left.VariablePath.UserPath -eq $v) {
+                    $table = $as.Right.Find({ param($n) $n -is [System.Management.Automation.Language.HashtableAst] }, $false)
+                    if ($table) { $keys += $table.KeyValuePairs | ForEach-Object { "$($_.Item1)" } } else { $keys += "（看不懂的寫法：$($as.Right.Extent.Text)）" }
+                }
+                elseif (($left -is [System.Management.Automation.Language.IndexExpressionAst]) -and "$($left.Target)" -eq "`$$v") { $keys += "$($left.Index.Value)" }
+                elseif (($left -is [System.Management.Automation.Language.MemberExpressionAst]) -and "$($left.Expression)" -eq "`$$v") { $keys += "$($left.Member.Value)" }
+            }
+        } else { $keys += "（看不懂的寫法：$($body.Extent.Text)）" }
+        $senders++
+        $record = $routeRecord[$path.Value]
+        if (-not $record) { $unknownFields += "$($fn.Name)：$($path.Value) 沒有對應的請求型別"; continue }
+        foreach ($k in ($keys | Select-Object -Unique)) {
+            if ($recordFields[$record] -notcontains $k) { $unknownFields += "$($fn.Name) 送出 $k，$record 沒有這個欄位" }
+        }
+    }
+}
+Check "指令送出的欄位服務都認得（$senders 個會送資料的指令）" ($senders -ge 25 -and $unknownFields.Count -eq 0) ($unknownFields -join '；')
+
+# =============================================================================
 # ③ 涵蓋率：PBI-Bridge.ps1 裡的每個函式都要有人管
 # =============================================================================
 # 新增函式卻沒在這裡加檢查的話，下面這項會失敗 —— 這份自我檢查才不會隨著時間變成擺設。
 $notOffline = @{
     'Get-PbiRootPath' = '純路徑計算，載入本檔時已經用到'
+    'New-PbiError'    = '由上面 Invoke-PbiApi 的錯誤檢查涵蓋'
     'Get-PbiApiKey'   = '讀真的金鑰檔；自我檢查不碰金鑰'
     'Invoke-PbiApi'   = '已在 ②-a 用真的函式測過'
     'Test-PbiBridge'  = '直接連服務的 /ping，需要服務在跑'

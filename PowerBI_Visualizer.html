@@ -4,496 +4,527 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PBI AI Bridge</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Noto+Serif+TC:wght@600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
+        /* 字型用系統內建的：這是管資料外流的工具，頁面自己不該連到外面去下載東西 */
         :root {
-            --bg: #FAF9F5;
-            --surface: #FFFFFF;
-            --surface-2: #F5F4ED;
-            --hover: #F0EEE6;
-            --border: #E8E6DC;
-            --border-strong: #D6D3C6;
-            --text: #141413;
-            --text-2: #3D3D3A;
-            --muted: #73726C;
-            --accent: #D97757;
-            --accent-strong: #B9573A;
-            --accent-soft: #F6E7E0;
-            --on-accent: #FFFFFF;
-            --code-bg: #F5F4ED;
-            --code-text: #3D3D3A;
-            --ok: #5E8C61;
-            --danger: #B5483A;
-            --danger-soft: #F7E4E0;
-            --shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 6px 20px rgba(20, 20, 19, 0.04);
-            --radius: 12px;
-            --serif: "Source Serif 4", "Noto Serif TC", Georgia, "PMingLiU", serif;
-            --sans: ui-sans-serif, system-ui, "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
-            --mono: "JetBrains Mono", "Cascadia Code", Consolas, "Microsoft JhengHei UI", monospace;
             color-scheme: light;
+            --bg: #F5F4EF; --surface: #FFFFFF; --surface-2: #FAF9F5; --sunken: #EFEDE6;
+            --line: #E4E1D7; --line-strong: #CFCBBE;
+            --text: #1B1C1A; --muted: #62645E; --faint: #6A6C65;
+            --accent: #0A6B5C; --accent-strong: #07544A; --accent-soft: #E1F0EC; --on-accent: #FFFFFF;
+            --ok: #1B7F4D; --ok-soft: #E3F3EA;
+            --warn: #8F5400; --warn-soft: #FFF3DC; --warn-line: #EED6A2;
+            --danger: #B3261E; --danger-soft: #FCE9E7; --danger-line: #F0BDB7;
+            /* 四個保護等級各有固定的顏色，整個頁面都用同一套 */
+            --lv-open: #9A9B93; --lv-pseudonym: #6A55C9; --lv-count: #B4530A; --lv-agg: #1F5FA8; --on-level: #FFFFFF;
+            --lv-pseudonym-soft: #EDE9FB; --lv-count-soft: #FCEBDB; --lv-agg-soft: #E2EDF9;
+            --hit: #FFEFAE; --on-hit: #5B4300;
+            --shadow: 0 1px 2px rgba(20, 24, 22, .06), 0 10px 28px rgba(20, 24, 22, .10);
+            --rail: #13211E; --rail-2: #1D3B35; --rail-text: #B5C3BE; --rail-strong: #F2F6F4; --rail-accent: #5AD6BC;
+            --radius: 12px;
+            --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+            --display: "Segoe UI Variable Display", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+            --mono: "Cascadia Code", "Cascadia Mono", Consolas, "Microsoft JhengHei UI", monospace;
         }
         @media (prefers-color-scheme: dark) {
             :root:not([data-theme="light"]) {
-                --bg: #262624; --surface: #30302E; --surface-2: #2B2B29; --hover: #393936;
-                --border: #3E3E3A; --border-strong: #4C4C47;
-                --text: #FAF9F5; --text-2: #E3E1D8; --muted: #A3A097;
-                --accent: #D97757; --accent-strong: #E8937A; --accent-soft: rgba(217, 119, 87, 0.16); --on-accent: #FFFFFF;
-                --code-bg: #1F1E1D; --code-text: #E3E1D8;
-                --ok: #8DB38F;
-                --danger: #E3907F; --danger-soft: rgba(227, 144, 127, 0.14);
-                --shadow: none;
                 color-scheme: dark;
+                --bg: #0E1412; --surface: #151C1A; --surface-2: #192220; --sunken: #101715;
+                --line: #25302D; --line-strong: #364540;
+                --text: #E7ECEA; --muted: #9BA8A3; --faint: #83938D;
+                --accent: #4FCFB4; --accent-strong: #7BE0CA; --accent-soft: rgba(79, 207, 180, .13); --on-accent: #06231D;
+                --ok: #5FD093; --ok-soft: rgba(95, 208, 147, .13);
+                --warn: #F0B64B; --warn-soft: rgba(240, 182, 75, .12); --warn-line: rgba(240, 182, 75, .32);
+                --danger: #FF8A80; --danger-soft: rgba(255, 138, 128, .12); --danger-line: rgba(255, 138, 128, .34);
+                --lv-open: #7E8C87; --lv-pseudonym: #A594F5; --lv-count: #F0A35E; --lv-agg: #6EB0F2; --on-level: #0E1412;
+                --lv-pseudonym-soft: rgba(165, 148, 245, .15); --lv-count-soft: rgba(240, 163, 94, .15); --lv-agg-soft: rgba(110, 176, 242, .15);
+                --hit: rgba(240, 200, 60, .28); --on-hit: #F6E7A8;
+                --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .5);
+                --rail: #0A0F0E; --rail-2: #14302A;
             }
         }
         :root[data-theme="dark"] {
-            --bg: #262624; --surface: #30302E; --surface-2: #2B2B29; --hover: #393936;
-            --border: #3E3E3A; --border-strong: #4C4C47;
-            --text: #FAF9F5; --text-2: #E3E1D8; --muted: #A3A097;
-            --accent: #D97757; --accent-strong: #E8937A; --accent-soft: rgba(217, 119, 87, 0.16); --on-accent: #FFFFFF;
-            --code-bg: #1F1E1D; --code-text: #E3E1D8;
-            --ok: #8DB38F;
-            --danger: #E3907F; --danger-soft: rgba(227, 144, 127, 0.14);
-            --shadow: none;
             color-scheme: dark;
+            --bg: #0E1412; --surface: #151C1A; --surface-2: #192220; --sunken: #101715;
+            --line: #25302D; --line-strong: #364540;
+            --text: #E7ECEA; --muted: #9BA8A3; --faint: #83938D;
+            --accent: #4FCFB4; --accent-strong: #7BE0CA; --accent-soft: rgba(79, 207, 180, .13); --on-accent: #06231D;
+            --ok: #5FD093; --ok-soft: rgba(95, 208, 147, .13);
+            --warn: #F0B64B; --warn-soft: rgba(240, 182, 75, .12); --warn-line: rgba(240, 182, 75, .32);
+            --danger: #FF8A80; --danger-soft: rgba(255, 138, 128, .12); --danger-line: rgba(255, 138, 128, .34);
+            --lv-open: #7E8C87; --lv-pseudonym: #A594F5; --lv-count: #F0A35E; --lv-agg: #6EB0F2; --on-level: #0E1412;
+            --lv-pseudonym-soft: rgba(165, 148, 245, .15); --lv-count-soft: rgba(240, 163, 94, .15); --lv-agg-soft: rgba(110, 176, 242, .15);
+            --hit: rgba(240, 200, 60, .28); --on-hit: #F6E7A8;
+            --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px rgba(0, 0, 0, .5);
+            --rail: #0A0F0E; --rail-2: #14302A;
         }
 
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
-        html, body { height: 100%; }
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font: 14px/1.55 var(--sans);
-            -webkit-font-smoothing: antialiased;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        svg.i {
-            width: 16px; height: 16px; flex: none;
-            stroke: currentColor; fill: none; stroke-width: 1.75;
-            stroke-linecap: round; stroke-linejoin: round;
-        }
-        .spin { animation: spin 0.9s linear infinite; }
+        html, body { height: 100%; margin: 0; }
+        body { font: 14px/1.55 var(--font); color: var(--text); background: var(--bg); overflow: hidden; -webkit-font-smoothing: antialiased; }
+        h1, h2, h3, h4, p { margin: 0; }
+        button, input, select { font: inherit; color: inherit; }
+        svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .spin { animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        code { font: 12.5px var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--sunken); }
+        kbd { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 5px; color: var(--faint); background: var(--surface); }
+        .grow { flex: 1; min-width: 0; }
+        .fine { font-size: 12.5px; color: var(--muted); }
 
-        /* ── 頂列 ─────────────────────────────────────────── */
-        .topbar {
-            display: flex; align-items: center; justify-content: space-between; gap: 16px;
-            flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid var(--border);
-        }
-        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-        .mark {
-            width: 34px; height: 34px; border-radius: 9px; flex: none;
-            background: var(--accent); color: #FFFFFF; display: grid; place-items: center;
-        }
-        .mark svg.i { width: 20px; height: 20px; }
-        .brand-name { font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
-        .brand-sub { font-size: 12px; color: var(--muted); }
+        /* ── 外框：左邊導覽，右邊內容 ── */
+        .app { display: grid; grid-template-columns: 216px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+        .rail { display: flex; flex-direction: column; gap: 24px; padding: 18px 12px 12px; background: var(--rail); color: var(--rail-text); }
+        .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; }
+        .mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(145deg, #23A58E, #0A5E51); color: #fff; }
+        .mark svg.i { width: 21px; height: 21px; }
+        .brand-name { font: 600 15px/1.25 var(--display); color: var(--rail-strong); }
+        .brand-sub { font-size: 11.5px; opacity: .72; }
+        .nav { display: flex; flex-direction: column; gap: 2px; }
+        .vs { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--rail-text); font-size: 14px; text-align: left; cursor: pointer; }
+        .vs:hover { background: rgba(255, 255, 255, .06); color: var(--rail-strong); }
+        .vs.active { background: rgba(255, 255, 255, .10); color: var(--rail-strong); font-weight: 600; }
+        .vs.active::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-accent); }
+        .vs.active svg.i { color: var(--rail-accent); }
+        .vs .lbl { flex: 1; }
+        .vs:focus-visible, .rail-link:focus-visible { outline-color: var(--rail-accent); }
+        .vs-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #F2B84B; }
+        .vs-badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #C2362C; color: #fff; }
+        .rail-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
+        .conn { display: flex; align-items: center; gap: 10px; padding: 8px 14px 12px; font-size: 12.5px; }
+        .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: #6B7773; }
+        .conn.ok .dot { background: var(--rail-accent); box-shadow: 0 0 0 3px rgba(90, 214, 188, .18); }
+        .conn.bad .dot { background: #FF8A80; box-shadow: 0 0 0 3px rgba(255, 138, 128, .18); }
+        .rail-link { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--rail-text); font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
+        .rail-link:hover { background: rgba(255, 255, 255, .06); color: var(--rail-strong); }
 
-        .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .field {
-            display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--muted);
-            transition: border-color 0.15s, box-shadow 0.15s;
-        }
-        .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-        .field input, .field select {
-            border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; min-width: 0;
-        }
+        .stage { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
+        .topbar { display: flex; align-items: center; gap: 10px; padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+        .field { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); color: var(--muted); }
+        .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); color: var(--text); }
+        .field input, .field select { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); }
         .field select option { background: var(--surface); color: var(--text); }
-        .search-field input { width: 170px; }      /* 再寬的話，1280 寬的螢幕上頂列會折成兩行 */
-        .select-field select { max-width: 260px; cursor: pointer; }
-        kbd {
-            font: 11px/1 var(--mono); padding: 3px 5px; border-radius: 5px;
-            border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
-        }
+        .select-field { flex: 0 1 400px; margin-right: auto; }
+        .select-field select { font-weight: 600; cursor: pointer; }
+        .search-field { flex: 0 1 340px; }
+        body[data-view="overview"] .search-field, body[data-view="custom"] .search-field, body[data-view="api"] .search-field { display: none; }
 
-        .btn {
-            display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px;
-            border-radius: 10px; border: 1px solid transparent; font: 500 14px/1 var(--sans);
-            cursor: pointer; text-decoration: none; white-space: nowrap;
-            transition: background 0.15s, border-color 0.15s, color 0.15s;
-        }
-        .btn:focus-visible, .tab:focus-visible, .table-item:focus-visible, .copy:focus-visible {
-            outline: 2px solid var(--accent); outline-offset: 2px;
-        }
-        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-        #refreshBtn:disabled { cursor: progress; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 9px; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background .12s, border-color .12s; }
+        .btn:disabled { opacity: .5; cursor: not-allowed; }
+        .btn svg.i { width: 16px; height: 16px; }
         .btn-primary { background: var(--accent); color: var(--on-accent); }
         .btn-primary:hover:not(:disabled) { background: var(--accent-strong); }
-        .btn-ghost { background: transparent; color: var(--text-2); border-color: var(--border); }
-        .btn-ghost:hover { background: var(--hover); }
-        .btn-icon { width: 36px; padding: 0; justify-content: center; background: transparent; color: var(--text-2); border-color: var(--border); }
-        .btn-icon:hover { background: var(--hover); }
-        .btn-sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
-
-        /* ── 版面 ─────────────────────────────────────────── */
-        .layout { flex: 1; display: flex; min-height: 0; }
-        .sidebar { width: 288px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
-        .sidebar-head {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 18px 20px 8px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em;
-        }
-        .table-list { overflow-y: auto; padding: 4px 10px 16px; }
-        .table-item {
-            width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px;
-            padding: 9px 12px; border: 0; border-radius: 8px; background: transparent;
-            color: var(--text); font: inherit; cursor: pointer; position: relative;
-        }
-        .table-item:hover { background: var(--hover); }
-        .table-item.active { background: var(--accent-soft); }
-        .table-item.active::before {
-            content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent);
-        }
-        .table-item .name { display: flex; align-items: center; gap: 8px; font-weight: 500; min-width: 0; }
-        .table-item .name svg.i { color: var(--muted); }
-        .table-item.active .name svg.i { color: var(--accent); }
-        .table-item .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .table-item .meta { font-size: 12px; color: var(--muted); padding-left: 24px; }
-
-        .badge {
-            font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; white-space: nowrap; font-weight: 500;
-            background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-        }
-        .badge-match { background: var(--accent-soft); color: var(--accent-strong); border-color: transparent; }
-
-        .main { flex: 1; overflow-y: auto; min-width: 0; }
-        .page { max-width: 1120px; margin: 0 auto; padding: 32px 40px 64px; }
-        .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-        .page-head h1 {
-            font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: -0.015em;
-            margin: 0 0 4px; line-height: 1.25; word-break: break-word;
-        }
-        .page-head p { margin: 0; color: var(--muted); }
-        .sync { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-        .sync .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-
-        .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
-        .tab {
-            display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: -1px;
-            border: 0; border-bottom: 2px solid transparent; background: transparent;
-            color: var(--muted); font: 500 14px/1 var(--sans); cursor: pointer;
-        }
-        .tab:hover { color: var(--text); }
-        .tab.active { color: var(--text); border-bottom-color: var(--accent); }
-
-        .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
-        .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-        .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
-        .card-head h2 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-        .card-head h2 svg.i { color: var(--accent); }
-
-        .rows { list-style: none; margin: 0; padding: 6px; }
-        .row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; }
-        .row:hover { background: var(--hover); }
-        .row.hit { background: var(--accent-soft); }
-        .row.measure { align-items: flex-start; }
-        .row-main { flex: 1; min-width: 0; }
-        .row-name { font-weight: 500; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; word-break: break-word; }
-        .row-sub { font: 12px/1.5 var(--mono); color: var(--muted); }
-        .dax {
-            margin: 8px 0 2px; padding: 10px 12px; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
-            font: 12.5px/1.6 var(--mono); color: var(--code-text); white-space: pre-wrap; word-break: break-word;
-        }
-        .copy {
-            display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; cursor: pointer;
-            border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-        }
-        .copy:hover { color: var(--accent-strong); border-color: var(--border-strong); }
-        @media (hover: hover) {
-            .copy { opacity: 0; transition: opacity 0.12s; }
-            .row:hover .copy, .copy:focus-visible { opacity: 1; }
-        }
-        .empty-row { padding: 22px 16px; text-align: center; color: var(--muted); font-size: 13px; }
-
-        .notice {
-            display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 14px;
-            border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); font-size: 13px;
-        }
-        .notice svg.i { color: var(--accent); margin-top: 2px; }
-        .code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-        .code-toolbar {
-            display: flex; justify-content: space-between; align-items: center; gap: 12px;
-            padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted);
-        }
-        .code-block pre { margin: 0; padding: 20px 22px; font: 13px/1.7 var(--mono); color: var(--code-text); white-space: pre-wrap; word-break: break-word; }
-
-        .state { max-width: 540px; margin: 12vh auto 0; text-align: center; padding: 0 24px 48px; }
-        .state-icon {
-            width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; margin: 0 auto 16px;
-            background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-        }
-        .state-icon svg.i { width: 22px; height: 22px; }
-        .state h2 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0 0 8px; }
-        .state p { color: var(--muted); margin: 0; }
-        .state.error .state-icon { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
-        .checklist {
-            list-style: none; text-align: left; margin: 20px 0 0; padding: 8px 18px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        }
-        .checklist li { display: flex; gap: 12px; padding: 8px 0; color: var(--text-2); }
-        .checklist li + li { border-top: 1px solid var(--border); }
-        .checklist b { color: var(--accent-strong); font-weight: 600; min-width: 1em; }
-        .detail { margin-top: 14px; font: 12px/1.5 var(--mono); color: var(--muted); word-break: break-word; }
-
-        #toast {
-            position: fixed; left: 16px; right: 16px; bottom: 24px; margin: 0 auto; width: fit-content; z-index: 6;
-            transform: translateY(16px); opacity: 0; pointer-events: none;
-            display: flex; align-items: center; gap: 8px; max-width: min(720px, calc(100vw - 32px));
-            padding: 10px 16px; border-radius: 18px; background: var(--text); color: var(--bg); font-size: 13px;
-            transition: opacity 0.18s, transform 0.18s;
-        }
-        #toast.show { opacity: 1; transform: translateY(0); }
-        #toast span { min-width: 0; overflow-wrap: anywhere; }
-
-        /* ── 檢視切換（模型結構 / 資料保護）──────────────── */
-        .viewswitch {
-            display: inline-flex; padding: 3px; gap: 2px; margin-left: 12px;
-            background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
-        }
-        .vs {
-            display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px;
-            border: 0; border-radius: 8px; background: transparent; color: var(--muted);
-            font: 500 13.5px/1 var(--sans); cursor: pointer; white-space: nowrap;
-        }
-        .vs:hover { color: var(--text); }
-        .vs.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-        .vs.active svg.i { color: var(--accent); }
-        /* 報表風格（照原報表 / MOXA 模式）：同一種分段按鈕，放在工具列 */
-        .stylepick { margin-left: 0; }
-        .stylepick .vs { height: 28px; padding: 0 10px; font-size: 13px; }
-        .stylepick .vs[data-style="moxa"].active { color: #008787; }
-        .vs:focus-visible, .seg button:focus-visible, .chip:focus-visible, .ptable > summary:focus-visible,
-        .guide > summary:focus-visible, .hint:focus-visible, .skip:focus-visible {
-            outline: 2px solid var(--accent); outline-offset: 2px;
-        }
-
-        /* ── 資料保護 ─────────────────────────────────────── */
-        /* 顏色只有三個意思：反白＝受限、陶土色＝等你處理（建議、未儲存）、紅＝放寬與錯誤。
-           「開放」不上色 —— 它是九成的列；而且綠色在權限表格裡會被讀成「允許」，在這裡意思正好相反。 */
-        .guide { margin-bottom: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-        .guide > summary { padding: 11px 14px; cursor: pointer; font-weight: 500; color: var(--text-2); list-style-position: inside; }
-        .guide[open] > summary { border-bottom: 1px solid var(--border); }
-        .levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 14px 14px 4px; }
-        .level {
-            padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border);
-            border-top: 3px solid var(--text); border-radius: 10px;
-        }
-        .level.open { border-top-color: var(--border-strong); }
-        .level h3 { margin: 0 0 6px; font: 600 14px/1.3 var(--sans); }
-        .level p { margin: 0 0 4px; font-size: 12.5px; color: var(--text-2); }
-        .level .eg {
-            margin: 6px 0; padding: 5px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border);
-            font: 12px/1.5 var(--mono); color: var(--text-2); word-break: break-word;
-        }
-        .level .fit { font-size: 12px; color: var(--muted); }
-        .guide h4 { margin: 12px 18px 0; font: 600 13px/1.4 var(--sans); color: var(--text-2); }
-        .guide ol { margin: 0; padding: 6px 18px 6px 38px; color: var(--text-2); }
-        .guide li { padding: 3px 0; }
-        .guide .fine { padding: 4px 18px 14px; margin: 0; font-size: 12.5px; color: var(--muted); }
-
-        .notice.warn { background: var(--danger-soft); border-color: transparent; }
-        .notice.warn svg.i { color: var(--danger); }
-        .notice { flex-wrap: wrap; }
-        .notice .grow { flex: 1 1 260px; min-width: 0; }
-        .notice .btn { flex: none; }
-        .page.prot { padding-bottom: 150px; }       /* 底下浮著儲存列，最後幾列要捲得上來 */
-
-        .prot-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
-        .chip {
-            display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; cursor: pointer;
-            border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2);
-            font: 500 13px/1 var(--sans);
-        }
-        .chip:hover { background: var(--hover); }
-        .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
-        .chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
-        .chip.todo:not(.active) { border-color: var(--accent); color: var(--accent-strong); }
-
-        .bulk {
-            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; padding: 8px 12px;
-            border: 1px dashed var(--border-strong); border-radius: 10px; font-size: 13px; color: var(--text-2);
-        }
-        .bulk .fine { color: var(--muted); font-size: 12px; }
-        .bulk.muted { border-style: solid; border-color: var(--border); color: var(--muted); font-size: 12.5px; }
-
-        .ptable { margin-bottom: 12px; }
-        .ptable > summary {
-            display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none;
-        }
-        .ptable > summary::-webkit-details-marker { display: none; }
-        .ptable > summary .caret { color: var(--muted); transition: transform 0.12s; }
-        .ptable[open] > summary .caret { transform: rotate(90deg); }
-        .ptable[open] > summary { border-bottom: 1px solid var(--border); }
-        .ptable .tname { font-family: var(--serif); font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ptable .tcount { font-size: 12px; color: var(--muted); white-space: nowrap; }
-        .ptable .tcount .r { color: var(--text); font-weight: 600; }
-        .ptable .tcount .s { color: var(--accent-strong); }
-        .ptable .grow { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
-
-        .prow { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 8px; }
-        .prow.restricted { background: var(--surface-2); }
-        .prow:hover { background: var(--hover); }
-        .prow.hit .row-name { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-        .prow.dirty { box-shadow: inset 3px 0 0 var(--accent); }
-        .prow .lock { width: 14px; height: 14px; color: var(--text-2); }
-        .prow .src { font: 12px/1.5 var(--sans); color: var(--muted); }
-        .prow .src .loosen { color: var(--danger); font-weight: 500; }
-        .hintwrap { flex: none; display: inline-flex; align-items: center; gap: 4px; }
-        .hint {
-            display: inline-flex; align-items: center; height: 26px; padding: 0 10px; cursor: pointer;
-            border: 1px solid transparent; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong);
-            font: 500 12px/1 var(--sans); white-space: nowrap;
-        }
-        .hint:hover { border-color: var(--accent); }
-        .skip {
-            height: 26px; padding: 0 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer;
-            font: 12px/1 var(--sans); white-space: nowrap; text-decoration: underline; text-underline-offset: 3px;
-        }
-        .skip:hover { color: var(--text); }
-        .samehint {
-            display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 6px 12px; padding: 7px 12px;
-            border-radius: 8px; background: var(--accent-soft); color: var(--text-2); font-size: 12.5px;
-        }
-        .samehint .grow { flex: 1; min-width: 200px; }
-
-        .seg { display: inline-flex; flex: none; border: 1px solid var(--border-strong); border-radius: 9px; overflow: hidden; background: var(--surface); }
-        .seg button {
-            height: 28px; padding: 0 10px; border: 0; border-left: 1px solid var(--border); background: transparent;
-            color: var(--muted); font: 500 12.5px/1 var(--sans); cursor: pointer; white-space: nowrap;
-        }
-        .seg button:first-child { border-left: 0; }
-        .seg button:hover:not(:disabled):not(.on) { background: var(--hover); color: var(--text); }
-        .seg button.on { background: var(--text); color: var(--bg); font-weight: 600; }
-        .seg button.on[data-level="open"] { background: var(--surface-2); color: var(--text); }
-        .seg button:disabled:not(.on) { opacity: 0.35; cursor: not-allowed; }
-
-        .savebar {
-            /* 用 left/right + margin:auto 置中，不用 left:50% —— 後者會把寬度卡在半個畫面，長一點的說明就被擠成好幾行 */
-            position: fixed; left: 16px; right: 16px; bottom: 20px; margin: 0 auto; width: fit-content; z-index: 5;
-            display: flex; align-items: center; gap: 10px; max-width: min(980px, calc(100vw - 32px));
-            padding: 10px 12px 10px 18px; border-radius: 14px; background: var(--surface);
-            border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgba(20, 20, 19, 0.18);
-        }
-        .savebar .msg { font-size: 13.5px; color: var(--text-2); min-width: 0; }
-        .savebar .msg b { color: var(--text); }
-        .savebar .msg .loosen { display: block; font-size: 12.5px; color: var(--danger); max-width: 520px; }
-        .savebar .btn { flex: none; }
-        body.saving .main, body.saving .sidebar { pointer-events: none; opacity: 0.6; }
-
-        .waiting {
-            position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
-            background: rgba(20, 20, 19, 0.45);
-        }
-        .waiting .box {
-            width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
-            padding: 22px 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
-        }
-        .waiting .wicon { color: var(--accent); }
-        .waiting .wicon svg.i { width: 26px; height: 26px; }
-        .waiting h2 { font-family: var(--serif); font-size: 20px; margin: 8px 0 6px; }
-        .waiting p { margin: 0 0 10px; color: var(--text-2); font-size: 13.5px; }
-        .waiting .wl-title { margin-bottom: 6px; font-weight: 500; color: var(--text); }
-        .wlist {
-            list-style: none; margin: 0 0 12px; padding: 8px 12px; max-height: 300px; overflow-y: auto;   /* 12 行要一次看得完 */
-            background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
-            font: 12.5px/1.7 var(--mono); color: var(--code-text); word-break: break-word;
-        }
-        .waiting .wcount { margin: 0; color: var(--muted); }
-        .waiting .wcount b { color: var(--text); font-variant-numeric: tabular-nums; }
-
-        .vs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
-        /* 分頁上的「全開放」標記：這份模型的保護被整個關掉了，切到別的檢視也看得見 */
-        .vs-badge { font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
-        .sync .dot.off { background: var(--danger); }
-        .sync .off { color: var(--danger); font-weight: 600; }
-        /* 放寬的按鈕用紅色外框：它會讓 AI 看到更多，不該長得像「儲存」 */
-        .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+        .btn-ghost { background: var(--surface); border-color: var(--line-strong); color: var(--text); }
+        .btn-ghost:hover:not(:disabled) { background: var(--sunken); }
+        .btn-danger { background: transparent; border-color: var(--danger-line); color: var(--danger); }
         .btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
-        .waiting .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-        .waiting .fine { font-size: 12.5px; color: var(--muted); }
-        .waiting .box b { color: var(--text); }
+        .btn-sm { height: 30px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; }
 
-        ::-webkit-scrollbar { width: 10px; height: 10px; }
-        ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 10px; border: 3px solid var(--bg); }
+        /* ── 資料表清單（只在「模型」與「資料保護」出現）── */
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+        .sidebar { display: none; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--surface-2); }
+        body[data-view="model"] .layout, body[data-view="protection"] .layout { grid-template-columns: 268px minmax(0, 1fr); }
+        body[data-view="model"] .sidebar, body[data-view="protection"] .sidebar { display: flex; }
+        .sidebar-head { display: flex; justify-content: space-between; padding: 16px 18px 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; color: var(--faint); }
+        .table-list { display: flex; flex-direction: column; gap: 1px; padding: 0 8px 16px; overflow: auto; }
+        .table-item { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+        .table-item:hover { background: var(--sunken); }
+        .table-item.active { background: var(--accent-soft); }
+        .table-item .name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; font-weight: 600; }
+        .table-item .name svg.i { width: 15px; height: 15px; color: var(--faint); }
+        .table-item.active .name svg.i { color: var(--accent); }
+        .table-item .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .table-item .meta { padding-left: 23px; font-size: 12px; color: var(--muted); }
+        .badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .badge-match { background: var(--hit); color: var(--on-hit); }
+
+        /* ── 內容區的共用零件 ── */
+        .main { min-height: 0; overflow: auto; }
+        .page { max-width: 1120px; margin: 0 auto; padding: 28px 32px 110px; }
+        .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
+        .page-head h1 { font: 600 24px/1.25 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+        .page-head p { max-width: 70ch; margin-top: 4px; color: var(--muted); }
+        .sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+        .sync .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+        .sync .dot.off { background: var(--danger); }
+        .sync .off { margin-right: 6px; color: var(--danger); font-weight: 600; }
+        .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+        .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+        .card-head h2 { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+        .card-head h2 svg.i { color: var(--accent); }
+        .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+        .tabs { display: inline-flex; gap: 2px; margin-bottom: 16px; padding: 3px; border-radius: 10px; background: var(--sunken); }
+        .tab { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+        .tab:hover { color: var(--text); }
+        .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .10); }
+        .tab svg.i { width: 16px; height: 16px; }
+        .tab .badge { margin-left: 0; }
+        .rows { margin: 0; padding: 0; list-style: none; }
+        .rows > * + * { border-top: 1px solid var(--line); }
+        .row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 18px; }
+        .row:hover, .prow:hover { background: var(--surface-2); }
+        .row-main { flex: 1; min-width: 0; }
+        .row-name { font-weight: 600; overflow-wrap: anywhere; }
+        .row.hit .row-name, .prow.hit .row-name { box-shadow: inset 0 -9px 0 var(--hit); }
+        .row-sub, .prow .src { margin-top: 1px; font-size: 12px; color: var(--muted); }
+        .dax { max-height: 240px; margin: 6px 0 0; padding: 9px 11px; border-radius: 8px; background: var(--sunken); font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
+        .copy { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--faint); cursor: pointer; }
+        .copy:hover { background: var(--sunken); color: var(--accent); }
+        .copy svg.i { width: 16px; height: 16px; }
+        @media (hover: hover) {
+            .row .copy { opacity: 0; }
+            .row:hover .copy, .row .copy:focus-visible { opacity: 1; }
+        }
+        .empty-row { padding: 18px; font-size: 13px; color: var(--muted); text-align: center; list-style: none; }
+        .notice { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--surface); font-size: 13.5px; }
+        .notice > svg.i { margin-top: 2px; color: var(--accent); }
+        .notice .btn { flex: none; align-self: center; }
+        .notice.warn { border-color: var(--warn-line); border-left-color: var(--warn); background: var(--warn-soft); }
+        .notice.warn > svg.i { color: var(--warn); }
+        .code-block { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+        .code-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); font-size: 12.5px; color: var(--muted); }
+        .code-block pre { max-height: 66vh; margin: 0; padding: 16px; font: 12.5px/1.6 var(--mono); white-space: pre; overflow: auto; }
+        .state { max-width: 540px; margin: 12vh auto 0; padding: 0 24px; text-align: center; }
+        .state-icon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); }
+        .state-icon svg.i { width: 26px; height: 26px; }
+        .state h2 { font: 600 18px/1.35 var(--display); }
+        .state p { margin-top: 6px; color: var(--muted); }
+        .state.error .state-icon { background: var(--danger-soft); color: var(--danger); }
+        .checklist { margin: 18px 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); text-align: left; list-style: none; }
+        .checklist li { display: flex; gap: 12px; padding: 12px 16px; }
+        .checklist li + li { border-top: 1px solid var(--line); }
+        .checklist b { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--sunken); font-size: 12px; }
+        .detail { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: var(--sunken); font: 12px/1.5 var(--mono); color: var(--muted); text-align: left; overflow-wrap: anywhere; }
+        #toast { position: fixed; left: calc(50% + 108px); bottom: 92px; z-index: 60; display: flex; align-items: center; gap: 9px; max-width: min(640px, 86vw); padding: 10px 16px; border-radius: 10px; background: #1B2623; color: #F2F6F4; font-size: 13.5px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: opacity .18s, transform .18s; }
+        #toast.show { opacity: 1; transform: translate(-50%, 0); }
+        #toast svg.i { color: var(--rail-accent); }
+
+        /* ── 總覽 ── */
+        .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 28px; margin-bottom: 16px; padding: 24px 28px; border-radius: 16px; background: linear-gradient(120deg, var(--rail) 0%, var(--rail-2) 100%); color: #EAF2EF; }
+        .hero .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--rail-accent); }
+        .hero h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; font: 600 23px/1.3 var(--display); overflow-wrap: anywhere; }
+        .hero .tag { padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, .14); font: 600 11px/1.6 var(--font); letter-spacing: .04em; }
+        .hero .path { margin-top: 6px; font: 12px/1.55 var(--mono); color: #A9BBB5; overflow-wrap: anywhere; }
+        .hero-stats { display: flex; gap: 30px; }
+        .stat b { display: block; font: 600 26px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+        .stat span { font-size: 12px; color: #A9BBB5; }
+        .cards3 { display: grid; grid-template-columns: 1.25fr 1fr 1fr; align-items: stretch; gap: 16px; margin-bottom: 16px; }
+        .scard { display: flex; flex-direction: column; padding: 18px 20px; }
+        .scard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+        .scard-head h2 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+        .scard .sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+        .scard .sub b { color: var(--text); }
+        .scard .foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 16px; }
+        .pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+        .pill.ok { background: var(--ok-soft); color: var(--ok); }
+        .pill.warn { background: var(--warn-soft); color: var(--warn); }
+        .pill.bad { background: var(--danger-soft); color: var(--danger); }
+        .levelbar { display: flex; gap: 2px; height: 10px; margin-top: 14px; border-radius: 999px; overflow: hidden; }
+        .levelbar i { min-width: 5px; }
+        .levelbar .open, .legend .open { background: var(--lv-open); }
+        .levelbar .pseudonym, .legend .pseudonym { background: var(--lv-pseudonym); }
+        .levelbar .count, .legend .count { background: var(--lv-count); }
+        .levelbar .agg, .legend .agg { background: var(--lv-agg); }
+        .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+        .legend span { display: flex; align-items: center; gap: 8px; }
+        .legend i { width: 9px; height: 9px; border-radius: 3px; }
+        .legend b { margin-left: auto; color: var(--text); font-variant-numeric: tabular-nums; }
+        .mini { margin: 12px 0 0; padding: 0; font-size: 12.5px; list-style: none; }
+        .mini li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); color: var(--muted); }
+        .mini b { color: var(--text); font-variant-numeric: tabular-nums; }
+        .steps { margin-bottom: 16px; padding: 4px 20px 6px; }
+        .steps > h2 { padding: 14px 0 10px; font-size: 14px; }
+        .step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+        .step .n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--sunken); color: var(--muted); font-size: 13px; font-weight: 600; }
+        .step.done .n { background: var(--ok-soft); color: var(--ok); }
+        .step .n svg.i { width: 15px; height: 15px; stroke-width: 2.4; }
+        .step h3 { font-size: 14px; }
+        .step p { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+        .prompt { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 7px 7px 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); font-size: 13px; }
+        .prompt span { flex: 1; min-width: 0; }
+        .files { margin: 0; padding: 0; list-style: none; }
+        .files li + li { border-top: 1px solid var(--line); }
+        .files button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 18px; border: 0; background: transparent; text-align: left; cursor: pointer; }
+        .files button:hover { background: var(--surface-2); }
+        .files .grow > * { display: block; overflow-wrap: anywhere; }
+        .files .cur { font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+
+        /* ── 模型：關聯 ── */
+        .rel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 11px 18px; border-top: 1px solid var(--line); }
+        .card-head + .rel { border-top: 0; }
+        .rel .end { font: 12.5px var(--mono); overflow-wrap: anywhere; }
+        .rel .arrow { display: flex; color: var(--faint); }
+        .rel .badge { margin-left: 0; }
+        .rel.off .end { color: var(--muted); }
+
+        /* ── 客製 ── */
+        .ccard { margin-bottom: 14px; }
+        .ccard-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 20px 12px; }
+        .cicon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }
+        .ccard-head h2 { font-size: 15px; font-weight: 600; }
+        .ccard-head p { margin-top: 1px; font-size: 12.5px; color: var(--muted); }
+        .ctags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+        .ctag { padding: 2px 9px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+        .ctag.here { background: var(--accent-soft); color: var(--accent); }
+        .ctag.restart { background: var(--warn-soft); color: var(--warn); }
+        .ccard-body { padding: 0 20px 18px 74px; font-size: 13px; }
+        .ccard-body .notice { margin-bottom: 12px; }
+        .ccard-body .actions { margin-top: 12px; }
+        .ccard.later { background: transparent; border-style: dashed; }
+        .ccard.later .ccard-body { padding: 16px 20px; color: var(--muted); }
+        .ccard.later h2 { font-size: 13px; color: var(--text); }
+        .ccard.later ul { margin: 6px 0 0; padding-left: 20px; }
+        .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; }
+        .kv dt { color: var(--muted); }
+        .kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+        .pats { display: flex; flex-wrap: wrap; gap: 5px; }
+        .pat { padding: 2px 8px; border-radius: 6px; background: var(--sunken); font: 12px/1.6 var(--mono); }
+        .pat.count { background: var(--lv-count-soft); color: var(--lv-count); }
+        .pat.agg { background: var(--lv-agg-soft); color: var(--lv-agg); }
+        .path { font: 12.5px/1.5 var(--mono); overflow-wrap: anywhere; }
+        .limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .limit { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+        .limit b { display: block; font: 600 22px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+        .limit span { display: block; font-size: 12.5px; color: var(--muted); }
+        .limit code { display: inline-block; margin-top: 4px; padding: 0; background: transparent; font-size: 11.5px; color: var(--faint); }
+        .pick { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sunken); }
+        .pick button { height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+        .pick button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .10); }
+        .pick button:disabled { cursor: not-allowed; opacity: .5; }
+        .pick + .fine { margin-top: 10px; }
+        .pick ~ .notice, .pick ~ .kv { margin-top: 12px; }
+        .styles { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+        .styles li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+        .styles li > span:not(.fine) { color: var(--muted); }
+        .styles li > .fine { flex-basis: 100%; }
+        .notice ul { margin: 6px 0 0; padding-left: 18px; }
+        .how { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
+        .how > summary { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--accent); cursor: pointer; list-style: none; }
+        .how > summary::-webkit-details-marker { display: none; }
+        .how > summary::before, .guide > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.7px solid currentColor; border-bottom: 1.7px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+        .how[open] > summary::before, .guide[open] > summary::before { transform: rotate(45deg); }
+        .how ol { margin: 8px 0 0; padding-left: 20px; }
+        .how li { margin: 4px 0; }
+        .how p { margin-top: 8px; }
+        .how pre { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--sunken); font: 12.5px/1.55 var(--mono); overflow: auto; }
+
+        /* ── 資料保護 ── */
+        .guide { margin: 14px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+        .guide > summary { display: flex; align-items: center; gap: 10px; padding: 13px 18px; font-weight: 600; cursor: pointer; list-style: none; }
+        .guide > summary::-webkit-details-marker { display: none; }
+        .guide[open] > summary { border-bottom: 1px solid var(--line); }
+        .levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 18px 4px; }
+        .level { padding: 14px; border: 1px solid var(--line); border-top: 3px solid var(--lv-pseudonym); border-radius: 10px; background: var(--surface-2); }
+        .level.open { border-top-color: var(--lv-open); }
+        .level:nth-child(3) { border-top-color: var(--lv-count); }
+        .level:nth-child(4) { border-top-color: var(--lv-agg); }
+        .level h3 { font-size: 14px; }
+        .level p { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+        .level .eg { margin-top: 8px; padding: 6px 9px; border-radius: 6px; background: var(--sunken); font: 12px/1.5 var(--mono); }
+        .guide h4 { margin: 14px 18px 0; font-size: 13px; }
+        .guide ol { margin: 6px 18px 0; padding-left: 20px; font-size: 13px; }
+        .guide li { margin: 3px 0; }
+        .guide .fine { padding: 12px 18px 16px; }
+        .prot-toolbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; padding: 8px 0; background: var(--bg); }
+        .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; cursor: pointer; }
+        .chip:hover { color: var(--text); }
+        .chip b { color: var(--text); font-variant-numeric: tabular-nums; }
+        .chip.active { border-color: var(--text); background: var(--text); color: var(--bg); }
+        .chip.todo:not(.active) { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
+        .chip.active b, .chip.todo:not(.active) b { color: inherit; }
+        .bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; font-size: 13px; }
+        .bulk.muted { border-style: solid; border-color: var(--line); color: var(--muted); }
+        .ptable { margin-bottom: 10px; overflow: hidden; }
+        .ptable > summary { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; }
+        .ptable > summary::-webkit-details-marker { display: none; }
+        .ptable > summary .caret { width: 16px; height: 16px; color: var(--faint); transition: transform .15s; }
+        .ptable[open] > summary .caret { transform: rotate(90deg); }
+        .ptable[open] > summary { border-bottom: 1px solid var(--line); background: var(--surface-2); }
+        .ptable .tname { margin-right: 10px; font-weight: 600; overflow-wrap: anywhere; }
+        .ptable .tcount { font-size: 12.5px; color: var(--muted); }
+        .ptable .tcount .r { color: var(--lv-count); font-weight: 600; }
+        .ptable .tcount .s { color: var(--warn); font-weight: 600; }
+        .prow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 9px 16px; }
+        .prow.dirty { background: var(--warn-soft); box-shadow: inset 3px 0 0 var(--warn); }
+        .prow .lock { width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px; color: var(--muted); }
+        .prow .src .loosen { color: var(--danger); font-weight: 600; }
+        .hintwrap { display: inline-flex; align-items: center; }
+        .hint { height: 26px; padding: 0 10px; border: 1px solid var(--warn-line); border-radius: 999px 0 0 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 600; cursor: pointer; }
+        .skip { height: 26px; padding: 0 9px; border: 1px solid var(--warn-line); border-left: 0; border-radius: 0 999px 999px 0; background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer; }
+        .hint:hover, .skip:hover { filter: brightness(.96); }
+        .samehint { display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 35px; background: var(--accent-soft); font-size: 12.5px; list-style: none; }
+        .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--sunken); }
+        .seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+        .seg button:hover:not(:disabled):not(.on) { background: var(--surface); color: var(--text); }
+        .seg button.on { color: var(--on-level); font-weight: 600; }
+        .seg button.on[data-level="open"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+        .seg button.on[data-level="pseudonym"] { background: var(--lv-pseudonym); }
+        .seg button.on[data-level="countOnly"] { background: var(--lv-count); }
+        .seg button.on[data-level="aggregateOnly"] { background: var(--lv-agg); }
+        .seg button:disabled:not(.on) { opacity: .38; cursor: not-allowed; }
+        .savebar { position: fixed; left: calc(50% + 108px); bottom: 22px; z-index: 40; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(860px, calc(100vw - 264px)); padding: 10px 12px 10px 18px; border-radius: 14px; background: #17211F; color: #EEF3F1; box-shadow: var(--shadow); transform: translateX(-50%); }
+        .savebar .msg { flex: 1; font-size: 13.5px; }
+        .savebar .msg b { font-variant-numeric: tabular-nums; }
+        .savebar .msg .loosen { display: block; font-size: 12.5px; color: #FFB4AB; }
+        .savebar .btn-ghost { border-color: rgba(255, 255, 255, .22); background: transparent; color: #EEF3F1; }
+        .savebar .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
+        .savebar .btn-primary { background: #5AD6BC; color: #06231D; }
+        .savebar .btn-primary:hover:not(:disabled) { background: #7BE0CA; }
+        body.saving .main, body.saving .sidebar { opacity: .6; pointer-events: none; }
+        .waiting { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(10, 15, 14, .55); backdrop-filter: blur(3px); }
+        .waiting .box { width: min(560px, 100%); max-height: 86vh; padding: 26px 28px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); overflow: auto; }
+        .waiting .wicon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 14px; border-radius: 13px; background: var(--warn-soft); color: var(--warn); }
+        .waiting .wicon svg.i { width: 24px; height: 24px; }
+        .waiting h2 { font: 600 18px/1.35 var(--display); }
+        .waiting p { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+        .waiting .box b { color: var(--text); }
+        .waiting .wl-title { margin-top: 14px; font-weight: 600; color: var(--text); }
+        .wlist { max-height: 220px; margin: 8px 0 0; padding: 10px 14px 10px 30px; border-radius: 9px; background: var(--sunken); font: 12.5px/1.7 var(--mono); overflow: auto; }
+        .waiting .wcount b { font-variant-numeric: tabular-nums; }
+        .waiting .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+        ::-webkit-scrollbar { width: 11px; height: 11px; }
+        ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--line-strong); background-clip: content-box; }
         ::-webkit-scrollbar-track { background: transparent; }
 
-        /* 欄名、建議與四格按鈕排不進一行的寬度：按鈕換到欄名下面，不要把欄名擠到只剩幾個字 */
-        @media (max-width: 1100px) {
-            .prow { flex-wrap: wrap; }
-            .prow .row-main { flex: 1 1 100%; }
+        @media (max-width: 1180px) {
+            .cards3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .cards3 > :first-child { grid-column: 1 / -1; }
+            .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .prow { grid-template-columns: minmax(0, 1fr) auto; }
+            .prow .row-main { grid-column: 1 / -1; }
         }
         @media (max-width: 900px) {
-            body { overflow: auto; height: auto; }
-            .topbar { padding: 12px 16px; }
-            .toolbar { width: 100%; }
+            body { overflow: auto; }
+            .app { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 100vh; }
+            .rail { position: sticky; top: 0; z-index: 30; flex-direction: row; align-items: center; gap: 8px; padding: 8px 10px; }
+            .brand > div, .conn { display: none; }
+            /* 名稱只是看不到：螢幕報讀還讀得到，滑鼠停在按鈕上有提示 */
+            .vs .lbl, .rail-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+            .nav { flex: 1; flex-direction: row; }
+            .vs { width: auto; height: 38px; padding: 0 12px; }
+            .vs.active::before { display: none; }
+            .rail-foot { flex-direction: row; margin: 0; }
+            .rail-link { width: auto; }
+            .topbar { flex-wrap: wrap; padding: 10px 14px; }
             .select-field, .search-field { flex: 1 1 100%; }
-            .select-field select { max-width: none; width: 100%; }
-            .search-field input { width: 100%; }
-            .search-field kbd { display: none; }
-            .btn-ghost .label { display: none; }
-            .layout { flex-direction: column; }
-            .sidebar { width: auto; border-right: 0; border-bottom: 1px solid var(--border); max-height: 240px; }
-            .grid { grid-template-columns: 1fr; }
-            .page { padding: 24px 16px 48px; }
-            .page-head h1 { font-size: 24px; }
-            .brand { flex-wrap: wrap; }
-            .viewswitch { margin-left: 0; }
-            .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .prow { flex-wrap: wrap; }
-            .prow .row-main { flex: 1 1 100%; }
-            .seg { max-width: 100%; overflow-x: auto; }
-            .savebar { width: auto; flex-wrap: wrap; }
+            body[data-view] .layout { grid-template-columns: minmax(0, 1fr); }
+            body[data-view] .sidebar { display: none; }
+            /* 模型分頁沒有資料表清單就選不到表：清單疊在內容上面，自己捲 */
+            body[data-view="model"] .sidebar { display: flex; max-height: 36vh; border-right: 0; border-bottom: 1px solid var(--line); }
+            .prot-toolbar { top: 54px; }
+            .main { overflow: visible; }
+            .page { padding: 18px 14px 120px; }
+            .grid, .cards3, .hero, .limits, .levels { grid-template-columns: minmax(0, 1fr); }
+            .hero { padding: 20px; }
+            .ccard-head { grid-template-columns: 40px minmax(0, 1fr); }
+            .ctags { grid-column: 1 / -1; justify-content: flex-start; }
+            .ccard-body { padding-left: 20px; }
+            .step { grid-template-columns: 28px minmax(0, 1fr); }
+            .step > .btn { grid-column: 2; justify-self: start; }
+            .prow { grid-template-columns: minmax(0, 1fr); }
+            .seg { flex-wrap: wrap; }
+            .savebar, #toast { left: 50%; }
+            .savebar { flex-wrap: wrap; width: auto; max-width: calc(100vw - 24px); }
         }
+
+        /* ── API 文件分頁（內容在 <template id="apiDoc">）─────────────────── */
+        .rail-link.active { background: rgba(255, 255, 255, .10); color: var(--rail-strong); }
+        .apidoc .hl { color: var(--accent-strong); font-weight: 600; }
+        .apidoc .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+        .apidoc .fact { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12.5px; }
+        .apidoc .fact svg.i { width: 14px; height: 14px; color: var(--accent); }
+        .api-toc { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+        .api-toc button { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); font: 13px/1.4 var(--font); cursor: pointer; }
+        .api-toc button:hover { border-color: var(--accent); background: var(--accent-soft); }
+        .api-toc .n { color: var(--accent); font-weight: 600; }
+        .apidoc .callout { margin-bottom: 16px; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+        .apidoc .callout h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font: 600 16px/1.4 var(--display); }
+        .apidoc .callout h2 svg.i { width: 18px; height: 18px; color: var(--accent); }
+        .apidoc .callout p, .apidoc .callout li { line-height: 1.75; }
+        .apidoc .callout p + p { margin-top: 10px; }
+        .apidoc .callout ul { margin: 8px 0 0; padding-left: 22px; }
+        .apidoc table.simple { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13.5px; }
+        .apidoc table.simple th, .apidoc table.simple td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+        .apidoc table.simple th { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+        .apidoc table.simple tr:last-child td { border-bottom: 0; }
+        .apidoc .table-wrap { overflow-x: auto; }
+        .apidoc section.part { margin-top: 40px; scroll-margin-top: 12px; }
+        .apidoc .part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+        .apidoc .part-head h2 { font: 600 20px/1.3 var(--display); letter-spacing: -.01em; }
+        .apidoc .part-head .n { margin-right: 4px; color: var(--accent); }
+        .apidoc .part-head .sub { color: var(--muted); font-size: 13px; }
+        .api-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+        .api-card { min-width: 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+        .api-card.wide { grid-column: 1 / -1; }
+        .api-card.destructive { border-top: 3px solid var(--danger); }
+        .api-card h3 { font: 500 15px/1.45 var(--mono); word-break: break-all; }
+        .api-card h4 { margin: 2px 0 10px; font: 600 15px/1.4 var(--display); color: var(--muted); }
+        .api-card p + p { margin-top: 8px; }
+        .api-card ul { margin: 8px 0 0; padding-left: 20px; }
+        .api-card li { margin: 2px 0; }
+        .apidoc .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .apidoc .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--muted); font: 600 11.5px/1 var(--font); letter-spacing: .02em; }
+        .apidoc .tag.get { border-color: transparent; background: var(--ok-soft); color: var(--ok); font-family: var(--mono); }
+        .apidoc .tag.post { border-color: transparent; background: var(--accent-soft); color: var(--accent-strong); font-family: var(--mono); }
+        .apidoc .tag.danger { border-color: transparent; background: var(--danger-soft); color: var(--danger); }
+        .apidoc .code { display: block; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .apidoc .note { display: flex; gap: 8px; margin-top: 10px; padding: 9px 12px; border-left: 3px solid var(--line-strong); border-radius: 8px; background: var(--surface-2); font-size: 13px; line-height: 1.6; }
+        .apidoc .note svg.i { flex: none; margin-top: 3px; color: var(--accent); }
+        .apidoc .note.warn { border-left-color: var(--warn); }
+        .apidoc .note.danger { border-left-color: var(--danger); background: var(--danger-soft); }
+        .apidoc .note.danger svg.i { color: var(--danger); }
+        .apidoc .note code { background: var(--surface); }
     </style>
 </head>
 <body>
 
-    <header class="topbar">
-        <div class="brand">
-            <span class="mark"><i data-icon="bridge"></i></span>
-            <div>
-                <div class="brand-name">PBI AI Bridge</div>
-                <div class="brand-sub" id="brandSub">模型結構瀏覽</div>
+    <div class="app">
+        <aside class="rail">
+            <div class="brand">
+                <span class="mark"><i data-icon="bridge"></i></span>
+                <div>
+                    <div class="brand-name">PBI AI Bridge</div>
+                    <div class="brand-sub">控制台</div>
+                </div>
             </div>
-            <div class="viewswitch" role="tablist" aria-label="切換檢視">
-                <button class="vs active" type="button" role="tab" data-view="model"><i data-icon="table"></i>模型結構</button>
-                <button class="vs" type="button" role="tab" data-view="protection"><i data-icon="shield"></i>資料保護<span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>全開放</span></button>
+            <nav class="nav" aria-label="切換分頁">
+                <button class="vs" type="button" title="總覽" data-view="overview"><i data-icon="home"></i><span class="lbl">總覽</span></button>
+                <button class="vs" type="button" title="資料保護" data-view="protection"><i data-icon="shield"></i><span class="lbl">資料保護</span><span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>全開放</span></button>
+                <button class="vs" type="button" title="模型" data-view="model"><i data-icon="table"></i><span class="lbl">模型</span></button>
+                <button class="vs" type="button" title="客製" data-view="custom"><i data-icon="sliders"></i><span class="lbl">客製</span></button>
+            </nav>
+            <div class="rail-foot">
+                <div class="conn" id="connState"><span class="dot"></span><span id="connText">連線中…</span></div>
+                <a class="rail-link" href="#api" data-view="api" title="給開發者與 AI 代理看的 API 說明"><i data-icon="book"></i><span>API 文件</span></a>
+                <button id="themeBtn" class="rail-link" type="button" aria-label="切換深色／淺色"></button>
             </div>
-        </div>
-        <div class="toolbar">
-            <label class="field select-field" title="同時開多個 Power BI 時，選擇要看哪一個">
-                <i data-icon="window"></i>
-                <select id="instancePicker" aria-label="選擇 Power BI">
-                    <option value="">偵測中…</option>
-                </select>
-            </label>
-            <div class="viewswitch stylepick" id="stylePick" role="radiogroup" aria-label="報表風格" hidden
-                 title="AI 幫這份報表做頁面與視覺時用哪一套風格（每份報表各自記住）。照原報表＝沿用既有頁面的寫法；MOXA 模式＝照 MOXA 報表風格">
-                <button class="vs" type="button" role="radio" data-style="default">照原報表</button>
-                <button class="vs" type="button" role="radio" data-style="moxa">MOXA 模式</button>
-            </div>
-            <label class="field search-field">
-                <i data-icon="search"></i>
-                <input id="searchInput" type="search" placeholder="搜尋資料表、欄位或量值" autocomplete="off" aria-label="搜尋">
-                <kbd>/</kbd>
-            </label>
-            <button id="refreshBtn" class="btn btn-primary" type="button"><i data-icon="refresh"></i><span>重新掃描</span></button>
-            <a class="btn btn-ghost" href="API_Documentation.html" title="API 文件"><i data-icon="book"></i><span class="label">API 文件</span></a>
-            <button id="themeBtn" class="btn btn-icon" type="button" aria-label="切換深色／淺色"></button>
-        </div>
-    </header>
-
-    <div class="layout">
-        <aside class="sidebar">
-            <div class="sidebar-head"><span>資料表</span><span id="tableCount"></span></div>
-            <nav id="sidebar" class="table-list" aria-label="資料表"></nav>
         </aside>
-        <main id="mainContent" class="main"></main>
+        <div class="stage">
+            <header class="topbar">
+                <label class="field select-field" title="同時開多個 Power BI 時，選擇要看哪一個">
+                    <i data-icon="file"></i>
+                    <select id="instancePicker" aria-label="選擇 Power BI">
+                        <option value="">偵測中…</option>
+                    </select>
+                </label>
+                <label class="field search-field">
+                    <i data-icon="search"></i>
+                    <input id="searchInput" type="search" placeholder="搜尋資料表、欄位或量值" autocomplete="off" aria-label="搜尋">
+                    <kbd>/</kbd>
+                </label>
+                <button id="refreshBtn" class="btn btn-ghost" type="button"><i data-icon="refresh"></i><span>重新掃描</span></button>
+            </header>
+            <div class="layout">
+                <aside class="sidebar">
+                    <div class="sidebar-head"><span>資料表</span><span id="tableCount"></span></div>
+                    <nav id="sidebar" class="table-list" aria-label="資料表"></nav>
+                </aside>
+                <main id="mainContent" class="main"></main>
+            </div>
+        </div>
     </div>
 
     <div id="saveBar" class="savebar" hidden>
@@ -528,11 +559,581 @@
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
 
+    <!-- API 文件：靜態內容，切到「API 文件」分頁時由 renderApi() 放進主畫面。端點有沒有漏由 tools/Test-BridgeClient.ps1 核對 -->
+    <template id="apiDoc">
+            <div class="page-head" id="start">
+                <div>
+                    <h1>API 文件</h1>
+                    <p>AI 代理與 PowerShell 透過這些端點讀寫執行中的 Power BI Desktop 模型。平常用 <code>tools/PBI-Bridge.ps1</code> 的指令就夠，這一頁給要直接呼叫端點的人看。</p>
+                </div>
+            </div>
+            <div class="facts">
+                <span class="fact"><i data-icon="list"></i>45 個 API 端點</span>
+                <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
+                <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
+                <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
+            </div>
+            <nav class="api-toc" aria-label="目錄">
+                <button type="button" data-jump="p1"><span class="n">壹</span>讀取與診斷</button>
+                <button type="button" data-jump="p2"><span class="n">貳</span>查詢引擎</button>
+                <button type="button" data-jump="p3"><span class="n">參</span>安全網</button>
+                <button type="button" data-jump="p4"><span class="n">肆</span>讓變更生效</button>
+                <button type="button" data-jump="p5"><span class="n">伍</span>量值與資料行</button>
+                <button type="button" data-jump="p6"><span class="n">陸</span>表格與改名</button>
+                <button type="button" data-jump="p7"><span class="n">柒</span>關聯線</button>
+                <button type="button" data-jump="p8"><span class="n">捌</span>進階建模</button>
+                <button type="button" data-jump="p9"><span class="n">玖</span>批次</button>
+                <button type="button" data-jump="p10"><span class="n">拾</span>資料保護</button>
+                <button type="button" data-jump="p11"><span class="n">拾壹</span>報表風格</button>
+                <button type="button" data-jump="p12"><span class="n">拾貳</span>設定</button>
+            </nav>
+
+            <div class="callout">
+                <h2><i data-icon="window"></i>這是通用工具：先選定要操作哪一個 Power BI</h2>
+                <p>一台機器可以同時開好幾個 Power BI Desktop，每一個都有自己的 <code>msmdsrv</code> 子行程與連接埠。
+                   本服務<strong>不綁定</strong>任何特定檔案 —— 所有路徑都在每次請求時從執行中的行程即時推導
+                   （<code>msmdsrv.ParentProcessId</code> → <code>PBIDesktop</code> → 命令列 → 開啟的檔案）。</p>
+                <p>請求用 <code>X-PBI-Target</code> 標頭指定目標，值可以是 <strong>Port 數字</strong>或<strong>檔名／路徑片段</strong>：</p>
+                <ul>
+                    <li><strong>只有一個實例</strong> → 可以不帶，自動採用</li>
+                    <li><strong>多個實例卻沒指定</strong> → 一律回 <strong>400</strong> 並列出清單，<u>連讀取也拒絕</u>。猜錯的代價是改到別的模型，所以寧可回錯誤也不預設挑一個</li>
+                    <li>片段同時符合多個 → 回 400，要求改用 Port 精確指定</li>
+                </ul>
+                <p>HTTP 標頭只能放 ASCII，中文檔名不能直接當標頭值 —— <code>Use-PbiInstance</code> 內部一律換算成 Port 再送出，
+                   並記住完整路徑，PBI 關掉重開（Port 會變）時自動重新解析。</p>
+                <p>回應的欄位名稱一律是 <strong>camelCase</strong>（<code>rows</code>、<code>truncated</code>、<code>elapsedMs</code>…）；請求的參數名稱不分大小寫。</p>
+            </div>
+
+            <div class="callout">
+                <h2><i data-icon="alert"></i>開始之前，兩件必須知道的事</h2>
+                <p><strong>1. 寫入只進記憶體，不會自動存檔。</strong>
+                   TOM 的 <code>SaveChanges()</code> 只改 Power BI Desktop 記憶體中的模型。要落到 <code>.pbix</code>／<code>.pbip</code>
+                   必須呼叫 <code>/api/save</code>。<code>fileChanged</code> 只代表「有檔案被寫了」；PBIP 請帶 <code>Expect</code>，
+                   確認 <code>expectFound</code> 為 <code>true</code> 才算剛寫的內容真的進了磁碟。</p>
+                <p><strong>2. 結構性變更後必須重算，否則查不到資料。</strong>
+                   只寫量值不用重算；但建立計算表、關聯線、計算項目之後，不跑 <code>/api/refresh</code>
+                   查詢就會回「需要重新計算，因此未包含任何資料」。</p>
+                <div class="table-wrap">
+                    <table class="simple">
+                        <tr><th>做了什麼</th><th>要跑什麼</th><th>耗時</th></tr>
+                        <tr><td>建立計算表／計算項目</td><td><code>refresh</code>（指定該表）</td><td>秒級</td></tr>
+                        <tr><td>建立或修改關聯線／計算資料行</td><td><code>refresh</code> + <code>RefreshType: "calculate"</code></td><td>秒級</td></tr>
+                        <tr><td>M 腳本（使用者在 Power Query 編輯器「關閉並套用」）</td><td>不用 —— Power BI 會自己重整</td><td>—</td></tr>
+                        <tr><td>M 腳本（用 <code>/api/update-m</code> 寫入，Desktop 沒有出現套用提示）</td><td><code>refresh</code>（指定該表，<code>full</code>）</td><td>看資料源</td></tr>
+                        <tr><td>M 多輸出了新欄位</td><td>先 <code>add-column</code>（給 <code>SourceColumn</code>），再 <code>refresh</code> 該表</td><td>看資料源</td></tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ================= 第壹部 ================= -->
+            <section class="part" id="p1">
+                <div class="part-head"><h2><span class="n">壹</span>讀取與診斷</h2><span class="sub">GET · 唯讀，隨時可呼叫</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span><span class="tag">給人用</span></div>
+                        <h3>/</h3>
+                        <h4>網頁儀表板</h4>
+                        <p>四個分頁：「總覽」看現況；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「客製」列出可以改的設定。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
+                        <span class="note"><i data-icon="key"></i><span>金鑰由服務在第一次啟動時產生，存在這台電腦的 <code>%LOCALAPPDATA%\PBI_AI_Bridge\api-key.txt</code> —— 不在工具資料夾裡，也不會印在主控台。<code>tools\PBI-Bridge.ps1</code> 會自己讀；自己寫用戶端時從那個檔案取值，放進 <code>X-API-Key</code> 標頭。</span></span>
+                        <span class="note warn"><i data-icon="shield"></i><span>所有請求只接受 Host 為 <code>localhost</code>／<code>127.0.0.1</code>（擋 DNS rebinding），CORS 也不允許 <code>null</code> 來源 —— 其他網站拿不到這個頁面裡的金鑰。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span></div>
+                        <h3>/ping</h3>
+                        <h4>健康檢查</h4>
+                        <p>回傳 <code>pong</code> 代表服務就緒。API 之中唯一不需要 <span class="hl">X-API-Key</span> 的端點。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/schema</h3>
+                        <h4>全域結構掃描</h4>
+                        <p>所有資料表、欄位（含資料類型、DisplayFolder、SortByColumn）、DAX 量值原始碼、計算項目，以及 Power Query M 腳本。</p>
+                        <span class="note warn"><i data-icon="shield"></i><span>M 腳本含連線字串與伺服器位址，非必要不要整包倒進 AI 的對話。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/relationships</h3>
+                        <h4>關聯模型透視</h4>
+                        <p>所有關聯線的來源／目標欄位、基數、跨篩選方向、是否啟用。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span><span class="tag">切換檔案的第一站</span></div>
+                        <h3>/api/instances</h3>
+                        <h4>列出所有執行中的 Power BI</h4>
+                        <p>每個實例回傳 <code>port</code>、<code>pbiPid</code>、<code>msmdsrvPid</code>、<code>filePath</code>、<code>fileName</code>、<code>windowTitle</code>、<code>kind</code>（PBIX／PBIP／Unknown）。</p>
+                        <span class="note"><i data-icon="info"></i><span>檔案路徑只能從 Power BI 的啟動參數得知。先開 Power BI 再從裡面選檔案時拿不到路徑：<code>kind</code> 是 <code>Unknown</code>、<code>filePath</code> 是空的，<code>fileName</code> 改用視窗標題。這時讀寫模型與資料保護照常，但 <code>/api/save</code>、<code>/api/validate-report</code> 不能用，快照資料夾以 Port 命名（重開就找不回來）。用雙擊檔案的方式開啟就沒有這些限制。</span></span>
+                        <p>這是唯一<span class="hl">不需要指定目標</span>的實例相關端點 —— 你得先看到清單才能選。</p>
+                        <span class="code">PowerShell：Get-PbiInstances / Use-PbiInstance &lt;片段或 Port&gt;</span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/pbi-info</h3>
+                        <h4>你到底在改哪個檔案</h4>
+                        <p>回報<span class="hl">目前這次請求解析到的目標實例</span>：檔案路徑、格式、Port、行程 ID。</p>
+                        <p>同一台機器常有多份同名 .pbip／.pbix（例如桌面一份、專案資料夾一份）—— 動手前先確認，改錯檔案比改錯公式難救。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/validate</h3>
+                        <h4>模型健檢</h4>
+                        <p>引擎回報的壞掉公式、雙向／多對多關聯、停用關聯、跨表重複的量值名稱、沒有格式字串的量值、孤島表、自動日期表數量、疑似沒人用的欄位、用了彙總函式的計算資料行。</p>
+                        <span class="note"><i data-icon="info"></i><span>只有 <code>brokenObjects</code> 是「確定壞掉」（引擎回報），其餘皆為建議。<code>possiblyUnusedColumns</code> 只比對 DAX 文字，未涵蓋報表視覺，刪除前務必人工確認。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/validate-report</h3>
+                        <h4>報表健檢（僅 PBIP）</h4>
+                        <p>檢查報表資料夾裡的檔案：JSON 能否解析、引用的欄位與量值在模型裡存不存在、頁面清單是否對得上、視覺是否<span class="hl">超出頁面或互相重疊</span>、互動設定與格式設定有沒有指向不存在的對象。直接改過 <code>visual.json</code> 之後先跑一次；重新載入的指令會自己先跑。<code>Layout</code> 是每個視覺的位置與大小，確認排版讀它就好，不用截圖。</p>
+                        <span class="note"><i data-icon="info"></i><span><code>Errors</code> 會讓視覺壞掉或空白；<code>Warnings</code> 是值得看一眼的版面與設定問題。只回傳結構（頁面、視覺類型與標題、欄位名稱、座標），<strong>不回傳篩選條件裡的值</strong>。文字有沒有被擠壓、配色好不好看查不到 —— 那要看畫面。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/desktop-state</h3>
+                        <h4>Power BI Desktop 的狀態</h4>
+                        <p>開的是哪個檔、<span class="hl">有沒有未存檔的變更</span>。走微軟的 Desktop Bridge（Power BI Desktop 內建的本機具名管道），不需要另外安裝東西。</p>
+                        <span class="note"><i data-icon="info"></i><span><code>available</code> 是 <code>false</code> 代表連不上：版本太舊、選項被關掉，或公司用原則停用。這時重新載入與截圖要退回請使用者動手。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/desktop-reload</h3>
+                        <h4>從磁碟重新載入（僅 PBIP）</h4>
+                        <p>改完報表檔之後讓 Power BI 重新載入，取代請使用者按「接受變更」。<code>ReloadModel</code> 預設是 <code>false</code>，只載入報表、模型不動。</p>
+                        <span class="note"><i data-icon="info"></i><span>Power BI 裡有未存檔的變更，或經由這個服務寫進模型的變更還沒確認存檔時，回 <code>409</code>，不會送出重新載入：重新載入會用磁碟上的內容蓋掉記憶體裡的。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/desktop-screenshot</h3>
+                        <h4>擷取報表頁面（僅 PBIP）</h4>
+                        <p><code>Page</code> 是頁面的顯示名稱或 ID。<code>Visual</code>（視覺的資料夾名稱）或 <code>Region</code>（x、y、寬、高）可以只截一塊。哪一頁都可以截：目前顯示的那一頁不到 1 秒（只有螢幕上看得到的部分），其他頁約 3 秒。截的時候 Power BI 的視窗會被放到最上面一下再放回去。報表檔改過時先回 <code>NeedsCheck</code>，跑過報表健檢再帶 <code>Checked</code> 重送。圖存在暫存資料夾，回傳檔案路徑；<code>Blank</code> 是 true 代表圖幾乎是空白（那一塊不在螢幕上），<code>Settled</code> 是 false 代表畫面還在變，<code>Single</code> 是 true 代表不是目前顯示的頁、只截了一張。</p>
+                        <span class="note"><i data-icon="info"></i><span>截圖會把畫面上的值原樣交給 AI，所以先過資料保護：報表檔改過時服務先重新載入，再讀那一頁用到的欄位（含篩選條件；截哪一塊都檢查整頁）。<span class="hl">直接放上去的欄位都是「開放」、量值與計算資料行只是計數或彙總，才直接截</span>；會顯示受限欄位的內容就回 <code>403</code>，帶 <code>AskUser</code> 才會跳確認視窗由使用者決定。每一次都寫進稽核紀錄。交出圖之前會等畫面畫完（連續三張完全相同）；等了 30 秒還在變時 <code>Settled</code> 是 <code>false</code>。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/model-props</h3>
+                        <h4>模型層級屬性</h4>
+                        <p>模型名稱、<code>DiscourageImplicitMeasures</code>、相容性層級、計算群組數量。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/roles</h3>
+                        <h4>RLS 角色清單</h4>
+                        <p>所有資料列層級安全性角色、權限等級，以及每個角色的資料表篩選規則。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/expressions</h3>
+                        <h4>Power Query 共用運算式</h4>
+                        <p>模型層級的 M 參數與共用函式（不屬於任何單一資料表的那些）。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/snapshots</h3>
+                        <h4>快照清單</h4>
+                        <p>只列出<span class="hl">目標實例自己的</span>快照，最新的排最前面。</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第貳部 ================= -->
+            <section class="part" id="p2">
+                <div class="part-head"><h2><span class="n">貳</span>查詢引擎</h2><span class="sub">POST · 唯讀，寫完量值用來驗算</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/query</h3>
+                        <h4>唯讀 DAX 查詢</h4>
+                        <p>查詢<span class="hl">必須以 EVALUATE 或 DEFINE 開頭</span>（唯讀防護，擋掉會變更模型的 XMLA 命令）。回傳欄位清單、列數、是否截斷，以及 <code>elapsedMs</code>。</p>
+                        <p>回傳列數由伺服器封頂：逐列明細 <strong>50</strong> 列、彙總結果 <strong>300</strong> 列，<code>MaxRows</code> 只能調低。
+                           <code>truncated: true</code> 代表還有資料沒帶回來，要總數請用 <code>COUNTROWS</code>。</p>
+                        <p>DAX 語法錯誤回 <strong>400</strong>，body 含引擎的訊息與錯誤位置，可直接據此修正公式。查詢碰到受限欄位時，訊息裡引用的資料內容會換成 <code>‹已遮蔽›</code>。</p>
+                        <span class="code">{ "Query": "EVALUATE ...", "MaxRows": 50,
+  "TimeoutSeconds": 60, "AskUser": false }</span>
+                        <span class="note warn"><i data-icon="shield"></i><span><strong>資料保護（伺服器端強制）</strong>：每個欄位有一個等級（見<a href="#p10">第拾部</a>）。<strong>只能計數</strong>的欄位只准出現在計數類函式內（<code>DISTINCTCOUNT</code>／<code>COUNTROWS</code>…）；<strong>只能彙總</strong>的欄位必須包在聚合函式內，或寫在篩選條件裡；<strong>換成代號</strong>的欄位可以當分組鍵，回傳的值是穩定代號 <code>ID_3FA2B81C07</code>（回應的 <code>pseudonymized</code> 會列出是哪些欄位）。量值、計算資料行、計算表與計算群組的定義會展開一起檢查。違者回 <strong>403</strong>。</span></span>
+                        <span class="note"><i data-icon="info"></i><span><code>AskUser: true</code>：這句查詢被擋下時，在使用者的螢幕跳確認視窗，由他決定要不要放行這一次（最多 <code>MaxRows</code> 列，沒給就是逐列明細的上限，封頂 1000）。放行後的回應 <code>approvedByUser</code> 為 <code>true</code>、內容沒有經過遮蔽（每格最多 200 個字，超過會截斷）。沒被擋的查詢不會跳視窗。</span></span>
+                        <span class="note"><i data-icon="info"></i><span>被擋下的 <strong>403</strong> 回應有 <code>reason</code>（為什麼）、<code>hint</code>（怎麼改寫）、<code>verdict</code>（判定代碼）與 <code>canAskUser</code>。<code>canAskUser: false</code> 的情況不會跳視窗：寫法本身被禁（<code>BLOCKED-FUNC</code>）、模型定義讀不完整（<code>BLOCKED-LOAD</code>／<code>BLOCKED-INCOMPLETE</code>）、保護設定檔讀不出來（<code>BLOCKED-SETTINGS</code>），或查詢碰到超過 12 個受限欄位、去掉註解後超過 700 個字（視窗列不完）。使用者同意的是視窗裡那一句連同當時的量值定義 —— 按「是」之後定義有變會回 <code>BLOCKED-CHANGED</code>。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/dmv</h3>
+                        <h4>系統檢視查詢</h4>
+                        <p>執行 <code>$SYSTEM</code> DMV，用於查中繼資料、儲存統計與記憶體佔用。這些檢視只含中繼資料與統計，<span class="hl">不會回傳事實資料列</span>。</p>
+                        <p>格式必須是<strong>單一來源</strong>的 <code>SELECT &lt;欄位或 *&gt; FROM $SYSTEM.&lt;檢視&gt; [WHERE … | ORDER BY …]</code>：開頭的註解、第二個 <code>$SYSTEM</code> 或第二個 <code>FROM</code>（子查詢、JOIN）都會被拒絕。</p>
+                        <span class="code">SELECT DIMENSION_NAME, COLUMN_ID, USED_SIZE
+FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
+                        <span class="note warn"><i data-icon="shield"></i><span>資料保護啟用時是<strong>白名單制</strong>：只開放模型的中繼資料與儲存統計（<code>TMSCHEMA_TABLES</code>／<code>COLUMNS</code>／<code>MEASURES</code>／<code>RELATIONSHIPS</code>…、<code>DISCOVER_STORAGE_*</code>、<code>DISCOVER_OBJECT_MEMORY_USAGE</code>）。其他檢視回 <strong>403</strong> —— 有些會回傳欄位的每一個相異值（<code>MDSCHEMA_MEMBERS</code>）、M 腳本（<code>TMSCHEMA_PARTITIONS</code>）或別的連線跑過的查詢文字。回應的 <code>allowed</code> 會列出可以查的。相依性檢視（<code>DISCOVER_CALC_DEPENDENCY</code>）不在名單內，要查量值之間的引用請讀 <code>/api/schema</code> 的定義。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第參部 ================= -->
+            <section class="part" id="p3">
+                <div class="part-head"><h2><span class="n">參</span>安全網</h2><span class="sub">破壞性操作前先做這個</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/snapshot</h3>
+                        <h4>模型快照</h4>
+                        <p>把整個模型定義序列化成 TMSL JSON 存檔，附時間戳與自訂標籤。刪除、改名之前都該先跑一次。</p>
+                        <p><strong>每個模型有自己的資料夾</strong>：<code>snapshots/&lt;檔名&gt;_&lt;路徑雜湊&gt;/</code>。
+                           路徑雜湊是必要的 —— 桌面的 <code>X.pbix</code> 和專案裡的 <code>X.pbip</code> 檔名相同但是<span class="hl">完全不同的模型</span>，混在一起會互相污染。</p>
+                        <span class="code">{ "Label": "before-refactor" }</span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">會刪東西</span></div>
+                        <h3>/api/restore</h3>
+                        <h4>從快照還原</h4>
+                        <p>還原量值、資料行的公式與屬性、關聯線、M 腳本、共用運算式，改過的名稱會改回來。沒有還原的逐項列在 <code>Uncovered.Items</code>。支援 <code>DryRun</code> 先看差異清單。</p>
+                        <span class="note danger"><i data-icon="alert"></i><span><strong>還原不是合併，是回到當時的狀態</strong> —— 快照中不存在的量值與關聯<u>會被刪掉</u>。另外它<u>不會刪除表格與角色</u>，也不改模型層級屬性；沒被涵蓋的項目會列在回應的 <code>uncovered</code> 裡，別忽略。</span></span>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>預設範圍包含 M 腳本</strong>。還原 M 和直接寫 M 一樣：資料保護啟用時會先跳<a href="#p10">確認視窗</a>，寫入後還要讓它生效並確認留下的版本（見<a href="#p8">第捌部</a>）—— 只想還原量值請明確給 <code>Scope: ["measures"]</code>。</span></span>
+                        <span class="note"><i data-icon="shield"></i><span>只在<strong>目標模型自己的</strong>快照資料夾裡找檔案，路徑分隔字元一律拒絕 —— 結構上就不可能把 A 模型的快照還原到 B 模型。</span></span>
+                        <span class="code">{ "File": "20260805_121110__before.json",
+  "DryRun": true, "Scope": ["measures"] }</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第肆部 ================= -->
+            <section class="part" id="p4">
+                <div class="part-head"><h2><span class="n">肆</span>讓變更生效</h2><span class="sub">不跑這兩個，改了等於沒改</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/refresh</h3>
+                        <h4>重新整理資料</h4>
+                        <p>不指定 <code>TableName</code> 就是整個模型。<code>RefreshType</code> 可用
+                           <code>full</code>／<code>calculate</code>／<code>dataOnly</code>／<code>automatic</code>／<code>add</code>／<code>clearValues</code>／<code>defragment</code>。沒寫就是 <code>full</code>；寫了卻不在這份清單裡的回 400，不會自己改成完整重新整理。</p>
+                        <p><code>calculate</code> 只重算 DAX、不重抓資料源，很便宜 —— 結構性變更後直接跑一次就好。</p>
+                        <span class="code">{ "TableName": "銷售", "RefreshType": "calculate" }</span>
+                        <span class="note"><i data-icon="info"></i><span><strong>跑完才回應</strong>：<code>message</code> 是「已完成」，<code>elapsedMs</code> 是實際耗時 —— 收到回應就可以直接驗算。失敗會是錯誤回應。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/save</h3>
+                        <h4>模擬 Ctrl+S 存檔並驗證</h4>
+                        <p>把<span class="hl">目標那一個</span> PBI Desktop 帶到前景送出 Ctrl+S，然後輪詢到檔案寫完為止（<code>WaitSeconds</code> 是上限，預設 30；寫完就提早回應）。</p>
+                        <p>驗證範圍只有該實例自己的檔案：<code>.pbix</code> 看那一個檔；<code>.pbip</code> 看它的 <code>.Report</code> 與 <code>.SemanticModel</code> 兩個資料夾（照 <code>.pbip</code> 與 <code>definition.pbir</code> 裡的指標找）。旁邊不相干的檔案被寫入不會被當成存檔成功。</p>
+                        <span class="code">{ "WaitSeconds": 30, "Expect": ["銷售總額"] }
+{ "VerifyOnly": true, "Expect": ["銷售總額"] }   // 不送按鍵，只看磁碟</span>
+                        <p>回應：<code>fileChanged</code>（有沒有檔案被寫）、<code>changedFiles</code>（哪些檔）、<code>expectFound</code>（<code>Expect</code> 指定的文字在不在磁碟上，僅 PBIP）。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span><code>fileChanged = true</code> <strong>不是</strong>「存到了」的證據 —— 遇過檔案有寫、但剛改的內容不在裡面。PBIP 請帶 <code>Expect</code> 看 <code>expectFound</code>。沒存到時<strong>最多重試一次</strong>，不要連續重送（跨行程送按鍵連按會被防毒視為可疑）；要確認就用 <code>VerifyOnly</code>。會短暫搶走鍵盤焦點 —— 這是 SendKeys 的固有限制。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第伍部 ================= -->
+            <section class="part" id="p5">
+                <div class="part-head"><h2><span class="n">伍</span>量值與資料行</h2><span class="sub">POST · 會改動模型</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-measure</h3>
+                        <h4>新增或覆寫量值</h4>
+                        <p>同名者直接覆蓋。可設定 DAX 公式、格式字串、說明、<span class="hl">DisplayFolder</span> 與 IsHidden。未指定的屬性維持原值。</p>
+                        <span class="code">{ "TableName": "量值", "MeasureName": "銷售總額",
+  "Expression": "SUM(f[Amount])", "FormatString": "#,0",
+  "DisplayFolder": "核心指標" }</span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-measure</h3>
+                        <h4>刪除量值</h4>
+                        <p>刪除指定量值。<strong>無法復原</strong> —— 執行前先建快照。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/move-measure</h3>
+                        <h4>量值搬家</h4>
+                        <p>把量值從 A 表搬到 B 表，公式與所有屬性一併帶走。若目標表不存在，會<span class="hl">自動建立一張量值專用空殼表</span>。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/add-column</h3>
+                        <h4>新增資料行</h4>
+                        <p>給 <code>Expression</code>：用 DAX 新增<span class="hl">計算資料行</span>，同名計算資料行會被覆寫。給 <code>SourceColumn</code>：新增對應 M 輸出欄位的<span class="hl">來源資料行</span> —— 用 <code>/api/update-m</code> 讓查詢多輸出一欄時，模型不會自己長出那個資料行。兩者擇一。<code>DataType</code> 可用 text／int／decimal／currency／bool／date。</p>
+                        <span class="code">{ "TableName": "訂單", "ColumnName": "region",
+  "SourceColumn": "region", "DataType": "text" }</span>
+                        <span class="note"><i data-icon="info"></i><span>計算資料行新增後需要 <code>refresh</code>（calculate）才會有值；來源資料行要對該表 <code>refresh</code>（full）。</span></span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-column</h3>
+                        <h4>刪除資料行</h4>
+                        <p>仍被關聯線使用時<span class="hl">會被擋下</span>，需先刪關聯。</p>
+                        <span class="note"><i data-icon="info"></i><span>若刪的是來源資料行（非計算），下次重新整理時可能會依 M 腳本重新出現。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/set-column-props</h3>
+                        <h4>資料行屬性</h4>
+                        <p>格式字串、DisplayFolder、隱藏、<span class="hl">SortByColumn</span>、SummarizeBy、資料類別、說明。只送出有指定的欄位，其餘維持原值。</p>
+                        <span class="note"><i data-icon="info"></i><span>只有計算資料行能改資料類型；來源資料行的類型由 Power Query 決定，要改請在 Power Query 編輯器調整。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第陸部 ================= -->
+            <section class="part" id="p6">
+                <div class="part-head"><h2><span class="n">陸</span>表格與改名</h2><span class="sub">POST · 結構性變更</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/create-table</h3>
+                        <h4>建立新表格</h4>
+                        <p><code>Kind: "calculated"</code> —— 用 DAX 建計算表，資料行由引擎自動推導。</p>
+                        <p><code>Kind: "m"</code> —— 用 M 腳本建表，<strong>必須同時指定 Columns</strong>（引擎不會替 TOM 建立的 M 表推導結構）。</p>
+                        <p><code>Kind: "measureHolder"</code> —— 只放量值的空殼表。</p>
+                        <span class="code">{ "TableName": "指標", "Kind": "calculated",
+  "Expression": "DATATABLE(\"k\", STRING, {{\"a\"}})" }</span>
+                        <span class="note"><i data-icon="info"></i><span>建立後需要 <code>refresh</code> 該表，否則查詢會回「未包含任何資料」。</span></span>
+                        <span class="note warn"><i data-icon="alert"></i><span><code>Kind: "m"</code> 同樣是用 API 寫 M：資料保護啟用時會先跳<a href="#p10">確認視窗</a>；寫入後 Desktop 可能出現待套用提示、也可能沒有（見<a href="#p8">第捌部</a>），生效後要確認留下的是預期的版本。</span></span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-table</h3>
+                        <h4>刪除表格</h4>
+                        <p>連同表上的所有量值一併刪除。仍有關聯線指向它時<span class="hl">會被擋下</span>並列出是哪幾條。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/rename</h3>
+                        <h4>改名 + 同步改寫 DAX 引用</h4>
+                        <p>支援 <code>measure</code>／<code>column</code>／<code>table</code>。TOM 本身<strong>不會</strong>更新引用，這個端點會掃過全模型的量值、計算資料行、計算表、計算項目與 RLS 篩選式，把引用一起改掉。</p>
+                        <p>回傳完整的 <code>rewrites</code> 清單（每一筆的 before／after）。</p>
+                        <span class="note"><i data-icon="shield"></i><span>改資料表或資料行的名稱時，受限欄位會<strong>維持原本的等級</strong>：通用規則是看欄名的，改名之後樣式對不上的欄位，服務會自動補一筆逐欄設定（補了幾筆印在主控台）。</span></span>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>一律先用 <code>DryRun: true</code></strong> 檢視改寫清單，確認沒有誤改再實際執行。</span></span>
+                        <span class="code">{ "ObjectType": "measure", "TableName": "量值",
+  "OldName": "銷售額", "NewName": "銷售總額", "DryRun": true }</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第柒部 ================= -->
+            <section class="part" id="p7">
+                <div class="part-head"><h2><span class="n">柒</span>關聯線</h2><span class="sub">POST · 建模的另一半工作</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-relationship</h3>
+                        <h4>建立或更新關聯</h4>
+                        <p>依來源／目標的表與欄位比對，存在就更新、不存在就新建。可設定基數（<code>one</code>／<code>many</code>）、跨篩選方向（<code>single</code>／<code>both</code>／<code>auto</code>）、是否啟用。</p>
+                        <span class="code">{ "FromTable": "銷售", "FromColumn": "DateKey",
+  "ToTable": "日期", "ToColumn": "DateKey",
+  "FromCardinality": "many", "ToCardinality": "one",
+  "CrossFilterDirection": "single" }</span>
+                        <span class="note"><i data-icon="info"></i><span>建立後需要 <code>refresh</code> + <code>calculate</code> 才能用於查詢。</span></span>
+                    </div>
+                    <div class="api-card destructive">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>
+                        <h3>/api/delete-relationship</h3>
+                        <h4>刪除關聯</h4>
+                        <p>以來源／目標的表與欄位四元組指定要刪的關聯線。</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第捌部 ================= -->
+            <section class="part" id="p8">
+                <div class="part-head"><h2><span class="n">捌</span>進階建模</h2><span class="sub">Power Query · 計算群組 · RLS</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/update-m</h3>
+                        <h4>覆寫資料表的 M 腳本</h4>
+                        <p>讀 M 請用 <code>GET /api/schema</code> 的 <code>MQuery</code> 欄位（PowerShell：<code>Get-PbiMQuery</code> / <code>Set-PbiMQuery</code>）。</p>
+                        <span class="note warn"><i data-icon="shield"></i><span>資料保護啟用時，這個請求會先在使用者的螢幕跳<a href="#p10">確認視窗</a>，他按「是」才執行。</span></span>
+                        <span class="code">{ "TableName": "訂單", "Expression": "let ... in ..." }</span>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>只改模型那一份，而且寫入本身不會重抓資料：</strong>Power BI Desktop 的 Power Query 文件與 TOM 模型是<u>兩份獨立的東西</u>。寫入後 Desktop 的反應有兩種，兩種都遇過 —— 顯示「查詢中有暫止的變更尚未套用」（<strong>由使用者按「套用」</strong>），或完全沒有提示（對該表跑 <code>/api/refresh</code>，新的 M 才會套用到資料上）。兩份內容不同時，套用有可能以 Desktop 那份為準，所以生效後務必確認留下的是這次寫入的版本。<br>
+                        <strong>另一條路：</strong>把完整的 <code>let...in</code> 交給使用者，請他在 Power Query 編輯器的進階編輯器貼上，再「關閉並套用」。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-expression<br>/api/delete-expression</h3>
+                        <h4>M 參數與共用函式</h4>
+                        <p>建立、更新或刪除模型層級的 Power Query 共用運算式。</p>
+                        <span class="note warn"><i data-icon="shield"></i><span>資料保護啟用時，<code>upsert-expression</code> 會先跳<a href="#p10">確認視窗</a>。寫完之後要對<strong>用到它的資料表</strong>重新整理才會生效。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-calc-group</h3>
+                        <h4>計算群組</h4>
+                        <p>時間智慧的殺手鐧：一組計算項目就能讓<span class="hl">所有量值</span>支援 YTD／MTD／YoY，不必為每個量值手寫衍生版本。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span><strong>前提：模型的 <code>DiscourageImplicitMeasures</code> 必須為 true（引擎強制）。</strong>開啟後使用者<u>無法再把數值欄位直接拖進視覺自動彙總</u>，一律得改用量值。這是模型層級的行為改變，務必先取得同意。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-calc-item<br>/api/delete-calc-item</h3>
+                        <h4>計算項目</h4>
+                        <p>用 <code>SELECTEDMEASURE()</code> 代表被套用的量值。可指定排序 <code>Ordinal</code> 與格式字串運算式。</p>
+                        <span class="code">{ "TableName": "時間智慧", "ItemName": "YTD",
+  "Expression": "CALCULATE(SELECTEDMEASURE(), DATESYTD('日期'[Date]))" }</span>
+                        <span class="note"><i data-icon="info"></i><span>新增項目後需要 <code>refresh</code> 該計算群組表，項目才會真的作用在量值上。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/upsert-role<br>/api/delete-role</h3>
+                        <h4>資料列層級安全性</h4>
+                        <p>建立或更新 RLS 角色與其資料表篩選規則。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span><code>TablePermissions</code> 是<strong>整組取代</strong>：送什麼就是最終狀態，未列出的舊規則會被清掉。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/set-model-props</h3>
+                        <h4>模型層級屬性</h4>
+                        <p>設定 <code>DiscourageImplicitMeasures</code> 與模型說明。</p>
+                        <span class="note"><i data-icon="info"></i><span>要把 <code>DiscourageImplicitMeasures</code> 改回 false，必須先刪掉模型中所有計算群組。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第玖部 ================= -->
+            <section class="part" id="p9">
+                <div class="part-head"><h2><span class="n">玖</span>批次</h2><span class="sub">效能與交易語意</span></div>
+                <div class="api-grid">
+                    <div class="api-card wide">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/batch</h3>
+                        <h4>一次連線、一次 SaveChanges</h4>
+                        <p>寫 20 個量值 = 20 次 HTTP + 20 次 <code>SaveChanges()</code> + 20 次模型重算。批次只重算一次。</p>
+                        <p>更關鍵的是<span class="hl">失敗語意</span>：預設 <code>StopOnError: true</code> 且最後才存檔 ——
+                           任一步失敗，<strong>整批變更全部丟棄，模型維持原狀</strong>。只有在後續操作依賴前面結果「已生效」時才需要
+                           <code>SavePerOp: true</code>（此時失敗不會回滾，回應會明確告訴你前幾個已經寫進去了）。</p>
+                        <p>單次上限 200 個操作。支援 <code>DryRun</code>。<code>Args</code> 的欄位和對應的單一端點相同，寫錯名稱會回 400 並列出可用的名稱，不會略過。</p>
+                        <span class="code">{ "Operations": [
+    { "Op": "upsert-measure", "Args": { "TableName": "量值", "MeasureName": "銷售總額",
+                                        "Expression": "SUM(f[Amount])", "FormatString": "#,0" } },
+    { "Op": "upsert-measure", "Args": { "TableName": "量值", "MeasureName": "訂單數",
+                                        "Expression": "COUNTROWS(f)" } }
+  ], "StopOnError": true }</span>
+                        <p style="margin-top:14px"><strong>可用的 Op：</strong>
+                           <code>upsert-measure</code>、<code>delete-measure</code>、<code>move-measure</code>、
+                           <code>add-column</code>、<code>delete-column</code>、<code>set-column-props</code>、
+                           <code>create-table</code>、<code>delete-table</code>、
+                           <code>rename</code>、<code>upsert-relationship</code>、<code>delete-relationship</code>、
+                           <code>upsert-calc-group</code>、<code>upsert-calc-item</code>、<code>delete-calc-item</code>、
+                           <code>upsert-role</code>、<code>delete-role</code>、<code>upsert-expression</code>、
+                           <code>delete-expression</code>、<code>set-model-props</code>、<code>update-m</code></p>
+                        <span class="note"><i data-icon="info"></i><span><code>update-m</code> 也可以放進批次。批次裡有任何會動到 Power Query 的操作時，資料保護啟用下會先跳一次<a href="#p10">確認視窗</a>（列出全部，一次最多 8 項）；寫完一樣要讓它生效並確認留下的版本（見<a href="#p8">第捌部</a>）。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= 第拾部 ================= -->
+            <section class="part" id="p10">
+                <div class="part-head"><h2><span class="n">拾</span>資料保護</h2><span class="sub">每個欄位的內容 AI 能看到多少 · 由使用者決定</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/protection</h3>
+                        <h4>每個欄位的保護等級</h4>
+                        <p>逐表、逐欄回傳 <code>level</code>（<code>open</code> 開放／<code>pseudonym</code> 換成代號／<code>countOnly</code> 只能計數／<code>aggregateOnly</code> 只能彙總）、
+                           <code>source</code>（<code>explicit</code> 使用者逐欄設定／<code>pattern</code> 通用規則／<code>default</code> 預設開放）與符合的樣式 <code>rule</code>。
+                           另有 <code>enabled</code>、<code>configured</code>（存過至少一筆逐欄設定）、<code>savedAt</code>、<code>limits</code>（列數上限）、<code>summary</code>、
+                           <code>pathKnown</code>（服務知不知道檔案路徑）、<code>canSave</code>（認不認得出這份模型、設定存不存得起來）、
+                           <code>inheritedFrom</code>（設定是靠內容認回來的時候，當初儲存它的檔案）、<code>stale</code>（對不到現有欄位的設定）。</p>
+                        <p><code>allOpen</code> 為 <code>true</code> 時，使用者在儀表板按過「一鍵關閉保護」：每一欄的 <code>level</code> 都是 <code>open</code>、<code>source</code> 是 <code>allOpen</code>，
+                           另有 <code>underlying</code>／<code>underlyingSource</code>／<code>underlyingRule</code>（恢復之後會回到的等級）與 <code>underlyingSummary</code>、<code>allOpenSince</code>。
+                           只影響欄位等級 —— 列數上限、<code>TOCSV</code>／<code>INFO.*</code> 的禁令、DMV 白名單照舊。</p>
+                        <p>等級是<span class="hl">結構資訊</span>，AI 可以放心讀 —— 先知道哪些欄位受限，才寫得出一次就過的查詢。</p>
+                        <span class="code">PowerShell：Get-PbiProtection [-Table 表] [-All] [-Raw]</span>
+                        <span class="note"><i data-icon="info"></i><span>等級怎麼決定：<strong>逐欄設定 ＞ 通用規則 ＞ 開放</strong>。通用規則是 <code>appsettings.json</code> 的 <code>DataProtection</code> 清單（欄名樣式，對每個模型都生效）。逐欄設定每個模型一份，存在 <code>%LOCALAPPDATA%\PBI_AI_Bridge\protection\</code>，只由服務讀寫。設定跟著<strong>模型</strong>走：先比完整路徑，對不上就靠資料行的固定代號（LineageTag）認 —— 檔案搬家、改名、另存新檔，或從 Power BI 裡面開啟（拿不到路徑）時設定都還在。靠內容認回來的設定只套用到認得出來的同一個資料行。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag">放寬要使用者確認</span></div>
+                        <h3>/api/protection</h3>
+                        <h4>變更欄位的保護等級</h4>
+                        <p><strong>收緊</strong>（開放 → 受限、任何等級 → 只能計數）立刻生效。只要有任何一欄<strong>變寬鬆</strong>，服務就在使用者的螢幕跳出 Windows 確認視窗、列出每一欄的變更，他按「是」才套用；否則<u>整批不套用</u>並回 <strong>403</strong>。一次最多放寬 12 欄（視窗要列得完）。</p>
+                        <span class="code">{ "Changes": [
+    { "Table": "客戶", "Column": "電話", "Level": "countOnly" },
+    { "Table": "客戶", "Column": "客戶名稱", "Level": "pseudonym" } ] }</span>
+                        <p style="margin-top:14px"><code>Level: "default"</code> 拿掉逐欄設定、回到通用規則；<code>{ "Reset": true }</code> 清除這個模型全部的逐欄設定（有任何一欄因此變寬鬆，或設定檔讀不出來時，會跳確認視窗；不受 12 欄的限制）。文字欄位不能設成 <code>aggregateOnly</code>。</p>
+                        <p>把一個本來就開放、也沒有逐欄設定的欄位設成 <code>open</code> 不會存任何東西（回「沒有需要變更的項目」）。等待確認的期間設定被別的請求改過時回 <strong>409</strong>、這一批不套用 —— 重新讀取後再送。</p>
+                        <span class="code">PowerShell：Set-PbiProtection -Table 客戶 -Column 電話, 地址 -Level countOnly</span>
+                        <span class="note warn"><i data-icon="shield"></i><span>人平常在儀表板的「資料保護」分頁用點的。儀表板會把一次儲存拆成兩次送：先送收緊、再送放寬 —— 錯過確認視窗時，收緊的部分已經生效。保護關閉中（<code>allOpen</code>）時逐欄變更回 <strong>409</strong>：先恢復保護再改；<code>Reset</code> 例外，它連全開放一起清掉。</span></span>
+                    </div>
+                    <div class="api-card wide">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag">儀表板專用</span><span class="tag">從 API 關閉要使用者確認</span></div>
+                        <h3>/api/protection/all-open/preview · /api/protection/all-open</h3>
+                        <h4>整個模型一鍵關閉（全開放）／恢復</h4>
+                        <p>給儀表板上的「一鍵關閉保護」與「恢復保護」用。<code>preview</code> 回會影響什麼：<code>totalColumns</code>、目前受限的 <code>restricted</code>（拆成通用規則 <code>byPattern</code>、逐欄設定 <code>explicit</code>）、前幾筆 <code>samples</code>。
+                           接著送 <code>{ "AllOpen": true, "Ticket": "…" }</code> 關閉、<code>{ "AllOpen": false }</code> 恢復。關閉後每一欄都是開放；逐欄設定留著不動，恢復時原樣回來。
+                           稽核記錄各寫一筆（<code>PROTECTION-ALLOPEN</code>／<code>PROTECTION-RESTORE</code>：幾欄、由誰決定、來源）。</p>
+                        <p><strong>關閉是放寬，所以仍然要使用者本人決定 —— 差別只在「怎麼決定」：</strong></p>
+                        <ul>
+                            <li><strong>在儀表板按的</strong>：不跳 Windows 確認視窗。服務認三件事：瀏覽器自己帶、頁面腳本改不了的同源標頭（<code>Sec-Fetch-Site</code>／<code>Origin</code>／<code>Referer</code>）；<code>preview</code> 發給儀表板的一次性 <code>ticket</code>（看過說明才有，綁著當時的設定，3 分鐘內有效、用一次就作廢）；
+                                以及人在不在儀表板前面（最前面的視窗標題是「資料保護 · PBI AI Bridge」、幾秒內有鍵盤或滑鼠動作）。三樣都成立才直接生效。</li>
+                            <li><strong>從 API 用戶端送的</strong>（PowerShell、AI），或上面任何一樣不成立：改走 Windows 確認視窗，和逐欄放寬一樣 —— 視窗會寫明這個請求不是從儀表板來的。沒獲得同意回 <strong>403</strong>（格式同下）。<code>preview</code> 對 API 用戶端照樣回數字，但 <code>fromDashboard</code> 是 <code>false</code>、沒有 <code>ticket</code>。</li>
+                            <li><strong>恢復是收緊</strong>：誰送都立刻生效。</li>
+                        </ul>
+                        <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：這條路是給使用者自己按的。<code>tools\PBI-Bridge.ps1</code> 刻意沒有包裝它，hook 也會攔下指令列上出現這個端點或 <code>Sec-Fetch-*</code> 標頭的指令。需要更多欄位時，向使用者說明要哪些、為什麼，由他在儀表板決定；看目前狀態用 <code>Get-PbiProtection</code>（<code>allOpen</code>）。</span></span>
+                    </div>
+                    <div class="api-card wide">
+                        <div class="badges"><span class="tag">確認視窗</span><span class="tag">AI 繞不過去</span></div>
+                        <h3>請使用者本人確認</h3>
+                        <h4>三種情況服務會自己跳出 Windows 確認視窗</h4>
+                        <div class="table-wrap">
+                            <table class="simple">
+                                <tr><th>情況</th><th>觸發的請求</th><th>視窗會列出</th></tr>
+                                <tr><td>放寬欄位等級</td><td><code>POST /api/protection</code>（有任何一欄變寬鬆 —— 包含 <code>Reset</code> 造成的；或設定檔讀不出來時的重設）</td><td>每一欄從什麼等級變成什麼等級</td></tr>
+                                <tr><td>關閉整個模型的保護</td><td><code>POST /api/protection/all-open</code>（<code>AllOpen: true</code>）—— 只有從 API 用戶端送的、或儀表板那一下服務認不出是人按的才跳；使用者在儀表板按的不跳</td><td>目前受限幾欄（通用規則／逐欄設定各幾欄）、前幾筆、這個請求來自哪裡</td></tr>
+                                <tr><td>放行一句被擋下的查詢</td><td><code>POST /api/query</code> 帶 <code>AskUser: true</code></td><td>被擋的原因、查詢提到的受限欄位、最多幾列、查詢內容</td></tr>
+                                <tr><td>經由 API 改寫 Power Query</td><td><code>update-m</code>、<code>upsert-expression</code>、<code>create-table</code>（<code>Kind: "m"</code>）、<code>add-column</code>（給 <code>SourceColumn</code>）、<code>restore</code>（範圍含 <code>mquery</code>／<code>expressions</code>）、含上述操作的 <code>batch</code></td><td>要改哪些表／共用查詢（一次最多 8 項）</td></tr>
+                            </table>
+                        </div>
+                        <p>為什麼需要：儀表板與 AI 用的是同一把金鑰，只靠金鑰的話 AI 可以自己放寬保護。視窗是服務行程自己畫的，內容由伺服器決定，按鈕只有坐在電腦前的人按得到。Power Query 也要確認，是因為 M 可以把受限欄位的內容搬進開放的欄位，而查詢掃描看不懂 M。</p>
+                        <p>預設按鈕是「否」；<strong>120 秒</strong>沒回答當成否；被拒絕之後 <strong>30 秒</strong>內不再詢問；同一時間只會有一個視窗。請求會等到使用者回答才回應。沒獲得同意時回 <strong>403</strong>：</p>
+                        <span class="code">{ "error": "⛔ …", "reason": "你在確認視窗選了「否」。…",
+  "answer": "No",            // No / Timeout / Busy / CoolingDown / Unavailable
+  "retryAfterSeconds": 30 }</span>
+                        <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：會跳視窗的動作，送出之前先在對話裡向使用者說明；被拒絕之後不要連續重送，也不要換個寫法再試。資料保護未啟用（<code>DataProtection:Enabled = false</code>）時，Power Query 的寫入不會跳視窗。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="part" id="p11">
+                <div class="part-head"><h2><span class="n">拾壹</span>報表風格</h2><span class="sub">照原報表，或照一份風格文件 · 每份報表各一個，由使用者在儀表板切換</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/report-style</h3>
+                        <h4>這份報表做頁面時照什麼，以及有哪些風格文件</h4>
+                        <p>回傳 <code>mode</code>：<code>default</code> 照原報表（沿用報表既有頁面的寫法，預設），或一份風格文件的 <code>id</code>。選了風格文件時另有 <code>style</code>：<code>guide</code> 是 AI 要先讀的檔案，<code>found</code> 是 <code>false</code> 代表那一份現在找不到（設定會留著）。
+                           <code>styles</code> 列出 <code>packsFolder</code> 裡所有的風格文件，<code>problems</code> 是不能用的資料夾與原因，每次請求現讀。另有 <code>file</code> 與可用的 <code>modes</code>。
+                           以完整路徑認報表（不知道路徑時用視窗標題），搬家或改名之後回到預設。</p>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/report-style</h3>
+                        <h4>切換報表風格</h4>
+                        <p>只影響 AI 之後怎麼做頁面，不會改動報表。設定存在 <code>%LOCALAPPDATA%\PBI_AI_Bridge\report-style.json</code>，不跟專案資料夾走。</p>
+                        <span class="code">{ "Mode": "neutral" }   // 風格文件的 id，或 "default"。找不到那一份時回 400，並列出可以用的</span>
+                        <span class="note"><i data-icon="info"></i><span>給 AI 代理：平常由使用者在儀表板切換；使用者明確要求時才用 <code>Set-PbiReportStyle</code> 改。做頁面之前看 <code>Get-PbiOverview</code> 的「報表風格」那一行。</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="part" id="p12">
+                <div class="part-head"><h2><span class="n">拾貳</span>設定</h2><span class="sub">服務目前生效的設定 · 唯讀</span></div>
+                <div class="api-grid">
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/settings</h3>
+                        <h4>目前生效的通用規則、筆數上限與檔案位置</h4>
+                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>，以及 <code>stylePacks</code>（風格文件的資料夾、清單與不能用的資料夾；只有這一項是每次請求現讀）。
+                           不需要指定 Power BI。不含金鑰，也不含任何模型的逐欄設定。</p>
+                        <span class="note"><i data-icon="info"></i><span>沒有對應的寫入端點。設定檔由使用者自己修改，改完要重新啟動服務。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
+                    </div>
+                </div>
+            </section>
+    </template>
+
     <script>
         // ── 圖示（內嵌 SVG，不依賴外部圖示庫）────────────────────────────
         const ICONS = {
             bridge:  '<path d="M3 18h18"/><path d="M5 18v-4a7 7 0 0 1 14 0v4"/><path d="M9 18v-4.5M12 18v-6M15 18v-4.5"/>',
             window:  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+            list:    '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+            key:     '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16 7l3 3M14 9l2 2"/>',
+            info:    '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
             search:  '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
             refresh: '<path d="M20 11a8 8 0 0 0-14.9-3.5"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5"/><path d="M20 20v-4h-4"/>',
             book:    '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
@@ -551,6 +1152,16 @@
             alert:   '<path d="M12 4 3 20h18z"/><path d="M12 10v5M12 17.5v.5"/>',
             sun:     '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
             moon:    '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+            home:    '<path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v10h11V10"/>',
+            sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+            link:    '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+            camera:  '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+            pulse:   '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
+            file:    '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
+            arrow:   '<path d="M5 12h14M13 6l6 6-6 6"/>',
+            chat:    '<path d="M5 5h14v10h-8l-5 4v-4H5z"/>',
+            palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 2-2 0-1.5-1-2 0-3s4 .5 5.5-1.5c2-3-1.5-10.5-7.5-10.5z"/><circle cx="8" cy="11" r="1"/><circle cx="11.5" cy="7.5" r="1"/><circle cx="15.5" cy="9" r="1"/>',
+            gauge:   '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-6"/>',
         };
         const svg = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
         const $ = id => document.getElementById(id);
@@ -563,13 +1174,20 @@
         let exportTime = null;
         let activeTab = 'structure';
 
-        // 目前的檢視：'model'（模型結構）或 'protection'（資料保護）。兩者共用實例選擇、搜尋與深淺色。
-        let view = 'model';
+        // 目前的分頁：'overview'（總覽）、'protection'（資料保護）、'model'（模型）、'custom'（客製）、'api'（API 文件）。共用實例選擇與深淺色。
+        let view = 'overview';
+        let instances = [];              // /api/instances 的清單
+        let modelProblem = null;         // 讀不到模型時要顯示的畫面（沒開 Power BI、連不上…）；null 表示模型讀到了
+        let reportStyle = null;          // 這份報表的風格：'default' 或一份風格文件的 id；null 表示讀不到（沒有模型，或服務是舊版）
+        let styleInfo = null;            // /api/report-style 的整份回應：有哪些風格文件、哪些資料夾不能用
+        const side = { health: null, snaps: null, rels: null, settings: null };   // 用到才讀的資料，見 lazy()
         let prot = null;                 // /api/protection 的回應（整理過）
         const pending = new Map();       // 還沒儲存的變更：表 + SEP + 欄 → 等級
         let protFilter = 'all';
         let protNotice = null;           // 頁面頂端的一則訊息：{ tone: 'warn' | 'ok', text }
         let saving = false;              // 正在送出（或正在等確認視窗）：這段時間不接受任何點擊
+        let loading = false;             // 正在讀模型：這段時間沒有資料表，畫面上要是「讀取中」，不是上一頁留下的內容
+        let protError = null;            // 在背景讀保護設定失敗的原因。沒有它，總覽的卡片會一直停在「讀取中」
         let retryAt = 0;                 // 剛被拒絕或逾時：這個時間以前伺服器不會再跳確認視窗
         let guideOpen = null;            // 說明區塊：使用者手動開關過就照他的，否則沒設定過才展開
         let loadGen = 0;                 // 每次重新讀模型加一；晚到的舊回應靠它認出來丟掉
@@ -583,7 +1201,7 @@
             || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         function updateThemeButton() {
             const dark = currentTheme() === 'dark';
-            $('themeBtn').innerHTML = svg(dark ? 'sun' : 'moon');
+            $('themeBtn').innerHTML = svg(dark ? 'sun' : 'moon') + `<span>${dark ? '淺色' : '深色'}</span>`;
             $('themeBtn').title = dark ? '切換為淺色' : '切換為深色';
         }
         function toggleTheme() {
@@ -612,7 +1230,12 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('i[data-icon]').forEach(el => { el.outerHTML = svg(el.dataset.icon); });
+            // 網址的 # 記著目前在哪個分頁：重新整理會留在原地，也可以直接連到某一頁
+            if (Object.hasOwn(PAGE_TITLE, location.hash.slice(1))) view = location.hash.slice(1);
+            window.addEventListener('hashchange', () => setView(location.hash.slice(1)));
             document.title = PAGE_TITLE[view];
+            if (view === 'api') renderApi();
+            markNav();
             updateThemeButton();
             $('themeBtn').addEventListener('click', toggleTheme);
             $('refreshBtn').addEventListener('click', () => { if (okToDropPending()) fetchSchema(); });
@@ -630,7 +1253,6 @@
             $('mainContent').addEventListener('click', onMainClick);
             $('mainContent').addEventListener('toggle', onProtToggle, true);   // toggle 不會往上冒泡，要在捕獲階段接
             document.querySelectorAll('.vs[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-            document.querySelectorAll('#stylePick [data-style]').forEach(b => b.addEventListener('click', () => setReportStyle(b.dataset.style)));
             $('saveBtn').addEventListener('click', saveProtection);
             $('discardBtn').addEventListener('click', () => { pending.clear(); protNotice = null; handleSearch(); });
             $('reviewBtn').addEventListener('click', () => { protFilter = 'changed'; tableOpen.clear(); renderProtection(); });
@@ -641,18 +1263,45 @@
                 if (e.key === 'Escape' && document.activeElement === $('searchInput')) { $('searchInput').value = ''; handleSearch(); }
             });
 
+            // 方向鍵在一組選項裡移動。只移動、不選取：等級不能因為按了方向鍵就改掉
+            document.addEventListener('keydown', e => {
+                const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+                const group = step && e.target.closest?.('[role="radiogroup"]');
+                if (!group) return;
+                const items = [...group.querySelectorAll('[role="radio"]:not([disabled])')];
+                const at = items.indexOf(e.target.closest('[role="radio"]'));
+                if (at < 0) return;
+                e.preventDefault();
+                items[(at + step + items.length) % items.length].focus();
+            });
+            // 對話框開著或正在儲存時，後面的頁面不能操作。只擋滑鼠不夠：鍵盤還走得到檔案選單，
+            // 等確認視窗的那幾輪就會送到另一份檔案。結束之後把焦點放回原本的地方
+            const shell = document.querySelector('.app');
+            let focusBefore = null;
+            const syncBusy = () => {
+                const busy = document.body.classList.contains('saving') || !$('waiting').hidden || !$('confirmBox').hidden;
+                if (busy === shell.inert) return;
+                if (busy) focusBefore = document.activeElement;
+                shell.inert = busy;
+                if (!busy && focusBefore?.isConnected && shell.contains(focusBefore)) focusBefore.focus({ preventScroll: true });
+                if (!busy) focusBefore = null;
+            };
+            new MutationObserver(syncBusy).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+            [$('waiting'), $('confirmBox')].forEach(el => new MutationObserver(syncBusy).observe(el, { attributes: true, attributeFilter: ['hidden'] }));
+
             if (!servedByBridge) { handleNotServed(); return; }
             fetchSchema();
         });
 
         function handleNotServed() {
             $('instancePicker').innerHTML = '<option value="">—</option>';
+            setConn(false);
             renderState({ icon: 'refresh', spin: true, title: '正在尋找橋接服務', text: '這個頁面要從服務的網址開啟才能讀取模型。' });
             fetch('http://localhost:5500/ping', { mode: 'no-cors' })
                 .then(() => location.replace('http://localhost:5500/'))
                 .catch(() => renderState({
                     tone: 'error', icon: 'plug', title: '橋接服務沒有在執行',
-                    text: '請雙擊資料夾裡的「🚀啟動PBI終極儀表板.bat」，儀表板會自動打開。',
+                    text: '請雙擊資料夾裡的「PBI AI Bridge.bat」，儀表板會自動打開。',
                 }));
         }
 
@@ -663,6 +1312,7 @@
             if (!res.ok) throw new Error(await readError(res));
             const data = await res.json();
             const list = pick(data, 'instances', 'Instances') || [];
+            instances = list;
 
             const previous = picker.value;
             picker.replaceChildren();
@@ -672,30 +1322,29 @@
             }
             // 服務只能從 Power BI 的啟動參數得知檔案路徑。先開 Power BI 再從裡面選檔案的話拿不到路徑，
             // 但還是認得出名字（視窗標題）—— 照樣可以瀏覽、設定資料保護
-            const kindLabel = i => (i.kind === 'Unknown' ? '路徑不明' : i.kind);
-            list.forEach(i => picker.append(new Option(`${i.fileName || '（未命名）'} · ${kindLabel(i)} · :${i.port}`, i.port)));
+            list.forEach(i => picker.append(new Option(`${i.fileName || '（未命名）'} · ${kindOf(i)} · :${i.port}`, i.port)));
             // 盡量保留原本的選擇，避免重新掃描後跳回第一個
             if (previous && list.some(i => String(i.port) === previous)) picker.value = previous;
             return list;
         }
 
-        // ── 報表風格（照原報表 / MOXA 模式）：AI 做頁面時照哪一套風格，每份報表各記一份 ─────────
-        // 舊版服務沒有這個端點：讀不到就把切換鈕藏起來，其他功能照常
+        // ── 報表風格：AI 做頁面時照原報表，或照一份風格文件。每份報表各記一份 ─────────────────
+        // 切換的地方在「客製」分頁。舊版服務沒有這個端點：讀不到就當成沒有，其他功能照常
         async function loadReportStyle() {
-            const box = $('stylePick');
+            const gen = loadGen;
+            let mode = null, info = null;
             try {
                 const res = await fetch('/api/report-style', { headers: apiHeaders() });
-                if (!res.ok) { box.hidden = true; return; }
-                showReportStyle(pick(await res.json(), 'mode', 'Mode'));
-                box.hidden = false;
-            } catch (e) { box.hidden = true; }
+                if (res.ok) { info = await res.json(); mode = pick(info, 'mode', 'Mode') || 'default'; }
+            } catch (e) { }
+            if (gen !== loadGen) return;
+            reportStyle = mode; styleInfo = info;
+            if (view === 'custom') renderCustom();
         }
-        function showReportStyle(mode) {
-            document.querySelectorAll('#stylePick [data-style]').forEach(b => {
-                const on = b.dataset.style === (mode || 'default');
-                b.classList.toggle('active', on);
-                b.setAttribute('aria-checked', String(on));
-            });
+        // 目前認得的風格文件：開著模型時 /api/report-style 有，沒有模型時 /api/settings 有
+        function stylesKnown() {
+            const fromSettings = side.settings?.data && field(side.settings.data, 'stylePacks');
+            return (styleInfo && field(styleInfo, 'styles')) || (fromSettings && field(fromSettings, 'styles')) || [];
         }
         async function setReportStyle(mode) {
             try {
@@ -703,39 +1352,52 @@
                     method: 'POST', headers: { ...apiHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }),
                 });
                 if (!res.ok) throw new Error(await readError(res));
-                showReportStyle(pick(await res.json(), 'mode', 'Mode'));
-                showToast(mode === 'moxa'
-                    ? 'MOXA 模式：AI 幫這份報表做頁面與視覺時，照 MOXA 報表風格'
-                    : '照原報表：AI 沿用這份報表既有頁面的寫法', 2600);
+                reportStyle = pick(await res.json(), 'mode', 'Mode') || 'default';
+                const chosen = stylesKnown().find(s => field(s, 'id') === reportStyle);
+                if (view === 'custom') renderCustom();
+                showToast(reportStyle === 'default'
+                    ? '照原報表：AI 沿用這份報表既有頁面的寫法'
+                    : `照「${chosen ? field(chosen, 'name') : reportStyle}」：AI 幫這份報表做頁面與視覺之前，會先讀這份風格文件`, 3000);
+                loadReportStyle();
             } catch (e) {
                 showToast('無法切換報表風格：' + e.message, 4000);
             }
         }
 
         function setLoading(on) {
+            loading = on;
             $('refreshBtn').disabled = on;
             $('refreshBtn').querySelector('svg')?.classList.toggle('spin', on);
         }
 
+        const LOADING_STATE = { icon: 'refresh', spin: true, title: '正在讀取模型結構', text: '從執行中的 Power BI 取得資料表、欄位與量值…' };
+
         async function fetchSchema() {
             const gen = ++loadGen;
             setLoading(true);
+            $('instancePicker').dataset.prev = $('instancePicker').value;      // 之後取消切換時，選單要改回「現在載入的這一份」
+            // 上一份模型到這裡為止。不等新的讀完才換：還在讀或讀取失敗的時候，搜尋不能把上一份的資料表畫出來
+            tables = []; activeTable = null; exportTime = null; protError = null;
             // 換模型或重新掃描：上一份模型還沒儲存的變更到這裡為止（呼叫端已經問過要不要放棄）。
             // 現在就清掉，不等新模型讀完 —— 還在讀、或讀取失敗的時候，儲存列上不能還掛著上一份模型的變更
             prot = null; pending.clear(); protNotice = null; tableOpen.clear(); guideOpen = null;
+            reportStyle = null; styleInfo = null; modelProblem = null; side.health = side.snaps = side.rels = side.settings = null;
+            let reached = false;                 // 服務有沒有回應：連不上服務和讀不到模型是兩回事
             $('saveBar').hidden = true;
             updateProtDot();
             $('sidebar').replaceChildren();
             $('tableCount').textContent = '';
-            renderState({ icon: 'refresh', spin: true, title: '正在讀取模型結構', text: '從執行中的 Power BI 取得資料表、欄位與量值…' });
+            renderState(LOADING_STATE);
             try {
                 // 每次掃描前先更新實例清單 —— 使用者可能剛開了新檔案，或關掉了舊的
                 const list = await refreshInstances();
                 if (gen !== loadGen) return;         // 等回應的時候使用者又按了一次：讓比較新的那一次接手
+                $('instancePicker').dataset.prev = $('instancePicker').value;
+                reached = true;
+                setConn(true);
                 if (list.length === 0) {
                     tables = []; activeTable = null;
-                    $('stylePick').hidden = true;
-                    renderState({ icon: 'plug', title: '沒有偵測到 Power BI', text: '請先開啟一份 .pbix 或 .pbip，再按「重新掃描」。服務不需要重開。' });
+                    showProblem({ icon: 'plug', title: '沒有偵測到 Power BI', text: '請先開啟一份 .pbix 或 .pbip，再按「重新掃描」。服務不需要重開。' });
                     return;
                 }
                 loadReportStyle();
@@ -746,21 +1408,22 @@
                 tables = pick(data, 'tables', 'Tables') || [];
                 exportTime = pick(data, 'exportTime', 'ExportTime');
                 activeTable = null;
-                if (tables.length === 0) { handleSearch(); renderState({ icon: 'table', title: '這份模型沒有資料表', text: '' }); }
+                if (tables.length === 0) { renderSidebar([], ''); showProblem({ icon: 'table', title: '這份模型沒有資料表', text: '' }); }
                 else if (view === 'protection') await loadProtection();
-                else { handleSearch(); selectTable(tables[0]); loadProtectionQuiet(); }
+                else { showView(); loadProtectionQuiet(); }
             } catch (e) {
                 if (gen !== loadGen) return;
                 console.error(e);
                 if ($('instancePicker').options.length <= 1 && !$('instancePicker').value) {
                     $('instancePicker').innerHTML = '<option value="">無法取得清單</option>';
                 }
-                renderState({
+                setConn(reached);
+                showProblem({
                     tone: 'error', icon: 'plug', title: '無法讀取模型',
                     checklist: [
-                        '服務的黑窗還開著嗎？關掉了的話，請雙擊資料夾裡的「🚀啟動PBI終極儀表板.bat」。',
+                        '服務的黑窗還開著嗎？關掉了的話，請雙擊資料夾裡的「PBI AI Bridge.bat」。',
                         '有沒有開啟任何一份 Power BI 檔案？',
-                        '同時開了好幾個 Power BI？請在右上角選擇要看哪一個。',
+                        '同時開了好幾個 Power BI？請在上方的選單選擇要看哪一個。',
                     ],
                     detail: e.message,
                 });
@@ -771,6 +1434,7 @@
 
         // ── 畫面 ────────────────────────────────────────────────────────
         function renderState({ tone = '', icon = 'table', spin = false, title = '', text = '', checklist = null, detail = '' }) {
+            if (view === 'api') return;                      // API 文件不需要模型：狀態畫面不蓋掉它
             $('mainContent').innerHTML = `
                 <div class="state ${tone}">
                     <div class="state-icon">${svg(icon, spin ? 'spin' : '')}</div>
@@ -849,6 +1513,8 @@
             const m = pick(t, 'mQuery', 'MQuery');
             const q = currentQuery();
             const isHit = n => q && (n || '').toLowerCase().includes(q);
+            const rels = relationshipsOf(name);
+            lazy('rels', '/api/relationships', () => { if (view === 'model' && activeTable && !modelProblem) renderTableDetails(activeTable); });
 
             const colRows = cols.map(c => {
                 const cn = pick(c, 'name', 'Name') || '';
@@ -898,8 +1564,9 @@
                         ${exportTime ? `<div class="sync"><span class="dot"></span>讀取於 ${esc(formatTime(exportTime))}</div>` : ''}
                     </div>
                     <div class="tabs" role="tablist">
-                        <button class="tab${activeTab === 'structure' ? ' active' : ''}" type="button" role="tab" data-tab="structure">${svg('rows')}結構</button>
-                        <button class="tab${activeTab === 'm' ? ' active' : ''}" type="button" role="tab" data-tab="m">${svg('code')}Power Query</button>
+                        <button class="tab${activeTab === 'structure' ? ' active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'structure'}" data-tab="structure">${svg('rows')}結構</button>
+                        <button class="tab${activeTab === 'm' ? ' active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'm'}" data-tab="m">${svg('code')}Power Query</button>
+                        <button class="tab${activeTab === 'rel' ? ' active' : ''}" type="button" role="tab" aria-selected="${activeTab === 'rel'}" data-tab="rel">${svg('link')}關聯${rels ? `<span class="badge">${rels.length}</span>` : ''}</button>
                     </div>
                     <section data-pane="structure"${activeTab === 'structure' ? '' : ' hidden'}>
                         <div class="grid">
@@ -914,30 +1581,39 @@
                         </div>
                     </section>
                     <section data-pane="m"${activeTab === 'm' ? '' : ' hidden'}>${mPane}</section>
+                    <section data-pane="rel"${activeTab === 'rel' ? '' : ' hidden'}>${relationshipsHtml(rels)}</section>
                 </div>`;
         }
 
         function onMainClick(e) {
+            const go = e.target.closest('[data-go]');
+            if (go) { setView(go.dataset.go); return; }
+            const other = e.target.closest('[data-pick]');
+            if (other) { switchInstance(other.dataset.pick); return; }
+            const styleBtn = e.target.closest('[data-style]');
+            if (styleBtn) { if (styleBtn.getAttribute('aria-checked') !== 'true') setReportStyle(styleBtn.dataset.style); return; }
             if (view === 'protection') { onProtClick(e); return; }
             const tab = e.target.closest('[data-tab]');
             if (tab) {
                 activeTab = tab.dataset.tab;
-                document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === tab));
+                document.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', String(b === tab)); });
                 document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== activeTab; });
                 return;
             }
             const copyBtn = e.target.closest('[data-copy]');
-            if (copyBtn) { copyText(copyBtn.dataset.copy); return; }
+            if (copyBtn) { copyText(copyBtn.dataset.copy, copyBtn.dataset.copyLabel); return; }
             if (e.target.closest('[data-copy-m]')) copyText($('mCode').textContent, '整段 M 腳本');
         }
 
         // ── 搜尋 ────────────────────────────────────────────────────────
         function handleSearch() {
+            if (tables.length === 0) return;        // 還在讀或讀取失敗：畫面上是狀態說明，不拿空的清單蓋上去
             const q = currentQuery();
             const list = q
                 ? tables.filter(t => tableName(t).toLowerCase().includes(q) || countMatches(t, q) > 0)
                 : tables;
             renderSidebar(list, q);
+            if (view === 'overview' || view === 'custom' || view === 'api') { showView(); return; }
             if (view === 'protection') { if (prot) renderProtection(); return; }
             if (q.length >= 2 && list.length === 1 && list[0] !== activeTable) selectTable(list[0]);
             else if (activeTable) renderTableDetails(activeTable);   // 更新符合項目的標示
@@ -992,19 +1668,31 @@
 
         // 視窗標題跟著檢視走。「資料保護 · PBI AI Bridge」這一串服務會認：按「一鍵關閉保護」時，
         // 它會看最前面的視窗是不是這一頁，才把那一下當成你本人按的（否則退回 Windows 確認視窗）
-        const PAGE_TITLE = { model: '模型結構 · PBI AI Bridge', protection: '資料保護 · PBI AI Bridge' };
+        const PAGE_TITLE = {
+            overview: '總覽 · PBI AI Bridge', protection: '資料保護 · PBI AI Bridge',
+            model: '模型 · PBI AI Bridge', custom: '客製 · PBI AI Bridge', api: 'API 文件 · PBI AI Bridge',
+        };
+
+        function markNav() {
+            document.body.dataset.view = view;
+            document.querySelectorAll('.vs[data-view], .rail-link[data-view]').forEach(b => {
+                const on = b.dataset.view === view;
+                b.classList.toggle('active', on);
+                if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+            });
+            $('searchInput').placeholder = view === 'protection' ? '搜尋欄位，例如：客戶、金額' : '搜尋資料表、欄位或量值';
+        }
 
         function setView(v) {
-            if (v === view) return;
-            view = v;                                        // 切換檢視不會丟掉還沒儲存的變更
+            if (v === view || !Object.hasOwn(PAGE_TITLE, v)) return;
+            view = v;                                        // 切換分頁不會丟掉還沒儲存的變更
             document.title = PAGE_TITLE[v];
-            document.querySelectorAll('.vs[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-            $('brandSub').textContent = v === 'protection' ? 'AI 能讀什麼' : '模型結構瀏覽';
-            $('searchInput').placeholder = v === 'protection' ? '搜尋欄位，例如：客戶、金額' : '搜尋資料表、欄位或量值';
+            try { history.replaceState(null, '', '#' + v); } catch (e) { }
+            markNav();
             $('saveBar').hidden = true;
-            if (tables.length === 0) return;                 // 還沒讀到模型：維持目前的狀態畫面
-            if (v === 'protection') { if (prot) handleSearch(); else loadProtection(); }
-            else { handleSearch(); selectTable(activeTable || tables[0]); }
+            $('mainContent').scrollTop = 0;
+            if (v === 'protection' && !modelProblem && tables.length) { if (prot) handleSearch(); else loadProtection(); return; }
+            showView();
         }
 
         function normalizeProt(d) {
@@ -1039,7 +1727,7 @@
 
         async function fetchProtection() {
             const res = await fetch('/api/protection', { headers: apiHeaders() });
-            if (res.status === 404) throw new Error('執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「🚀啟動PBI終極儀表板.bat」。');
+            if (res.status === 404) throw new Error('執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「PBI AI Bridge.bat」。');
             if (!res.ok) throw new Error(await readError(res));
             return normalizeProt(await res.json());
         }
@@ -1069,7 +1757,12 @@
                 setProt(p);
                 updateProtDot();
                 if (view === 'protection') handleSearch();
-            }).catch(() => { });
+                else if (view === 'overview' || view === 'custom') showView();
+            }).catch(e => {
+                if (gen !== loadGen || prot) return;
+                protError = e.message || String(e);
+                if (view === 'overview' || view === 'custom') showView();
+            });
         }
 
         function updateProtDot() {
@@ -1304,7 +1997,7 @@
                             <li>按「儲存」。收緊馬上生效；放寬會跳出 Windows 確認視窗，你按「是」才算數。</li>
                         </ol>
                         <p class="fine">為什麼放寬要多按一次：AI 和這個頁面用的是同一把鑰匙，少了你親手按的那一下，AI 可以自己把保護關掉。確認視窗是服務自己跳出來的，只有坐在電腦前的人按得到 —— 所以你沒有按儲存卻跳出視窗時，請按「否」。<br>
-                        整個模型都不需要保護（全新的報表、沒有敏感資料）？用下面的「一鍵關閉保護」：在這個頁面按、看過說明再確認，就不用再跳視窗；同樣的請求從 API 送來（AI、腳本）照樣會跳視窗。<br>
+                        整個模型都不需要保護（全新的報表、沒有敏感資料）？用這一頁的「一鍵關閉保護」：在這個頁面按、看過說明再確認，就不用再跳視窗；同樣的請求從 API 送來（AI、腳本）照樣會跳視窗。<br>
                         做不到的事：「只能計數」擋的是列出與分組，AI 仍然可以問「有沒有叫某某的客戶」這種答案是數字的問題。</p>
                     </details>
                     <div class="prot-toolbar">${chipsHtml(n)}</div>
@@ -1374,9 +2067,11 @@
             protNotice = null;
             if (li) {
                 if (li.nextElementSibling?.classList.contains('samehint')) li.nextElementSibling.remove();
+                const hadFocus = li.contains(document.activeElement);
                 li.insertAdjacentHTML('afterend', rowHtml(t, c, currentQuery()));
                 const fresh = li.nextElementSibling;
                 li.remove();
+                if (hadFocus) fresh.querySelector(`[data-level="${level}"]`)?.focus({ preventScroll: true });     // 用鍵盤改等級：焦點留在同一顆按鈕上
                 // 同名的欄位散在別張表：只設這一欄的話，其他表的照樣讀得到
                 const twins = level === 'open' ? [] : sameNameOpen(tName, c);
                 if (twins.length) {
@@ -1417,7 +2112,7 @@
 
         function scrollToProtTable(name) {
             const el = [...document.querySelectorAll('.ptable')].find(d => d.dataset.table === name);
-            if (!el) return;
+            if (!el) { showToast('這張表沒有符合目前篩選或搜尋的欄位'); return; }
             if (!el.open) el.open = true;        // 會觸發 toggle，由 onProtToggle 補上欄位列
             el.scrollIntoView({ block: 'start', behavior: 'smooth' });
         }
@@ -1539,7 +2234,7 @@
                 if (res.ok) return { ok: true, data: j || {} };
                 if (res.status === 401) return { ok: false, reason: '金鑰不符：服務可能重新啟動過，請重新整理頁面（F5）。' };
                 // 路徑不存在時沒有內容；找不到 Power BI 的 404 會帶訊息
-                if (res.status === 404 && !text) return { ok: false, reason: '執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「🚀啟動PBI終極儀表板.bat」。' };
+                if (res.status === 404 && !text) return { ok: false, reason: '執行中的服務是舊版，還沒有這個功能。請關掉黑窗，重新雙擊「PBI AI Bridge.bat」。' };
                 const o = j && typeof j === 'object' ? j : null;
                 return {
                     ok: false,
@@ -1772,6 +2467,399 @@
                 setSaving(false);
                 if (prot && view === 'protection') renderProtection();
             }
+        }
+
+        // ── 分頁之間共用 ─────────────────────────────────────────────────
+        const fmt = n => Number(n || 0).toLocaleString('zh-TW');
+        const kindOf = i => (i.kind === 'Unknown' ? '路徑不明' : i.kind);
+        const currentInstance = () => instances.find(i => String(i.port) === $('instancePicker').value) || instances[0] || null;
+        const field = (o, k) => pick(o, k, k[0].toUpperCase() + k.slice(1));
+
+        function setConn(ok) {
+            $('connState').className = 'conn ' + (ok ? 'ok' : 'bad');
+            $('connText').textContent = ok ? '服務執行中' : '連不上服務';
+        }
+
+        // 讀不到模型（沒開 Power BI、連不上…）：記下來，之後切換分頁時照樣顯示它。「客製」不需要模型，照常畫
+        function showProblem(args) {
+            modelProblem = args;
+            if (view === 'custom') renderCustom(); else renderState(args);
+        }
+
+        // 畫出目前的分頁（資料保護另外處理）。模型還沒讀到時留著原本的狀態畫面
+        // API 文件：靜態內容，放在 <template id="apiDoc">。不需要模型，沒開 Power BI 也看得到
+        function renderApi() {
+            const main = $('mainContent');
+            if (main.querySelector('.apidoc')) return;       // 已經在畫面上：資料重新讀取時不要把捲動位置洗掉
+            main.innerHTML = `<div class="page apidoc">${$('apiDoc').innerHTML}</div>`;
+            main.querySelectorAll('i[data-icon]').forEach(el => { el.outerHTML = svg(el.dataset.icon); });
+            main.querySelector('.api-toc').addEventListener('click', e => {
+                const b = e.target.closest('[data-jump]');
+                if (b) main.querySelector('#' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+
+        function showView() {
+            if (view === 'api') { renderApi(); return; }
+            if (view === 'custom') { renderCustom(); return; }
+            if (modelProblem) { renderState(modelProblem); return; }
+            if (tables.length === 0) { if (loading) renderState(LOADING_STATE); return; }      // 還在讀：蓋掉上一個分頁留下的內容
+            if (view === 'protection') return;
+            if (view === 'overview') { renderOverview(); return; }
+            handleSearch();
+            selectTable(activeTable || tables[0]);
+        }
+
+        function switchInstance(port) {
+            const picker = $('instancePicker');
+            if (picker.value === String(port) || !okToDropPending()) return;
+            picker.value = String(port);
+            fetchSchema();
+        }
+
+        // 用到才讀的資料（健檢、快照、關聯、設定）。重新掃描時 fetchSchema 會清掉；晚到的舊回應靠 mine 認出來丟掉
+        async function lazy(key, path, after) {
+            if (side[key]) return;
+            const mine = side[key] = { loading: true };
+            let next;
+            try {
+                const res = await fetch(path, { headers: apiHeaders() });
+                if (res.status === 404 && !(await res.clone().text())) next = { missing: true };     // 舊版服務沒有這個端點
+                else if (!res.ok) throw new Error(await readError(res));
+                else next = { data: await res.json() };
+            } catch (e) { next = { error: e.message }; }
+            if (side[key] !== mine) return;
+            side[key] = next;
+            after();
+        }
+
+        function levelCounts() {
+            const n = { open: 0, pseudonym: 0, countOnly: 0, aggregateOnly: 0, total: 0, hints: 0 };
+            if (!prot) return n;
+            for (const t of prot.tables) for (const c of t.columns) {
+                n[c.level] = (n[c.level] || 0) + 1;
+                n.total++;
+                if (hasOpenHint(t.name, c)) n.hints++;
+            }
+            return n;
+        }
+
+        // ── 總覽 ────────────────────────────────────────────────────────
+        // 這一頁只讀不寫：把其他分頁已經知道的事（開著哪個檔案、保護設定過沒有）和兩個用到才讀的檢查放在一起。
+        const FIRST_PROMPT = '先讀 AGENTS.md，再執行 Get-PbiOverview，告訴我這份模型的現況。';
+        const HEALTH = [
+            ['biDirectionalRelationships', '雙向關聯'], ['manyToManyRelationships', '多對多關聯'], ['inactiveRelationships', '沒有啟用的關聯'],
+            ['islandTables', '沒有關聯的資料表'], ['duplicateMeasureNames', '重複的量值名稱'], ['measuresWithoutFormat', '沒有格式的量值'],
+            ['calcColumnsUsingAggregation', '用了彙總的計算資料行'], ['possiblyUnusedColumns', '可能沒用到的資料行'], ['autoDateTableCount', '自動日期表'],
+        ];
+
+        // 資料保護現在的狀態，一句話。判斷的順序和「資料保護」分頁的提醒一致，最嚴重的先講
+        function protState() {
+            if (!prot) return protError
+                ? { tone: 'warn', label: '讀不到', text: '讀不到這份模型的保護設定：' + protError, cta: '到資料保護看看' }
+                : { tone: '', label: '讀取中…', text: '' };
+            if (prot.problem) return { tone: 'bad', label: '設定檔讀不出來', text: '為了安全，AI 的查詢現在全部被擋下。到「資料保護」分頁重設。', cta: '去處理' };
+            if (!prot.enabled) return { tone: 'bad', label: '整個關閉', text: '設定檔把資料保護關掉了，AI 讀得到任何欄位的內容。', cta: '看怎麼開啟' };
+            if (prot.allOpen) return { tone: 'bad', label: '全開放', text: '這份模型的保護已關閉，AI 讀得到每一欄的內容。', cta: '去恢復' };
+            if (!prot.canSave) return { tone: 'warn', label: '還不能設定', text: '服務認不出這份報表。先在 Power BI 按 Ctrl+S 存檔，再按「重新掃描」。', cta: '看說明' };
+            if (!prot.configured && !local.reviewed) return {
+                tone: 'warn', label: '還沒設定', primary: true, cta: '去設定',
+                text: '現在只有通用規則在擋，而通用規則只認得英文欄名。花一分鐘看一遍欄位。',
+            };
+            return {
+                tone: 'ok', label: prot.configured ? '已設定' : '看過了，不用改', cta: '調整',
+                text: prot.savedAt ? `上次儲存 ${prot.savedAt.slice(0, 16)}` : '依通用規則保護',
+            };
+        }
+
+        const pillHtml = (tone, text) => `<span class="pill ${tone}">${esc(text)}</span>`;
+        function scard(icon, title, pill, body, foot = '') {
+            return `<section class="card scard">
+                        <div class="scard-head"><h2>${svg(icon)}${title}</h2>${pill}</div>
+                        ${body}${foot ? `<div class="foot">${foot}</div>` : ''}
+                    </section>`;
+        }
+
+        function protCard() {
+            const s = protState(), n = levelCounts();
+            const part = (k, cls) => n[k] ? `<i class="${cls}" style="flex:${n[k]}" title="${LEVEL_LABEL[k]} ${n[k]}"></i>` : '';
+            const bar = prot && n.total ? `
+                <div class="levelbar">${part('open', 'open')}${part('pseudonym', 'pseudonym')}${part('countOnly', 'count')}${part('aggregateOnly', 'agg')}</div>
+                <div class="legend">
+                    <span><i class="open"></i>開放<b>${fmt(n.open)}</b></span><span><i class="pseudonym"></i>換成代號<b>${fmt(n.pseudonym)}</b></span>
+                    <span><i class="count"></i>只能計數<b>${fmt(n.countOnly)}</b></span><span><i class="agg"></i>只能彙總<b>${fmt(n.aggregateOnly)}</b></span>
+                </div>` : '';
+            const hint = prot && n.hints ? `<div class="sub">另有 <b>${fmt(n.hints)}</b> 個開放中的欄位，名稱看起來像人、公司或金額。</div>` : '';
+            return scard('shield', 'AI 能讀什麼', pillHtml(s.tone, s.label), `<div class="sub">${esc(s.text)}</div>${hint}${bar}`,
+                s.cta ? `<button class="btn ${s.primary ? 'btn-primary' : 'btn-ghost'} btn-sm" type="button" data-go="protection">${esc(s.cta)}${svg('arrow')}</button>` : '');
+        }
+
+        function healthCard() {
+            const h = side.health;
+            if (!h || h.loading) return scard('pulse', '模型健檢', pillHtml('', '檢查中…'), '<div class="sub">正在檢查公式與關聯。</div>');
+            if (!h.data) return scard('pulse', '模型健檢', pillHtml('warn', '沒有檢查到'), `<div class="sub">${esc(h.error || '執行中的服務是舊版。')}</div>`);
+            const f = field(h.data, 'findings') || {};
+            const len = k => { const v = field(f, k); return Array.isArray(v) ? v.length : Number(v) || 0; };
+            const broken = len('brokenObjects');
+            const others = HEALTH.map(([k, label]) => [label, len(k)]).filter(([, c]) => c > 0);
+            const text = broken ? '有量值或計算資料行算不出來。請 AI 執行 Test-PbiModel -Text 看是哪幾個。'
+                : others.length ? '下面是可以再看一下的地方，不是錯誤。' : '沒有其他建議。';
+            return scard('pulse', '模型健檢', pillHtml(broken ? 'bad' : 'ok', broken ? `${fmt(broken)} 個壞掉的公式` : '沒有壞掉的公式'),
+                `<div class="sub">${text}</div>`
+                + (others.length ? `<ul class="mini">${others.map(([label, c]) => `<li>${label}<b>${fmt(c)}</b></li>`).join('')}</ul>` : ''));
+        }
+
+        function snapCard() {
+            const s = side.snaps;
+            if (!s || s.loading) return scard('camera', '快照', pillHtml('', '讀取中…'), '');
+            if (!s.data) return scard('camera', '快照', pillHtml('warn', '讀不到'), `<div class="sub">${esc(s.error || '執行中的服務是舊版。')}</div>`);
+            const list = field(s.data, 'snapshots') || [];
+            const latest = list.map(x => String(field(x, 'created') || '')).sort().pop();
+            return scard('camera', '快照', pillHtml(list.length ? 'ok' : '', `${fmt(list.length)} 份`),
+                `<div class="sub">${list.length ? `最近一份：<b>${esc(formatTime(latest))}</b>` : '這份模型還沒有快照。'}</div>
+                 <div class="sub">AI 在刪除、改名、改寫 Power Query 之前會先留一份，出錯時可以還原。</div>`);
+        }
+
+        function renderOverview() {
+            const inst = currentInstance();
+            const cols = tables.reduce((a, t) => a + columnsOf(t).length, 0);
+            const meas = tables.reduce((a, t) => a + measuresOf(t).length, 0);
+            const protDone = !!prot && (prot.configured || local.reviewed) && protState().tone !== 'bad';
+            const step = (n, done, title, text, action = '') => `
+                <div class="step${done ? ' done' : ''}">
+                    <span class="n">${done ? svg('check') : n}</span>
+                    <div><h3>${title}</h3>${text}</div>
+                    ${action}
+                </div>`;
+            const others = instances.length > 1 ? `
+                <section class="card">
+                    <div class="card-head"><h2>${svg('window')}開著的 Power BI</h2><span class="badge">${instances.length}</span></div>
+                    <ul class="files">${instances.map(i => `<li><button type="button" data-pick="${esc(i.port)}">
+                        ${svg('file')}<span class="grow"><b>${esc(i.fileName || '（未命名）')}</b><span class="row-sub">${esc(i.filePath || '路徑不明')}</span></span>
+                        <span class="badge">${esc(kindOf(i))}</span>${i === inst ? '<span class="cur">目前這一份</span>' : ''}</button></li>`).join('')}</ul>
+                </section>` : '';
+            $('mainContent').innerHTML = `
+                <div class="page">
+                    <section class="hero">
+                        <div>
+                            <div class="eyebrow">目前連上的檔案</div>
+                            <h2>${esc(inst?.fileName || '（未命名）')}${inst ? `<span class="tag">${esc(kindOf(inst))}</span>` : ''}</h2>
+                            <div class="path">${inst?.filePath ? esc(inst.filePath)
+                                : '服務不知道這個檔案的路徑：讀寫與查詢照常，存檔要你自己按 Ctrl+S。雙擊檔案來開 Power BI，服務才拿得到路徑。'}</div>
+                        </div>
+                        <div class="hero-stats">
+                            <div class="stat"><b>${fmt(tables.length)}</b><span>資料表</span></div>
+                            <div class="stat"><b>${fmt(cols)}</b><span>欄位</span></div>
+                            <div class="stat"><b>${fmt(meas)}</b><span>量值</span></div>
+                        </div>
+                    </section>
+                    <div class="cards3">${protCard()}${healthCard()}${snapCard()}</div>
+                    <section class="card steps">
+                        <h2>開始使用</h2>
+                        ${step(1, true, '開啟 Power BI 檔案', `<p>已經連上${inst?.fileName ? ` ${esc(inst.fileName)}` : ''}。之後換檔案不用重開服務，按右上角的「重新掃描」。</p>`)}
+                        ${step(2, protDone, '設定 AI 能讀哪些欄位', '<p>欄位名稱 AI 一定看得到，這裡決定的是內容。第一次大約一分鐘。</p>',
+                            `<button class="btn btn-ghost btn-sm" type="button" data-go="protection">${protDone ? '再看一次' : '去設定'}</button>`)}
+                        ${step(3, false, '在工具資料夾開啟你的 AI 代理，貼上第一句話',
+                            `<p>Claude Code、Codex、GitHub Copilot CLI 都可以，它們會自己讀工作規範。</p>
+                             <div class="prompt"><span>${esc(FIRST_PROMPT)}</span><button class="btn btn-ghost btn-sm" type="button" data-copy="${esc(FIRST_PROMPT)}" data-copy-label="第一句話">${svg('copy')}複製</button></div>`)}
+                    </section>
+                    ${others}
+                </div>`;
+            const again = () => { if (view === 'overview' && !modelProblem && tables.length) renderOverview(); else if (view === 'custom') renderCustom(); };
+            lazy('health', '/api/validate', again);
+            lazy('snaps', '/api/snapshots', again);
+        }
+
+        // ── 模型：關聯 ──────────────────────────────────────────────────
+        // null 表示還沒讀到
+        function relationshipsOf(tName) {
+            const d = side.rels?.data;
+            if (!d) return null;
+            return (field(d, 'relationships') || []).map(r => ({
+                fromTable: field(r, 'fromTable') || '', fromColumn: field(r, 'fromColumn') || '',
+                toTable: field(r, 'toTable') || '', toColumn: field(r, 'toColumn') || '',
+                active: field(r, 'isActive') !== false,
+                cardinality: String(field(r, 'cardinality') || ''), cross: String(field(r, 'crossFilterDirection') || ''),
+            })).filter(r => r.fromTable === tName || r.toTable === tName);
+        }
+
+        function relationshipsHtml(list) {
+            if (list == null) return `<div class="card"><div class="empty-row">${side.rels?.error ? '讀不到關聯：' + esc(side.rels.error) : side.rels?.missing ? '這個版本的服務還不會列出關聯。請關掉服務的黑窗，再雙擊「PBI AI Bridge.bat」重新啟動。' : '讀取中…'}</div></div>`;
+            if (list.length === 0) return `<div class="state" style="margin-top:6vh">
+                       <div class="state-icon">${svg('link')}</div>
+                       <h2>這張表沒有關聯</h2>
+                       <p>它和其他資料表之間沒有篩選關係。</p>
+                   </div>`;
+            const word = { Many: '多', One: '一' };
+            return `<div class="card">
+                        <div class="card-head"><h2>${svg('link')}關聯</h2><span class="badge">${list.length}</span></div>
+                        ${list.map(r => `<div class="rel${r.active ? '' : ' off'}">
+                            <span class="end">${esc(daxColumnRef(r.fromTable, r.fromColumn))}</span><span class="arrow">${svg('arrow')}</span><span class="end">${esc(daxColumnRef(r.toTable, r.toColumn))}</span>
+                            <span class="badge">${esc(r.cardinality.split('->').map(x => word[x.trim()] || x.trim()).join('對'))}</span>
+                            ${/both/i.test(r.cross) ? '<span class="badge">雙向篩選</span>' : ''}${r.active ? '' : '<span class="badge">沒有啟用</span>'}
+                        </div>`).join('')}
+                    </div>`;
+        }
+
+        // ── 客製 ────────────────────────────────────────────────────────
+        // 每一項可以改的東西：現在是什麼、存在哪裡、怎麼改。這一頁能直接改的只有報表風格。
+        // 設定檔由使用者自己改 —— 服務沒有寫設定檔的端點，所以 AI 也改不了。
+        const TAG_HERE = ['here', '在這一頁點'], TAG_NOW = ['here', '立刻生效'], TAG_FILE = ['', '改設定檔'], TAG_RESTART = ['restart', '要重新啟動'],
+              TAG_ELSEWHERE = ['', '到資料保護分頁改'], TAG_SAVED = ['', '儲存後生效'];
+        function ccard({ icon, title, sub, tags, body }) {
+            return `<section class="card ccard">
+                        <div class="ccard-head">
+                            <span class="cicon">${svg(icon)}</span>
+                            <div><h2>${title}</h2><p>${sub}</p></div>
+                            <div class="ctags">${tags.map(([cls, text]) => `<span class="ctag ${cls}">${text}</span>`).join('')}</div>
+                        </div>
+                        <div class="ccard-body">${body}</div>
+                    </section>`;
+        }
+        const pathHtml = (p, label) => `<span class="path">${esc(p)}</span>`
+            + `<button class="copy" type="button" data-copy="${esc(p)}" data-copy-label="${esc(label)}" title="複製${esc(label)}" aria-label="複製${esc(label)}">${svg('copy')}</button>`;
+        const howFile = file => `
+            <ol>
+                <li>關掉服務的黑窗。</li>
+                <li>用記事本打開 <span class="path">${esc(file)}</span>。</li>
+                <li>修改後存檔。每一項用雙引號包起來，項目之間用逗號隔開，最後一項後面不加逗號。</li>
+                <li>雙擊 <code>PBI AI Bridge.bat</code>。黑窗顯示「服務已經停止」的話，多半是逗號或引號寫錯了。</li>
+            </ol>`;
+
+        function renderCustom() {
+            const st = side.settings;
+            const cfg = st?.data ? (field(st.data, 'dataProtection') || {}) : null;
+            const file = (st?.data && field(st.data, 'settingsFile')) || 'pbibridge_csharp\\appsettings.json';
+            const waiting = st?.missing ? '重新啟動服務之後，這裡會列出目前的值。' : st?.error ? `讀不到設定：${esc(st.error)}` : '讀取中…';
+            const n = levelCounts();
+
+            const cardLevels = ccard({
+                icon: 'shield', title: '每個欄位 AI 能不能讀', sub: '這一份模型。逐欄設定優先於通用規則。', tags: [TAG_ELSEWHERE, TAG_SAVED],
+                body: prot ? `
+                    <dl class="kv">
+                        <dt>目前</dt><dd>開放 ${fmt(n.open)}　換成代號 ${fmt(n.pseudonym)}　只能計數 ${fmt(n.countOnly)}　只能彙總 ${fmt(n.aggregateOnly)}</dd>
+                        <dt>存在</dt><dd>這台電腦的使用者資料夾，跟著模型走。檔案搬家或改名之後仍然認得。</dd>
+                    </dl>
+                    <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-go="protection">到資料保護${svg('arrow')}</button></div>`
+                    : `<p class="fine">${protError ? '讀不到這份模型的保護設定：' + esc(protError) : tables.length ? '讀取中…' : '先開啟一份 Power BI 檔案。'}</p>`,
+            });
+
+            const pats = (k, cls) => {
+                const list = field(cfg, k) || [];
+                return list.length ? `<div class="pats">${list.map(p => `<span class="pat ${cls}">${esc(p)}</span>`).join('')}</div>` : '<span class="fine">沒有</span>';
+            };
+            const restricting = cfg ? [...(field(cfg, 'denyColumns') || []), ...(field(cfg, 'aggregateOnlyColumns') || [])] : [];
+            const onlyAscii = restricting.length > 0 && !restricting.some(p => /[^\x00-\x7f]/.test(p));
+            const cardRules = ccard({
+                icon: 'lock', title: '通用規則：依欄名自動套用等級', sub: '這台電腦上的所有模型。沒有逐欄設定的欄位，照這裡的樣式決定等級。', tags: [TAG_FILE, TAG_RESTART],
+                body: (cfg ? `
+                    ${onlyAscii ? `<div class="notice warn">${svg('alert')}<span class="grow">目前的樣式只有英文。欄名是中文的模型，這些規則幾乎不會中。請加上中文樣式，例如 <code>*客戶*</code>、<code>*金額*</code>。</span></div>` : ''}
+                    <dl class="kv">
+                        <dt>只能計數</dt><dd>${pats('denyColumns', 'count')}</dd>
+                        <dt>只能彙總</dt><dd>${pats('aggregateOnlyColumns', 'agg')}</dd>
+                        <dt>開放（優先）</dt><dd>${pats('allowColumns', '')}</dd>
+                    </dl>` : `<p class="fine">${waiting}</p>`) + `
+                    <details class="how"><summary>怎麼改</summary>${howFile(file)}
+                        <p>樣式加在清單最後面，原本的最後一項後面要補上逗號：</p>
+                        <pre>      "*description*",\n      "*客戶*",\n      "*聯絡人*",\n      "*電話*"\n    ],</pre>
+                        <p class="fine"><code>*</code> 代表任意文字。比對時忽略大小寫、空白、底線與連字號。只有一份模型被誤判時，到「資料保護」把那一欄點回來就好，不用改這裡。</p>
+                    </details>`,
+            });
+
+            const lim = prot?.limits && Object.keys(prot.limits).length ? prot.limits : (cfg || {});
+            const limitBox = (k, label) => `<div class="limit"><b>${esc(field(lim, k) ?? '—')}</b><span>${label}</span><code>${k[0].toUpperCase() + k.slice(1)}</code></div>`;
+            const cardLimits = ccard({
+                icon: 'gauge', title: '一次查詢最多回傳幾列', sub: '所有模型。由服務執行。調高會讓 AI 一次看到更多資料，也多花 token。', tags: [TAG_FILE, TAG_RESTART],
+                body: `
+                    <div class="limits">${limitBox('maxDetailRows', '逐列明細')}${limitBox('maxAggregateRows', '彙總過的查詢')}${limitBox('maxRowsWithMoney', '金額分組的組數')}</div>
+                    <details class="how"><summary>怎麼改</summary>${howFile(file)}<p>改 <code>DataProtection</code> 裡同名的三個數字。</p></details>`,
+            });
+
+            // 風格文件：開著模型時用 /api/report-style 的清單，沒有模型時用 /api/settings 的（兩邊都是服務現讀的）
+            const packInfo = (st?.data && field(st.data, 'stylePacks')) || null;
+            const styles = stylesKnown();
+            const styleProblems = (styleInfo && field(styleInfo, 'problems')) || (packInfo && field(packInfo, 'problems')) || [];
+            const packsFolder = (styleInfo && field(styleInfo, 'packsFolder')) || (packInfo && field(packInfo, 'folder')) || 'packs';
+            const stylesRead = (styleInfo && field(styleInfo, 'styles')) || packInfo;      // 舊版服務兩邊都沒有
+            const missing = reportStyle != null && reportStyle !== 'default' && !styles.some(s => field(s, 'id') === reportStyle);
+            const leaf = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || '';
+            const styleBtn = (mode, label, title) => `<button type="button" role="radio" aria-checked="${reportStyle === mode}" data-style="${esc(mode)}"`
+                + `${title ? ` title="${esc(title)}"` : ''} class="${reportStyle === mode ? 'active' : ''}"${reportStyle == null ? ' disabled' : ''}>${esc(label)}</button>`;
+            const cardStyle = ccard({
+                icon: 'palette', title: 'AI 做報表時照哪一份風格文件', sub: '這一份報表。切換不會改動報表，只影響 AI 之後怎麼做頁面與視覺。', tags: [TAG_HERE, TAG_NOW],
+                body: `
+                    <div class="pick" role="radiogroup" aria-label="報表風格">${styleBtn('default', '照原報表')}${
+                        styles.map(s => styleBtn(field(s, 'id'), field(s, 'name') || field(s, 'id'), field(s, 'description'))).join('')}${
+                        missing ? styleBtn(reportStyle, reportStyle + '（找不到）') : ''}</div>
+                    <p class="fine">${reportStyle == null ? '先開啟一份 Power BI 檔案，才能替它選。'
+                        : '「照原報表」沿用既有頁面的版面與配色。選了風格文件，AI 做頁面與視覺之前會先讀那一份。'}</p>
+                    ${missing ? `<div class="notice warn">${svg('alert')}<span class="grow">這份報表選的是 <code>${esc(reportStyle)}</code>，但風格資料夾裡沒有這一份。設定會留著：把它放回去就接著用。在那之前 AI 會先告訴你，並照原報表做。</span></div>` : ''}
+                    <dl class="kv">
+                        <dt>有哪幾份</dt><dd>${!stylesRead ? '<span class="fine">重新啟動服務之後，這裡會列出來。</span>'
+                            : styles.length ? `<ul class="styles">${styles.map(s => `<li><b>${esc(field(s, 'name') || field(s, 'id'))}</b><code>${esc(field(s, 'id'))}</code>`
+                                + `<span>${esc(field(s, 'description') || '')}</span><span class="fine">${esc(leaf(field(s, 'folder')))}　guide.md ${fmt(field(s, 'guideCharacters'))} 字元</span></li>`).join('')}</ul>`
+                            : '<span class="fine">還沒有。照下面的步驟做一份。</span>'}</dd>
+                        <dt>放在</dt><dd>${pathHtml(packsFolder, '路徑')}</dd>
+                    </dl>
+                    ${styleProblems.length ? `<div class="notice warn">${svg('alert')}<span class="grow">有 ${fmt(styleProblems.length)} 個資料夾不能用：`
+                        + `<ul>${styleProblems.map(p => `<li><code>${esc(leaf(field(p, 'folder')))}</code>　${esc(field(p, 'reason') || '')}</li>`).join('')}</ul></span></div>` : ''}
+                    <details class="how"><summary>怎麼做自己的</summary>
+                        <ol>
+                            <li>到上面那個資料夾，複製 <code>style.neutral</code> 整個資料夾，改名成 <code>style.你取的名字</code>。</li>
+                            <li>用記事本打開裡面的 <code>pack.yaml</code>，改 <code>id</code> 和 <code>name</code>。<code>id</code> 只能有小寫英數字、點、底線與連字號，不能和別份重複。</li>
+                            <li>把 <code>guide.md</code> 改成你的規格：頁面怎麼排、用什麼顏色、選哪種圖。這一份是寫給 AI 看的，要寫得具體。</li>
+                            <li>有 Power BI 主題檔的話，換掉 <code>theme.json</code>。主題檔要你自己在 Power BI 匯入一次。</li>
+                            <li>把 <code>README.md</code> 改成這一份自己的說明：規則是誰定的、之後怎麼改。之後有人要改這份風格，就照它做。</li>
+                            <li>按上方的「重新掃描」，新的那一份會出現在這裡。不用重新啟動服務。</li>
+                        </ol>
+                        <p class="fine">公司內部的風格也是這樣放。自己加的資料夾不會被 Git 提交，也不會被打包進分享版。<code>guide.md</code> 越長，AI 每次做頁面花的 token 越多。</p>
+                    </details>`,
+            });
+
+            const agents = (st?.data && field(st.data, 'agentsFile')) || {};
+            const cardAgents = ccard({
+                icon: 'chat', title: '給 AI 的工作規範', sub: '所有 AI 代理共用，每次對話都會整份載入。', tags: [['', '改檔案'], ['here', '下一次對話生效']],
+                body: `
+                    <dl class="kv">
+                        <dt>檔案</dt><dd>${pathHtml(field(agents, 'path') || 'AGENTS.md', '路徑')}</dd>
+                        ${field(agents, 'characters') != null ? `<dt>長度</dt><dd>${fmt(field(agents, 'characters'))} 個字元。愈短愈好，每次對話都要花這些 token。</dd>` : ''}
+                    </dl>
+                    <details class="how"><summary>怎麼改</summary>
+                        <ol>
+                            <li>想加自己的規則（例如量值的命名方式、固定的顯示資料夾），加在檔案最後面。</li>
+                            <li>升級工具時這個檔案會被新版蓋掉，自己加的內容請另外留一份。</li>
+                            <li>不要刪掉原本的安全規則，那些是服務沒辦法替你擋的部分。</li>
+                        </ol>
+                        <p class="fine">換一個 AI 代理不用改任何設定。Claude Code、Codex、GitHub Copilot CLI 會自動載入這個檔案；其他代理第一句話先請它把 AGENTS.md 讀完。</p>
+                    </details>`,
+            });
+
+            const snapPath = (st?.data && field(st.data, 'snapshotPath')) || (side.snaps?.data && field(side.snaps.data, 'snapshotPath')) || '';
+            const cardSnap = ccard({
+                icon: 'camera', title: '快照存在哪裡', sub: '所有模型。每個模型各有一個子資料夾。', tags: [TAG_FILE, TAG_RESTART],
+                body: `
+                    <dl class="kv"><dt>目前</dt><dd>${snapPath ? pathHtml(snapPath, '路徑') : `<span class="fine">${waiting}</span>`}</dd></dl>
+                    <details class="how"><summary>怎麼改</summary>${howFile(file)}<p>改 <code>PowerBI</code> 裡的 <code>SnapshotPath</code>。留空就是工具資料夾的 <code>snapshots</code>。</p></details>`,
+            });
+
+            $('mainContent').innerHTML = `
+                <div class="page custom">
+                    <div class="page-head">
+                        <div>
+                            <h1>客製</h1>
+                            <p>可以改的東西都在這裡：現在是什麼、存在哪裡、怎麼改。在這一頁點的立刻生效；改設定檔的要重新啟動服務。完整的說明在 <code>docs\\manual.md</code> 第 9 節。</p>
+                        </div>
+                    </div>
+                    ${st?.missing ? `<div class="notice warn">${svg('alert')}<span class="grow">執行中的服務是舊版，讀不到目前的設定值。關掉黑窗，重新雙擊「PBI AI Bridge.bat」。</span></div>` : ''}
+                    ${cardLevels}${cardRules}${cardLimits}${cardStyle}${cardAgents}${cardSnap}
+                    <section class="card ccard later"><div class="ccard-body">
+                        <h2>還不能改的</h2>
+                        <ul><li>依風格文件自動檢查報表有沒有照做。</li><li>檢查模型與報表的規則。</li><li>把逐欄設定套用到另一份模型。</li></ul>
+                    </div></section>
+                </div>`;
+            const again = () => { if (view === 'custom') renderCustom(); };
+            lazy('settings', '/api/settings', again);
+            if (tables.length && !modelProblem) lazy('snaps', '/api/snapshots', again);
         }
 
         // ── 複製 ────────────────────────────────────────────────────────

@@ -1,0 +1,19 @@
+{
+  "name": "Neutral (PBI AI Bridge sample)",
+  "dataColors": ["#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC", "#008A17", "#6A4CE2", "#EC4647"],
+  "background": "#FFFFFF",
+  "foreground": "#191919",
+  "tableAccent": "#257DE0",
+  "good": "#0AAC23",
+  "neutral": "#FBB315",
+  "bad": "#DC3C3D",
+  "minimum": "#84B9F3",
+  "center": "#2370CD",
+  "maximum": "#0E3D7E",
+  "textClasses": {
+    "callout": { "fontFace": "Segoe UI Semibold", "fontSize": 28, "color": "#191919" },
+    "title": { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#191919" },
+    "header": { "fontFace": "Segoe UI Semibold", "fontSize": 10, "color": "#191919" },
+    "label": { "fontFace": "Segoe UI", "fontSize": 9, "color": "#666666" }
+  }
+}

@@ -9,6 +9,15 @@
 #   轉成 UTF-8 位元組後送出，並在出錯時自動讀回應內容。
 # =============================================================================
 
+# 輸出被程式擷取時（AI 代理、管線、導向檔案）改用 UTF-8。不改的話是系統碼頁（繁體中文 Windows 是 Big5）：
+# 多數代理把輸出當成 UTF-8 讀，整段中文會變亂碼；碼頁裡沒有的字（簡體字、✅ 這類符號）會直接變成問號，
+# 欄位名稱就讀錯了。主控台的編碼在第一次輸出之後改不動，所以放在最前面。直接在視窗裡操作時不受影響。
+$script:PbiCaptured = $false
+try {
+    $script:PbiCaptured = [Console]::IsOutputRedirected
+    if ($script:PbiCaptured) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false }
+} catch { }
+
 $script:PbiRoot    = Split-Path -Parent $PSScriptRoot
 
 # 專案根目錄。刻意用函式而不是直接讀 $script:PbiRoot ——
@@ -37,13 +46,22 @@ function Get-PbiApiKey {
     # 和服務用同一種方式找資料夾（不讀 $env:LOCALAPPDATA：那個變數可以被改掉，兩邊就對不上了）
     $keyPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PBI_AI_Bridge\api-key.txt'
     if (-not (Test-Path -LiteralPath $keyPath)) {
-        throw ("找不到 API 金鑰檔。金鑰是橋接服務啟動時產生的 —— 請雙擊 🚀啟動PBI終極儀表板.bat。" +
+        throw ("找不到 API 金鑰檔。金鑰是橋接服務啟動時產生的 —— 請雙擊 PBI AI Bridge.bat。" +
                "黑窗已經開著的話，代表跑的是舊版：請先關掉它再雙擊一次。")
     }
     $key = ([System.IO.File]::ReadAllText($keyPath)).Trim()
-    if (-not $key) { throw "API 金鑰檔是空的。請關掉服務的黑窗、重新雙擊 🚀啟動PBI終極儀表板.bat，服務會重新產生一把。" }
+    if (-not $key) { throw "API 金鑰檔是空的。請關掉服務的黑窗、重新雙擊 PBI AI Bridge.bat，服務會重新產生一把。" }
     $script:PbiApiKey = $key
     return $script:PbiApiKey
+}
+
+function New-PbiError {
+    <#
+      丟字串的話，PowerShell 會把整段說明印三次（訊息、CategoryInfo、FullyQualifiedErrorId）。
+      403 的說明有好幾百字，全部進 AI 的對話。丟這個只印一次；catch 裡的 "$_" 還是同一段文字。
+    #>
+    param([string]$Message)
+    New-Object System.Management.Automation.ErrorRecord (New-Object System.Exception $Message), 'PbiApi', ([System.Management.Automation.ErrorCategory]::NotSpecified), $null
 }
 
 function Invoke-PbiApi {
@@ -93,11 +111,11 @@ function Invoke-PbiApi {
                 return Invoke-PbiApi -Path $Path -Method $Method -Body $Body -TimeoutSec $TimeoutSec -NoRetry
             }
             $script:PbiTargetPath = $null
-            throw "API 錯誤 ($Path): 先前選定的實例已不存在（$saved）。請重新執行 Use-PbiInstance。"
+            throw (New-PbiError "API 錯誤 ($Path): 先前選定的實例已不存在（$saved）。請重新執行 Use-PbiInstance。")
         }
 
-        if ($detail) { throw "API 錯誤 ($Path): $detail" }
-        throw "API 錯誤 ($Path): $($_.Exception.Message)"
+        if ($detail) { throw (New-PbiError "API 錯誤 ($Path): $detail") }
+        throw (New-PbiError "API 錯誤 ($Path): $($_.Exception.Message)")
     }
 }
 
@@ -107,7 +125,7 @@ function Test-PbiBridge {
         $pong = Invoke-RestMethod "$script:PbiBaseUrl/ping" -TimeoutSec 3
         if ($pong -ne 'pong') { Write-Host "⚠️ 服務回應異常: $pong" -ForegroundColor Yellow; return }
     } catch {
-        Write-Host "❌ 橋接服務未啟動 — 請雙擊 🚀啟動PBI終極儀表板.bat 並保持視窗開啟" -ForegroundColor Red
+        Write-Host "❌ 橋接服務未啟動 — 請雙擊 PBI AI Bridge.bat 並保持視窗開啟" -ForegroundColor Red
         return
     }
     Write-Host "✅ 橋接服務就緒 ($script:PbiBaseUrl)" -ForegroundColor Green
@@ -219,7 +237,7 @@ function Get-PbiOverview {
 
     try { $all = @((Invoke-PbiApi -Path "/api/instances").Instances) }
     catch {
-        "❌ 連不上橋接服務 —— 請使用者雙擊 🚀啟動PBI終極儀表板.bat 並保持視窗開啟。"
+        "❌ 連不上橋接服務 —— 請使用者雙擊 PBI AI Bridge.bat 並保持視窗開啟。"
         "   （$(& $brief $_)）"
         return
     }
@@ -283,7 +301,7 @@ function Get-PbiOverview {
             '自動日期表'             = [int]$f.autoDateTableCount
         }
         $shown = @($hints.Keys | Where-Object { $hints[$_] -gt 0 } | ForEach-Object { "$_ $($hints[$_])" })
-        if ($shown.Count -gt 0) { "   其他建議：$($shown -join '、')（細節：Test-PbiModel）" }
+        if ($shown.Count -gt 0) { "   其他建議：$($shown -join '、')（細節：Test-PbiModel -Text）" }
     }
 
     $restricted = @{}
@@ -325,15 +343,16 @@ function Get-PbiOverview {
     $style = $null
     try { $style = Get-PbiReportStyle } catch { }
     if ($style) {
-        if ("$($style.mode)" -eq 'moxa') {
-            # 這份 skill 公司內部另外提供，公開版裡沒有
-            if (Test-Path -LiteralPath (Join-Path (Get-PbiRootPath) '.claude\skills\moxa-pbi-style\SKILL.md')) {
-                "報表風格：MOXA 模式 —— 新頁面與視覺照 .claude\skills\moxa-pbi-style（使用者在儀表板切換）"
+        $mode = "$($style.mode)"
+        if ($mode -and $mode -ne 'default') {
+            # 選了一份風格文件。服務說找不到（或服務是舊版，只回模式名稱）時要講出來，不能當成照原報表
+            if ($style.style -and $style.style.found -and $style.style.guide) {
+                "報表風格：照風格文件「$($style.style.name)」—— 做頁面與視覺之前先讀 $($style.style.guide)（使用者在儀表板切換）"
             } else {
-                "報表風格：MOXA 模式，但這台電腦沒有 .claude\skills\moxa-pbi-style（公司內部另外提供）—— 先告訴使用者，在那之前照原報表的風格做"
+                "報表風格：選了風格文件「$mode」，但這台電腦找不到這一份 —— 先告訴使用者，在那之前照原報表的風格做"
             }
         } else {
-            "報表風格：照原報表 —— 沿用這份報表既有的風格（要用 MOXA 風格，使用者在儀表板切換）"
+            "報表風格：照原報表 —— 沿用這份報表既有的風格（要照風格文件做，使用者在儀表板切換）"
         }
     }
 
@@ -345,12 +364,139 @@ function Get-PbiOverview {
         }
         if ($tbl.Count -gt $Tables) { "   …還有 $($tbl.Count - $Tables) 張（Get-PbiOverview -Tables $($tbl.Count)）" }
     }
-    "下一步：查某張表之前先看哪些欄位受限 → Get-PbiProtection -Table <表>；量值 → Get-PbiMeasures | Select-Object Table, Measure, Expression"
+    "下一步：看某張表的欄位、受限的記號與關聯 → Get-PbiMap -Table <表>；讀公式 → Get-PbiMeasures -Name <量值> -Text"
 }
 
 # ---------------------------------------------------------------------------
 # 讀取
 # ---------------------------------------------------------------------------
+
+# 以下兩個把回應排成給 AI 讀的文字：名稱只出現一次、沒有補空白，而且少了什麼一定會講。
+# PowerShell 預設的表格做不到：多行公式只印第一行，查詢結果只印前幾列，都不會提醒。
+
+function Format-PbiName {
+    <#  可以直接貼進 DAX 的名稱寫法：'表''名'、[欄]]名]  #>
+    param([string]$Table, [string]$Name)
+    $t = ''; if ($Table) { $t = "'" + $Table.Replace("'", "''") + "'" }
+    $n = ''; if ($Name)  { $n = '[' + $Name.Replace(']', ']]') + ']' }
+    "$t$n"
+}
+
+function Format-PbiRows {
+    <#  查詢結果：先講列數與但書，欄名一行，之後每列一行，用 Tab 分開。空白（BLANK）留空，空字串是 ""  #>
+    param($Result)
+    $inv  = [System.Globalization.CultureInfo]::InvariantCulture
+    $cols = @($Result.Columns | Where-Object { $null -ne $_ })
+    $rows = @($Result.Rows    | Where-Object { $null -ne $_ })
+    if ($Result.Truncated) { "⚠️ 只帶回前 $($rows.Count) 列，後面還有，不要當成全部（總數用 COUNTROWS）" } else { "$($rows.Count) 列" }
+    $codes = @($Result.Pseudonymized | Where-Object { $_ })
+    if ($codes.Count -gt 0)     { "這些欄位的值是代號，不是真名：$($codes -join '、')" }
+    if ($Result.ApprovedByUser) { "⚠️ 這次是使用者放行的，裡面是真實內容" }
+    $cols -join "`t"
+    foreach ($row in $rows) {
+        $cells = foreach ($c in $cols) {
+            $p = $row.PSObject.Properties[$c]
+            $v = $null; if ($p) { $v = $p.Value }
+            if ($null -eq $v) { '' }
+            elseif ($v -is [string]) {
+                if ($v -eq '') { '""' }
+                else { ($v -replace "`r`n|`r|`n", '\n' -replace "`t", '\t') -replace '^(\d{4}-\d\d-\d\d)T00:00:00$', '$1' }
+            }
+            elseif ($v -is [datetime]) { $v.ToString('yyyy-MM-ddTHH:mm:ss', $inv) -replace 'T00:00:00$', '' }
+            elseif ($v -is [double])   { $v.ToString('R', $inv) }
+            else { [string]::Format($inv, '{0}', $v) }
+        }
+        @($cells) -join "`t"
+    }
+}
+
+function Get-PbiMap {
+    <#
+      模型地圖：每張表一行，列出欄位、型別、保護等級與量值名稱，最後是關聯線。
+      寫 DAX 之前看這一份就夠，不用分別讀結構、保護與關聯。不含公式與 M。
+
+        記號  ~ 換成代號　# 只能計數　+ 只能彙總　? 查不到等級　沒有記號就是開放
+
+      範例：
+        Get-PbiMap                    # 整個模型
+        Get-PbiMap -Table 'Fact*'     # 只看這些表，以及接到它們的關聯線
+
+      模型很大（完整地圖超過 12,000 字元）而且沒給 -Table 時，只列每張表有幾欄、幾個量值，
+      要哪張再讀哪張。確定要全部印出才加 -All。
+    #>
+    param([string]$Table, [switch]$All)
+    $prot   = $null
+    try { $prot = Invoke-PbiApi -Path "/api/protection" } catch { }
+    $schema = Invoke-PbiApi -Path "/api/schema"
+    $links  = @((Invoke-PbiApi -Path "/api/relationships").Relationships | Where-Object { $null -ne $_ })
+
+    $levels = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    if ($prot) { foreach ($t in @($prot.tables)) { foreach ($c in @($t.columns)) { if ($c) { $levels["$($t.name)`n$($c.name)"] = "$($c.level)" } } } }
+    $marks = @{ open = ''; pseudonym = '~'; countOnly = '#'; aggregateOnly = '+' }
+    $types = @{ String = '文字'; Int64 = '整數'; Double = '小數'; Decimal = '定點小數'; DateTime = '日期'; Boolean = '是否' }
+
+    if (-not $prot)              { "⚠️ 讀不到保護等級。標 ? 的欄位不要當成開放" }
+    elseif ($prot.problem)       { "⚠️ 保護設定讀不出來，查詢會被擋下：$($prot.problem)" }
+    elseif (-not $prot.enabled)  { "⚠️ 資料保護關閉中（appsettings.json），下面的等級不會強制執行" }
+    elseif ($prot.allOpen)       { "🔓 全開放：使用者在儀表板關閉了保護，每一欄的內容都讀得到" }
+    "記號：~ 換成代號　# 只能計數　+ 只能彙總　? 查不到等級　沒有記號就是開放"
+
+    $tables = @($schema.Tables | Where-Object { $null -ne $_ -and (-not $Table -or $_.Name -like $Table) })
+    if ($tables.Count -eq 0) { "沒有符合的資料表$(if ($Table) { "：$Table（一共有 $(@($schema.Tables).Count) 張）" })"; return }
+    $briefs = New-Object System.Collections.ArrayList
+    $lines  = foreach ($t in $tables) {
+        $line = Format-PbiName $t.Name
+        if ($t.IsHidden) { $line += ' [隱藏]' }
+        $guarded = 0
+        $groups = [ordered]@{}
+        foreach ($c in @($t.Columns | Where-Object { $null -ne $_ })) {
+            $type = "$($c.DataType)"; if ($types.ContainsKey($type)) { $type = $types[$type] }
+            $lv   = ''; $mark = '?'
+            if ($levels.TryGetValue("$($t.Name)`n$($c.Name)", [ref]$lv) -and $marks.ContainsKey($lv)) { $mark = $marks[$lv] }
+            if (-not $groups.Contains($type)) { $groups[$type] = New-Object System.Collections.ArrayList }
+            [void]$groups[$type].Add((Format-PbiName '' $c.Name) + $mark)
+            if ($mark) { $guarded++ }
+        }
+        foreach ($g in $groups.Keys) { $line += " | $g $(@($groups[$g]) -join ' ')" }
+        $items = @($t.CalculationItems | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
+        if ($items.Count -gt 0) { $line += " | 計算項目 $($items -join ' ')" }
+        $meas  = @($t.Measures | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
+        if ($meas.Count -gt 0)  { $line += " | 量值 $($meas -join ' ')" }
+        [void]$briefs.Add("$(Format-PbiName $t.Name)$(if ($t.IsHidden) { ' [隱藏]' })　欄位 $(@($t.Columns | Where-Object { $null -ne $_ }).Count)$(if ($guarded) { "（受限或查不到 $guarded）" })$(if ($meas.Count) { "　量值 $($meas.Count)" })")
+        $line
+    }
+    # 大模型的完整地圖動輒幾萬字元。沒指定表時先給目錄，要哪張再讀哪張
+    $size = (@($lines) | Measure-Object -Property Length -Sum).Sum
+    if (-not $Table -and -not $All -and $size -gt 12000) {
+        "模型很大：$($tables.Count) 張表，完整地圖約 $size 字元。這裡只列每張表有幾欄、幾個量值。"
+        "要看欄位：Get-PbiMap -Table <表名，可用 *>。確定要全部印出才加 -All。"
+        $briefs
+    } else { $lines }
+
+    $links = @($links | Where-Object { -not $Table -or $_.FromTable -like $Table -or $_.ToTable -like $Table })
+    # Power BI 替每個日期欄位自動建一張表，名稱是一長串代碼。寫 DAX 用不到那些名稱，只留下是哪些欄位
+    $autoLinks = @($links | Where-Object { "$($_.ToTable)" -like 'LocalDateTable_*' -or "$($_.ToTable)" -like 'DateTableTemplate_*' })
+    $links     = @($links | Where-Object { $autoLinks -notcontains $_ })
+    if ($links.Count -gt 0) {
+        "關聯（多 → 一，單向；例外寫在括號裡）："
+        foreach ($r in $links) {
+            $odd = @()
+            if (-not $r.IsActive) { $odd += '停用' }
+            if ("$($r.CrossFilterDirection)" -eq 'BothDirections') { $odd += '雙向' }
+            elseif ("$($r.CrossFilterDirection)" -ne 'OneDirection') { $odd += "篩選 $($r.CrossFilterDirection)" }
+            if ("$($r.Cardinality)" -ne 'Many -> One') { $odd += "$($r.Cardinality)" }
+            "$(Format-PbiName $r.FromTable $r.FromColumn) → $(Format-PbiName $r.ToTable $r.ToColumn)$(if ($odd.Count -gt 0) { "（$($odd -join '、')）" })"
+        }
+    }
+    if ($autoLinks.Count -gt 0) {
+        $dated = [ordered]@{}
+        foreach ($r in $autoLinks) {
+            if (-not $dated.Contains($r.FromTable)) { $dated[$r.FromTable] = @() }
+            $dated[$r.FromTable] += (Format-PbiName '' $r.FromColumn)
+        }
+        "接到自動日期表的日期欄位（Power BI 自動建立，表名不用寫進 DAX）：$(@($dated.Keys | ForEach-Object { "$(Format-PbiName $_ '') $($dated[$_] -join ' ')" }) -join '、')"
+    }
+}
 
 function Get-PbiSchema {
     <#  全部資料表、欄位、DAX 量值原始碼、Power Query M 腳本 #>
@@ -363,12 +509,31 @@ function Get-PbiRelationships {
 }
 
 function Get-PbiMeasures {
-    <#  攤平所有量值成一張表，方便 grep / 比對命名 #>
-    param([string]$TableFilter)
+    <#
+      攤平所有量值成一張表，方便 grep / 比對命名。
+
+      要讀公式時加 -Text：印出完整的公式，表名每張表只印一次。不加的話 PowerShell 的表格只印多行公式的第一行，
+      後面變成「...」，看起來像是讀完了。
+
+      範例：
+        Get-PbiMeasures -Name '*營收*' -Text      # 名稱符合的量值，完整公式
+        Get-PbiMeasures -TableFilter 量值 -Text
+        Get-PbiMeasures | Select-Object Table, Measure, Format
+
+      -Text 沒有指定 -Name 或 -TableFilter、量值又超過 30 個時，只列名稱，要哪個再讀哪個的公式。
+      確定要全部印出才加 -All。
+    #>
+    param(
+        [string]$TableFilter,
+        [string]$Name,
+        [switch]$Text,
+        [switch]$All
+    )
     $schema = Get-PbiSchema
     $out = foreach ($t in $schema.Tables) {
         if ($TableFilter -and $t.Name -notlike $TableFilter) { continue }
         foreach ($m in $t.Measures) {
+            if ($Name -and $m.Name -notlike $Name) { continue }
             [PSCustomObject]@{
                 Table         = $t.Name
                 Measure       = $m.Name
@@ -379,15 +544,67 @@ function Get-PbiMeasures {
             }
         }
     }
-    $out
+    if (-not $Text) { return $out }
+    if (-not $Name -and -not $TableFilter -and -not $All -and @($out).Count -gt 30) {
+        "共 $(@($out).Count) 個量值，這裡只列名稱。要看公式：Get-PbiMeasures -Name <名稱，可用 *> -Text。確定要全部印出才加 -All。"
+        foreach ($g in @($out | Group-Object Table)) { "$(Format-PbiName $g.Name)：$(@($g.Group | ForEach-Object { Format-PbiName '' $_.Measure }) -join ' ')" }
+        return
+    }
+    $n = 0; $table = $null
+    foreach ($m in $out) {
+        $n++
+        if ($m.Table -ne $table) { $table = $m.Table; Format-PbiName $table }   # 表名每張表印一次：長表名不用每個量值重複
+        $head = Format-PbiName '' $m.Measure
+        if ($m.Format)      { $head += "　格式 $($m.Format)" }
+        if ($m.Description) { $head += "　說明 $("$($m.Description)" -replace '\s*[\r\n]+\s*', ' ')" }
+        "── $head"
+        ("$($m.Expression)" -replace "`r`n?", "`n").Trim("`n").TrimEnd()
+    }
+    if ($n -eq 0) { "沒有符合的量值" }
 }
 
 function Get-PbiRoles       { Invoke-PbiApi -Path "/api/roles" }
 function Get-PbiExpressions { Invoke-PbiApi -Path "/api/expressions" }
 
 function Test-PbiModel {
-    <#  模型健檢：壞掉的公式、雙向關聯、孤島表、可能沒人用的欄位…… #>
-    Invoke-PbiApi -Path "/api/validate" -TimeoutSec 180
+    <#
+      模型健檢：壞掉的公式、雙向關聯、孤島表、可能沒人用的欄位……
+      加 -Text 列出每一項的名稱，只列有東西的項目。不加的話回傳物件，直接印出來看不到內容。
+    #>
+    param([switch]$Text)
+    $r = Invoke-PbiApi -Path "/api/validate" -TimeoutSec 180
+    if (-not $Text) { return $r }
+    $f = $r.findings
+    $broken = @($f.brokenObjects | Where-Object { $null -ne $_ })
+    if ($broken.Count -eq 0) { "沒有壞掉的公式" } else { "壞掉的公式 $($broken.Count)（一定要處理，以下其他項目只是建議）：" }
+    foreach ($b in $broken) {
+        # 引擎的錯誤訊息會引用資料（型別轉換失敗時，引號裡就是那個值），所以引號裡的內容不印
+        $why = "$($b.error)" -replace '\s+', ' ' -replace '''[^'']*''|"[^"]*"', '''…'''
+        "   $($b.object)：$why"
+    }
+    $lists = [ordered]@{
+        '雙向關聯' = $f.biDirectionalRelationships; '多對多關聯' = $f.manyToManyRelationships; '停用的關聯' = $f.inactiveRelationships
+        '同名量值' = $f.duplicateMeasureNames; '沒設格式的量值' = $f.measuresWithoutFormat; '孤島表' = $f.islandTables
+        '可能沒用到的資料行（沒算報表裡的使用）' = $f.possiblyUnusedColumns; '該改成量值的計算資料行' = $f.calcColumnsUsingAggregation
+    }
+    foreach ($k in $lists.Keys) {
+        $items = @($lists[$k] | Where-Object { $null -ne $_ } | ForEach-Object {
+            if ($_ -is [string]) { $_ } elseif ($_.path) { $_.path } else { "[$($_.measure)]（$(@($_.tables) -join '、')）" } })
+        if ($items.Count -eq 0) { continue }
+        # 同一張表的項目只寫一次表名：一張表有 57 個資料行，就少寫 56 次
+        $grouped = [ordered]@{}; $plain = $false
+        foreach ($item in $items) {
+            $part = [regex]::Match($item, "^('(?:[^']|'')*')(\[.+\])$")
+            if (-not $part.Success) { $plain = $true; break }
+            if (-not $grouped.Contains($part.Groups[1].Value)) { $grouped[$part.Groups[1].Value] = @() }
+            $grouped[$part.Groups[1].Value] += $part.Groups[2].Value
+        }
+        if (-not $plain) {
+            $items = @($grouped.Keys | ForEach-Object { if ($grouped[$_].Count -eq 1) { "$_$($grouped[$_][0])" } else { "$_ $($grouped[$_] -join ' ')" } })
+        }
+        "$k $(@($lists[$k] | Where-Object { $null -ne $_ }).Count)：$($items -join '、')"
+    }
+    if ([int]$f.autoDateTableCount -gt 0) { "自動日期表 $($f.autoDateTableCount)" }
 }
 
 function Test-PbiReport {
@@ -409,8 +626,141 @@ function Test-PbiReport {
         "$($r.pages) 頁 / $($r.visuals) 個視覺：$($r.errorCount) 個錯誤、$($r.warningCount) 個警告"
         $r.errors   | Format-Table page, visual, kind, detail -Wrap
         $r.warnings | Group-Object kind | Select-Object Count, Name
+
+      給 AI 讀請加 -Text：每個問題一行，同一個視覺只寫一次。不加的話清單會被截斷成「...」。
+
+      -Page <頁面名稱或其中幾個字>  多列出那一頁每個視覺的位置與大小，由上到下。
+      確認排版用這個，不用截圖：位置、大小、有沒有重疊或超出頁面都看得出來，而且不到一秒、不帶任何資料。
+        Test-PbiReport -Page 總覽
     #>
-    Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+    param([switch]$Text, [string]$Page)
+    $r = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+    if (-not $Text -and -not $Page) { return $r }
+    "$($r.pages) 頁／$($r.visuals) 個視覺：$($r.errorCount) 個錯誤、$($r.warningCount) 個警告（$($r.report)）"
+    $sets = @(
+        @{ Title = '錯誤（會讓視覺壞掉或變成空白）'; Items = $r.errors; Total = [int]$r.errorCount },
+        @{ Title = '警告（值得看一眼，不一定是錯）'; Items = $r.warnings; Total = [int]$r.warningCount })
+    foreach ($set in $sets) {
+        $items = @($set.Items | Where-Object { $null -ne $_ })
+        if ($items.Count -eq 0) { continue }
+        "$($set.Title)：$(if ($items.Count -lt $set.Total) { "只列出前 $($items.Count) 個" })"
+        $places = [ordered]@{}
+        foreach ($item in $items) {
+            $place = "$($item.page)$(if ($item.visual) { " / $($item.visual)" })"
+            if (-not $places.Contains($place)) { $places[$place] = @() }
+            $places[$place] += "$($item.kind)：$($item.detail)"
+        }
+        foreach ($place in $places.Keys) {
+            "   $place"
+            foreach ($line in $places[$place]) { "      $line" }
+        }
+    }
+    if (-not $Page) { return }
+    $rows = @($r.layout | Where-Object { $_.page -like "*$Page*" })
+    if ($rows.Count -eq 0) { "找不到名稱含「$Page」的頁面，沒有列出版面。"; return }
+    foreach ($group in ($rows | Group-Object page)) {
+        $first = $group.Group[0]
+        "版面「$($group.Name)」$($first.pageW)x$($first.pageH)，$($group.Count) 個視覺（x,y 寬x高，由上到下）："
+        foreach ($v in ($group.Group | Sort-Object y, x)) {
+            $what = if ($v.title) { "$($v.type)「$($v.title)」" } else { [string]$v.type }
+            "   $($v.x),$($v.y) $($v.w)x$($v.h)  $what  $($v.visual)$(if ($v.hidden) { '（隱藏）' })$(if ($v.grouped) { '（群組，座標相對群組）' })"
+        }
+    }
+}
+
+function Get-PbiDesktopState {
+    <#
+      Power BI Desktop 本身的狀態：開的是哪個檔、有沒有未存檔的變更。
+      available 是 false 代表這台電腦連不上 Desktop Bridge：重新載入與截圖要退回請使用者動手。
+      blocked 是 true 代表功能有，但 Power BI 現在不接受操作，多半開著一個對話框：請使用者關掉它。
+      給 AI 讀請加 -Text，只回一行。
+    #>
+    param([switch]$Text)
+    $r = Invoke-PbiApi -Path "/api/desktop-state"
+    if (-not $Text) { return $r }
+    if ($r.blocked) { return [string]$r.reason }
+    if (-not $r.available) { return "Desktop Bridge 連不上：$($r.reason)" }
+    $name = if ($r.file) { Split-Path ([string]$r.file) -Leaf } else { '(未命名)' }
+    "${name}（$($r.kind)）：$(if ($r.hasUnsavedChanges) { '有未存檔的變更' } else { '沒有未存檔的變更' })"
+}
+
+function Update-PbiReport {
+    <#
+      改完 PBIP 的報表檔之後，讓 Power BI 從磁碟重新載入。取代「請使用者按接受變更」。
+      會先跑報表健檢，有錯誤就不載入（-SkipCheck 跳過）。成功時只回一行。
+
+      Power BI 裡有未存檔的變更時服務會拒絕（409）：重新載入會用磁碟上的內容蓋掉記憶體裡的。
+      所以模型的變更要先存檔：Save-PbiModel -Expect <每一個剛寫的名稱>。
+
+      -Model  連模型定義一起重新載入。只有磁碟上的模型檔被改過才需要。
+    #>
+    param([switch]$Model, [switch]$SkipCheck)
+    $checked = ''
+    if (-not $SkipCheck) {
+        $check = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+        if ([int]$check.errorCount -gt 0) {
+            throw "沒有重新載入：報表健檢有 $($check.errorCount) 個錯誤。先跑 Test-PbiReport -Text 看是哪些，修好再載入。"
+        }
+        $checked = "；報表健檢 0 個錯誤、$([int]$check.warningCount) 個警告"
+    }
+    $r = Invoke-PbiApi -Path "/api/desktop-reload" -Method POST -Body @{ ReloadModel = [bool]$Model } -TimeoutSec 240
+    "$($r.message)（$($r.seconds) 秒）$checked"
+}
+
+function Get-PbiScreenshot {
+    <#
+      擷取報表的一頁或其中一塊，存成 PNG，回傳檔案路徑與一行說明。只適用 PBIP。
+
+      使用者要求才截。確認排版用 Test-PbiReport -Page，看數字用 Invoke-Dax。截圖會把畫面上的值原樣帶進對話，
+      資料保護遮不到圖裡的內容；每截一張，Power BI 會跳到最上面一下。要截就只截需要的那一塊，圖越小也越省。
+
+      哪一頁都可以直接截，不用先在 Power BI 切過去：
+        Power BI 目前顯示的那一頁   約 1.5 秒
+        其他頁                      約 3 秒起，Power BI 現畫一張才回來、不比對（輸出會標出來）；之後回頭截目前那一頁，頭幾秒它還在重畫
+        報表檔剛改過                自動健檢、重新載入，等 Power BI 畫完才交圖：目前那一頁 3 到 8 秒，其他頁 10 到 15 秒
+      改完檔案直接截就好，不用另外 Update-PbiReport。
+      截的時候 Power BI 的視窗會被放到最上面一下再放回去，不搶焦點，縮到最小會先還原：
+      被蓋住或縮小時它一張要畫好幾秒。
+
+      服務檢查的是整頁用到的欄位（含篩選條件），不是要截的那一塊：直接放上去的欄位都是「開放」、
+      量值與計算資料行只是計數或彙總，才直接截；
+      會顯示受限欄位的內容就回 403，換範圍沒有用，照回應的 hint 處理。
+      目前顯示的那一頁只截得到螢幕上看得到的部分：不在畫面上的範圍是一張空白的圖（輸出會標出來，不用開）。
+      不給範圍時拿到整個報表區，含右邊的篩選窗格。拿到圖先確認是不是要的那一塊。
+
+      -Page       頁面的顯示名稱或 ID
+      -Visual     只截這個視覺（visuals 底下的資料夾名稱，Test-PbiReport 會列出來）
+      -Region     只截這一塊：x, y, 寬, 高，和 visual.json 的 position 同一種座標
+      -AskUser    被 403 擋下、回應的 canAskUser 是 true，而且已經向使用者說明過，才加
+      -SkipCheck  報表檔改過也不跑健檢，直接重新載入
+
+      範例：
+        Get-PbiScreenshot -Page 總覽 -Region 0,480,1280,300
+    #>
+    param([Parameter(Mandatory)][string]$Page, [string]$Visual, [double[]]$Region,
+          [double]$Scale = 1.0, [switch]$AskUser, [switch]$SkipCheck)
+    $body = @{ Page = $Page; Scale = $Scale }
+    if ($Visual)    { $body['Visual']  = $Visual }
+    if ($Region)    { $body['Region']  = @($Region) }
+    if ($AskUser)   { $body['AskUser'] = $true }
+    if ($SkipCheck) { $body['Checked'] = $true }
+    $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
+    if ($r.needsCheck) {
+        # 報表檔改過，服務要重新載入才截得到新的版面。壞掉的檔案不該載入，所以先健檢；檔案沒改過不會走到這裡
+        $check = Invoke-PbiApi -Path "/api/validate-report" -TimeoutSec 180
+        if ([int]$check.errorCount -gt 0) {
+            throw "沒有截圖：報表健檢有 $($check.errorCount) 個錯誤，截圖之前會重新載入，壞掉的檔案不該載入。先跑 Test-PbiReport -Text 看是哪些，修好再截。"
+        }
+        $body['Checked'] = $true
+        $r = Invoke-PbiApi -Path "/api/desktop-screenshot" -Method POST -Body $body -TimeoutSec 240
+    }
+    "$($r.file)"
+    $where = if ($r.region) { "的一塊（$(@($r.region) -join ', ')）" } else { '目前看得到的報表區（含篩選窗格）' }
+    $size  = if ($r.width) { "$($r.width)x$($r.height)，" } else { '' }
+    "「$($r.page)」$where，$size$([math]::Round([double]$r.bytes / 1KB)) KB，整頁 $($r.visuals) 個視覺都檢查過$(if ($r.reloaded) { '，先重新載入過' })$(if ($r.asked) { '，使用者已同意' })$(if ($r.restored) { '，視窗原本縮到最小、已還原' })"
+    if ($r.blank) { "⚠ 這張圖幾乎是空白的，不用開。那一塊多半不在螢幕上：只截得到看得到的部分，請使用者把它捲進畫面再截。" }
+    elseif ($r.single) { "ℹ 不是目前顯示的頁：Power BI 現畫一張才回來，沒有比對。圖不完整就再截一次。" }
+    elseif ($r.settled -eq $false) { "⚠ 等了 $([math]::Round([double]$r.waitedMs / 1000)) 秒畫面還在變（有視覺還在載入，或頁面上有動畫），圖可能不完整。過一會兒再截一次。" }
 }
 
 function Get-PbiMQuery {
@@ -527,7 +877,9 @@ function Compare-PbiTableProfile {
 function Invoke-Dax {
     <#
       執行唯讀 DAX 查詢。查詢必須以 EVALUATE 或 DEFINE 開頭。
-      範例：(Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])').Rows
+      範例：Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])' -Text
+
+      要讀結果時加 -Text：欄名只出現一次，每列一行，被截斷會講。要在管線裡再處理才用 .Rows。
 
       ⚠️ 資料保護由伺服器把關。每個欄位有一個等級（使用者在儀表板的「資料保護」分頁設定，
          用 Get-PbiProtection 查）：
@@ -558,7 +910,9 @@ function Invoke-Dax {
         [int]$MaxRows = 1000,
         [int]$TimeoutSeconds = 60,
         # 這句查詢被資料保護擋下時，請使用者在確認視窗決定要不要放行這一次。先向使用者說明過再用。
-        [switch]$AskUser
+        [switch]$AskUser,
+        # 把結果排成文字，給 AI 直接讀
+        [switch]$Text
     )
     $body    = @{ Query = $Query; MaxRows = $MaxRows; TimeoutSeconds = $TimeoutSeconds }
     $timeout = $TimeoutSeconds + 30
@@ -570,7 +924,8 @@ function Invoke-Dax {
         # 伺服器會先跑一次（被擋下）、等使用者回答（最多 120 秒）、同意之後再跑一次
         $timeout = 2 * $TimeoutSeconds + 200
     }
-    Invoke-PbiApi -Path "/api/query" -Method POST -Body $body -TimeoutSec $timeout
+    $r = Invoke-PbiApi -Path "/api/query" -Method POST -Body $body -TimeoutSec $timeout
+    if ($Text) { Format-PbiRows $r } else { $r }
 }
 
 # ---------------------------------------------------------------------------
@@ -592,19 +947,40 @@ function Get-PbiProtection {
       範例：
         Get-PbiProtection                         # 哪些欄位受限
         Get-PbiProtection -Table Sales -All       # Sales 每一欄的等級
+        Get-PbiProtection -Text                   # 給 AI 讀：一個等級一行
         (Get-PbiProtection -Raw).summary          # 各等級有幾欄
         (Get-PbiProtection -Raw).allOpen          # 這份模型是不是全開放
     #>
     param(
         [string]$Table,
         [switch]$All,
-        [switch]$Raw
+        [switch]$Raw,
+        [switch]$Text
     )
     $r = Invoke-PbiApi -Path "/api/protection"
     if ($Raw) { return $r }
     if (-not $r.enabled) { Write-Warning "資料保護目前是關閉的（appsettings.json 的 DataProtection:Enabled），下列等級不會被強制執行。" }
     if ($r.problem)      { Write-Warning $r.problem }
     if ($r.allOpen)      { Write-Warning "這份模型的保護已由使用者在儀表板關閉（全開放，自 $($r.allOpenSince)）：每一欄都是開放，下面不會有受限的欄位；-All 的 Underlying 欄是恢復後會回到的等級。要恢復請他到儀表板按「恢復保護」。" }
+    if ($Text) {
+        # 一個等級一行。物件輸出是一個欄位一行，13 個受限的欄位就要 90 行
+        $levelNames = [ordered]@{ pseudonym = '換成代號'; countOnly = '只能計數'; aggregateOnly = '只能彙總' }
+        if ($All) { $levelNames['open'] = '開放' }
+        $shown = 0
+        foreach ($level in $levelNames.Keys) {
+            $count = 0
+            $parts = @(foreach ($t in $r.tables) {
+                if ($Table -and $t.name -notlike $Table) { continue }
+                $cols = @($t.columns | Where-Object { $_.level -eq $level } | ForEach-Object { Format-PbiName '' $_.name })
+                $count += $cols.Count
+                if ($cols.Count -eq 1) { "$(Format-PbiName $t.name '')$($cols[0])" }
+                elseif ($cols.Count -gt 1) { "$(Format-PbiName $t.name '') $($cols -join ' ')" }
+            })
+            if ($count -gt 0) { $shown++; "$($levelNames[$level]) $count：$($parts -join '、')" }
+        }
+        if ($shown -eq 0) { '沒有受限的欄位' }
+        return
+    }
     foreach ($t in $r.tables) {
         if ($Table -and $t.name -notlike $Table) { continue }
         foreach ($c in $t.columns) {
@@ -648,16 +1024,18 @@ function Set-PbiProtection {
 }
 
 # ---------------------------------------------------------------------------
-# 報表風格（MOXA 模式）
+# 報表風格（照原報表，或照一份風格文件）
 # ---------------------------------------------------------------------------
 
 function Get-PbiReportStyle {
     <#
-      這份報表做頁面與視覺時用哪一套風格。每份報表各自記住，使用者在儀表板上方的「照原報表｜MOXA 模式」切換。
+      這份報表做頁面與視覺時照什麼。每份報表各自記住，使用者在儀表板的「客製」分頁切換。
 
         mode = default  照原報表：沿用這份報表既有頁面的版面、配色、字級（預設）
-        mode = moxa     MOXA 模式：新頁面與視覺照 .claude\skills\moxa-pbi-style
+        mode = 其他     一份風格文件的 id。style.guide 是做之前要先讀的檔案。
+                        style.found 是 false 代表那一份現在找不到：先告訴使用者，照原報表做
 
+      styles 是這台電腦上所有的風格文件（放在 packsFolder），problems 是不能用的資料夾與原因。
       做頁面、加視覺之前看一眼。Get-PbiOverview 也會印出來。
     #>
     Invoke-PbiApi -Path "/api/report-style"
@@ -665,14 +1043,15 @@ function Get-PbiReportStyle {
 
 function Set-PbiReportStyle {
     <#
-      切換這份報表的風格模式。平常由使用者在儀表板切換 —— 使用者明確要求時才用這個。
+      切換這份報表的風格。平常由使用者在儀表板切換 —— 使用者明確要求時才用這個。
+      給 default（照原報表），或 Get-PbiReportStyle 的 styles 裡的一個 id。
 
       範例：
-        Set-PbiReportStyle moxa
+        Set-PbiReportStyle neutral
         Set-PbiReportStyle default
     #>
-    param([Parameter(Mandatory, Position=0)][ValidateSet('default','moxa')][string]$Mode)
-    Invoke-PbiApi -Path "/api/report-style" -Method POST -Body @{ Mode = $Mode }
+    param([Parameter(Mandatory, Position=0)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$')][Alias('Style')][string]$Mode)
+    Invoke-PbiApi -Path "/api/report-style" -Method POST -Body @{ Mode = $Mode.ToLowerInvariant() }
 }
 
 function Invoke-PbiDmv {
@@ -1196,6 +1575,9 @@ function Invoke-PbiBatch {
                 upsert-calc-item / delete-calc-item / upsert-role / delete-role /
                 upsert-expression / delete-expression / update-m / set-model-props
 
+      Args 的名稱和對應的單一指令送出的相同（FormatString、IsHidden、FilterExpression…）。
+      寫錯名稱會被拒絕，錯誤訊息會列出可用的名稱。
+
       update-m 也可以放進批次，但寫入只改模型那一份、不會重抓資料 —— 之後仍要讓它生效
       （Desktop 有提示就請使用者按「套用」，沒有就 Invoke-PbiRefresh -Table），再確認留下的版本。
     #>
@@ -1219,13 +1601,15 @@ function Get-PbiHelp {
     Write-Host "   開工  Get-PbiOverview   ← 一次看完：選定的 PBI、模型大小、健檢、資料保護" -ForegroundColor Yellow
     Write-Host "   實例  Get-PbiInstances / Use-PbiInstance / Get-PbiInfo   ← 同時開多個 PBI 時先用這個" -ForegroundColor Yellow
     Write-Host "   檢查  Test-PbiBridge / Test-PbiModel / Test-PbiReport" -ForegroundColor Gray
-    Write-Host "   讀取  Get-PbiSchema / Get-PbiRelationships / Get-PbiMeasures / Get-PbiRoles / Get-PbiExpressions" -ForegroundColor Gray
-    Write-Host "   查詢  Invoke-Dax / Invoke-PbiDmv / Get-PbiModelStats" -ForegroundColor Gray
+    Write-Host "   地圖  Get-PbiMap   ← 寫 DAX 之前看這個：欄位、保護等級、量值名稱、關聯" -ForegroundColor Yellow
+    Write-Host "   讀取  Get-PbiMeasures -Name <量值> -Text / Get-PbiRelationships / Get-PbiSchema / Get-PbiRoles / Get-PbiExpressions" -ForegroundColor Gray
+    Write-Host "   查詢  Invoke-Dax -Text / Invoke-PbiDmv / Get-PbiModelStats" -ForegroundColor Gray
     Write-Host "   保護  Get-PbiProtection / Set-PbiProtection   ← 每個欄位 AI 讀不讀得到（使用者在儀表板設定）" -ForegroundColor Gray
-    Write-Host "   風格  Get-PbiReportStyle / Set-PbiReportStyle  ← 做頁面時照原報表或 MOXA 模式（使用者在儀表板切換）" -ForegroundColor Gray
+    Write-Host "   風格  Get-PbiReportStyle / Set-PbiReportStyle  ← 做頁面時照原報表，或照一份風格文件（使用者在儀表板切換）" -ForegroundColor Gray
     Write-Host "   PQ    Get-PbiMQuery / Set-PbiMQuery / Get-PbiTableProfile / Compare-PbiTableProfile" -ForegroundColor Gray
     Write-Host "   安全  New-PbiSnapshot / Get-PbiSnapshots / Restore-PbiSnapshot" -ForegroundColor Gray
     Write-Host "   生效  Save-PbiModel / Invoke-PbiRefresh" -ForegroundColor Gray
+    Write-Host "   報表  Get-PbiDesktopState / Update-PbiReport / Get-PbiScreenshot   ← 改完 PBIP 報表檔：重新載入、看畫面" -ForegroundColor Yellow
     Write-Host "   量值  Set-PbiMeasure / Remove-PbiMeasure / Move-PbiMeasure" -ForegroundColor Gray
     Write-Host "   結構  Add-PbiColumn / Set-PbiColumn / Remove-PbiColumn / New-PbiTable / Remove-PbiTable / Rename-PbiObject" -ForegroundColor Gray
     Write-Host "   關聯  Set-PbiRelationship / Remove-PbiRelationship" -ForegroundColor Gray
@@ -1240,7 +1624,7 @@ function Get-PbiHelp {
 #   · 非互動、或被別的腳本載入 → 只印一行
 #   · $env:PBI_BRIDGE_QUIET = '1' → 什麼都不印
 if ($env:PBI_BRIDGE_QUIET -ne '1') {
-    $pbiBrief = [bool]$MyInvocation.ScriptName -or
+    $pbiBrief = $script:PbiCaptured -or [bool]$MyInvocation.ScriptName -or
                 ([Environment]::GetCommandLineArgs() -contains '-NonInteractive')
     if ($pbiBrief) {
         Write-Host "✅ PBI-Bridge 已載入（指令清單：Get-PbiHelp）" -ForegroundColor Green

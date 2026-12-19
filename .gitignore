@@ -2,6 +2,10 @@
 # ⚠️ bin/ 底下有一份 appsettings.json 的副本；舊版產生的那一份裡還有 API Key —— 一定要排除
 pbibridge_csharp/bin/
 pbibridge_csharp/obj/
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
 
 # 忽略可能不小心存放的大型 Power BI 檔案
 *.pbix
@@ -31,5 +35,13 @@ snapshots/
 PowerQuery_Scripts/
 audit/
 
+# 風格文件：隨產品附的只有範例。自己加的（例如公司內部的風格）留在本機，不進這個公開的 repo
+/packs/*
+!/packs/README.md
+!/packs/style.neutral/
+
 # 分享版 zip 的輸出（tools\Build-ShareBundle.ps1）
 dist/
+
+# 產品化計畫的匯出檔：只放在維護者的電腦，這個 repo 是公開的（tools\Build-ShareBundle.ps1 的 $PrivateFiles 也排除了它）
+docs/plan/productization-plan.md

@@ -3,6 +3,17 @@
     "deny": [
       "Read(~/AppData/Local/PBI_AI_Bridge/**)",
       "Edit(~/AppData/Local/PBI_AI_Bridge/**)"
+    ],
+    "ask": [
+      "Edit(/tools/guard/**)",
+      "Edit(/src/Core/Guard/**)",
+      "Edit(/.githooks/**)",
+      "Edit(/.github/**)",
+      "Edit(/.claude/**)",
+      "Edit(/.codex/**)",
+      "Edit(/.cursor/**)",
+      "Edit(/.gemini/**)",
+      "Edit(/docs/decisions/loosening-approvals.md)"
     ]
   },
   "hooks": {
@@ -13,6 +24,15 @@
           {
             "type": "command",
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR\\.claude\\hooks\\guard-data-access.ps1\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Read|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR\\tools\\guard\\hook.ps1\" -Agent claude"
           }
         ]
       }

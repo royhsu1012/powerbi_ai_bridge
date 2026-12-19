@@ -3,7 +3,8 @@
 # =============================================================================
 # 用法（在專案根目錄）：
 #   .\tools\Build-ShareBundle.ps1                     # → dist\PBI_AI_Bridge_<yyyyMMdd>.zip
-#   .\tools\Build-ShareBundle.ps1 -IncludeMoxaSkill   # 連同 .claude\skills\moxa-pbi-style（公司內部分享才用）
+#   .\tools\Build-ShareBundle.ps1 -IncludeStyle style.acme   # 連同 packs\ 裡自己加的風格文件（例如公司內部的風格）
+#   .\tools\Build-ShareBundle.ps1 -IncludeSkill my-skill      # 連同 .claude\skills\ 裡自己加的資料夾（例如風格文件用到的腳本）
 #   .\tools\Build-ShareBundle.ps1 -Version 1.2        # 自訂版本字串
 #   .\tools\Build-ShareBundle.ps1 -SelfTest           # 只測外洩掃描本身有沒有效，不打包
 #
@@ -15,7 +16,7 @@
 #      白名單外、但在工具資料夾裡的檔案會列出來，提醒你有沒有漏掉該分享的
 #   2. 複製完再做一次外洩掃描，命中就中止、刪掉暫存、不產生 zip。
 #      只印「檔名:行號:規則名」，絕不印出命中的內容 —— 掃描本身不該變成外洩管道
-#   3. 防毒相容：只讀專案資料夾裡指定的檔案；遞迴只發生在 docs\、skill 資料夾與 dist\ 的暫存區；
+#   3. 防毒相容：只讀專案資料夾裡指定的檔案；遞迴只發生在 docs\、packs\ 裡要帶走的資料夾、明確要求的 skill 資料夾與 dist\ 的暫存區；
 #      不啟動任何程式（版本來源直接讀 .git 的檔案，不呼叫 git）
 #
 # 參考另一份 PBI AI Bridge 分支的同名腳本（2026-10-21 版）的做法。
@@ -23,9 +24,12 @@
 
 param(
     [string]$Version = (Get-Date -Format 'yyyyMMdd'),
-    [switch]$IncludeMoxaSkill,
+    [string[]]$IncludeStyle = @(),
+    [string[]]$IncludeSkill = @(),
     [switch]$SelfTest
 )
+# 輸出被程式擷取時改用 UTF-8，否則簡體字與符號會變成問號。要比任何輸出都早（說明在 PBI-Bridge.ps1 開頭）
+try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } } catch { }
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
@@ -43,23 +47,103 @@ $Whitelist = @(
     'AGENTS.md'
     '.gitignore'
     '.gitattributes'
-    'API_Documentation.html'
     'PowerBI_Visualizer.html'
+    'packs\README.md'
     'tools\PBI-Bridge.ps1'
     'tools\Test-DataGuard.ps1'
     'tools\Test-BridgeClient.ps1'
     'tools\Build-ShareBundle.ps1'
     'tools\launcher-text.txt'
-    'pbibridge_csharp\Program.cs'
+    'pbibridge_csharp\Approval\DashboardRequest.cs'
+    'pbibridge_csharp\Approval\DataShapeGate.cs'
+    'pbibridge_csharp\Approval\HumanConfirm.cs'
+    'pbibridge_csharp\Approval\HumanPresence.cs'
+    'pbibridge_csharp\Approval\OpenTickets.cs'
+    'pbibridge_csharp\ConsoleSymbolWriter.cs'
+    'pbibridge_csharp\Endpoints\AllOpen.cs'
+    'pbibridge_csharp\Endpoints\Batch.cs'
+    'pbibridge_csharp\Endpoints\ConnectorCalls.cs'
+    'pbibridge_csharp\Endpoints\Desktop.cs'
+    'pbibridge_csharp\Endpoints\Protection.cs'
+    'pbibridge_csharp\Endpoints\Query.cs'
+    'pbibridge_csharp\Endpoints\Read.cs'
+    'pbibridge_csharp\Endpoints\ReportStyle.cs'
+    'pbibridge_csharp\Endpoints\SaveAndRefresh.cs'
+    'pbibridge_csharp\Endpoints\Settings.cs'
+    'pbibridge_csharp\Endpoints\Snapshots.cs'
+    'pbibridge_csharp\Endpoints\Writes.cs'
     'pbibridge_csharp\pbibridge_csharp.csproj'
+    'pbibridge_csharp\Program.cs'
+    'pbibridge_csharp\ReportValidation\ReportValidator.cs'
+    'pbibridge_csharp\Save\SaveScope.cs'
+    'pbibridge_csharp\Save\SendSave.cs'
+    'pbibridge_csharp\Stores\ApiKeyStore.cs'
+    'pbibridge_csharp\Stores\ModelKey.cs'
+    'pbibridge_csharp\Stores\ProtectionStore.cs'
+    'pbibridge_csharp\Stores\ReportStyleStore.cs'
+    'pbibridge_csharp\TextHelpers.cs'
+    'src\Connectors\Desktop\BatchRunner.cs'
+    'src\Connectors\Desktop\DerivationLoader.cs'
+    'src\Connectors\Desktop\Desktop.csproj'
+    'src\Connectors\Desktop\DesktopBridge.cs'
+    'src\Connectors\Desktop\DesktopWindow.cs'
+    'src\Connectors\Desktop\EngineErrors.cs'
+    'src\Connectors\Desktop\InstanceDiscovery.cs'
+    'src\Connectors\Desktop\ModelDax.cs'
+    'src\Connectors\Desktop\ModelGate.cs'
+    'src\Connectors\Desktop\ModelHelpers.cs'
+    'src\Connectors\Desktop\ModelOperations.CalcGroups.cs'
+    'src\Connectors\Desktop\ModelOperations.cs'
+    'src\Connectors\Desktop\ModelOperations.PowerQuery.cs'
+    'src\Connectors\Desktop\ModelOperations.Relationships.cs'
+    'src\Connectors\Desktop\ModelOperations.Rename.cs'
+    'src\Connectors\Desktop\ModelOperations.Roles.cs'
+    'src\Connectors\Desktop\ModelOperations.Tables.cs'
+    'src\Connectors\Desktop\ModelSession.cs'
+    'src\Connectors\Desktop\ModelValidation.cs'
+    'src\Connectors\Desktop\PbiInstance.cs'
+    'src\Connectors\Desktop\QueryRunner.cs'
+    'src\Connectors\Desktop\RefreshKinds.cs'
+    'src\Connectors\Desktop\ReportPages.cs'
+    'src\Connectors\Desktop\SchemaReader.cs'
+    'src\Connectors\Desktop\SnapshotGuard.cs'
+    'src\Connectors\Desktop\SnapshotRestore.cs'
+    'src\Core\Core.csproj'
+    'src\Core\Guard\DataGuard.Checks.cs'
+    'src\Core\Guard\DataGuard.cs'
+    'src\Core\Guard\DataGuard.Derivations.cs'
+    'src\Core\Guard\DataGuard.Policy.cs'
+    'src\Core\Guard\DataGuard.Scan.cs'
+    'src\Core\Guard\DmvGuard.cs'
+    'src\Core\Guard\KnownFunctions.cs'
+    'src\Core\Operations\DaxRename.cs'
+    'src\Core\Operations\IModelTarget.cs'
+    'src\Core\Operations\ModelResult.cs'
+    'src\Core\Operations\OpException.cs'
+    'src\Core\Operations\QueryProtection.cs'
+    'src\Core\Operations\Requests.cs'
+    'src\Core\Packs\StyleChoiceFile.cs'
+    'src\Core\Packs\StylePacks.cs'
     'pbibridge_csharp\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
     '.claude\settings.json'
     '.claude\hooks\guard-data-access.ps1'
+    'tools\guard\hook.ps1'                          # .claude\settings.json 會呼叫它；少了它每個動作都會報錯
+    'tools\guard\policy.txt'                        # hook.ps1 的規則；讀不到時它會擋下所有動作
 )
 # 整個資料夾（相對專案根，連同子資料夾）
-$WhitelistDirs = @('docs')
-# MOXA 報表風格：同事寫的、含公司內部資訊 —— 只在公司內部分享時明確要求才帶
-if ($IncludeMoxaSkill) { $WhitelistDirs += '.claude\skills\moxa-pbi-style' }
+$WhitelistDirs = @('docs', 'packs\style.neutral')
+# 在上面的資料夾裡、但不能帶走的檔案：只放在維護者的電腦，.gitignore 也排除了它們
+$PrivateFiles = @('docs\plan\productization-plan.md')
+# 自己加的風格文件（例如公司內部的風格）預設不帶，明確要求才帶。只收 packs\ 底下的資料夾名稱，不收路徑
+foreach ($name in $IncludeStyle) {
+    if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "-IncludeStyle 要給 packs\ 底下的資料夾名稱（例如 style.acme），不是路徑：$name" }
+    if ($WhitelistDirs -notcontains "packs\$name") { $WhitelistDirs += "packs\$name" }
+}
+# 自己加的 skill 資料夾（例如風格文件用到的產生器腳本）也一樣：明確要求才帶，只收資料夾名稱
+foreach ($name in $IncludeSkill) {
+    if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw "-IncludeSkill 要給 .claude\skills\ 底下的資料夾名稱，不是路徑：$name" }
+    if ($WhitelistDirs -notcontains ".claude\skills\$name") { $WhitelistDirs += ".claude\skills\$name" }
+}
 # 根目錄的啟動檔用萬用字元找：檔名含 emoji，寫成字串常值容易在編碼轉換中損毀
 $BatPattern   = '*.bat'
 $ExpectedBats = 1
@@ -119,6 +203,29 @@ function Find-BundleLeaks {
 
 function Remove-StageDir([string]$Path) {
     if (Test-Path -LiteralPath $Path) { [System.IO.Directory]::Delete($Path, $true) }
+}
+
+function Copy-Whitelisted([string]$Destination) {
+    foreach ($rel in $Whitelist) {
+        $src = Join-Path $ProjectRoot $rel
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
+            throw "白名單上的檔案不存在：$rel（專案結構改了的話，更新本腳本的白名單）"
+        }
+        $dst = Join-Path $Destination $rel
+        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
+        Copy-Item -LiteralPath $src -Destination $dst
+    }
+    foreach ($rel in $WhitelistDirs) {
+        $src = Join-Path $ProjectRoot $rel
+        if (-not (Test-Path -LiteralPath $src -PathType Container)) { throw "白名單上的資料夾不存在：$rel" }
+        $dst = Join-Path $Destination $rel
+        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
+        Copy-Item -LiteralPath $src -Destination $dst -Recurse
+    }
+    foreach ($rel in $PrivateFiles) {
+        $copy = Join-Path $Destination $rel
+        if (Test-Path -LiteralPath $copy) { [System.IO.File]::Delete($copy) }    # 刪的是暫存區的副本，不是原檔
+    }
 }
 
 function Get-SourceCommit {
@@ -192,6 +299,32 @@ if ($SelfTest) {
     $falsePos = @($hits | Where-Object { $_ -like 'clean.cs*' })
     Write-Host ("   {0} 乾淨的檔案沒有被誤判" -f $(if ($falsePos.Count -eq 0) { '✅' } else { '❌' })); if ($falsePos.Count) { $fail++ }
     Remove-StageDir $dir
+
+    # 白名單上的檔案自己也不能命中規則，否則要到真的打包時才會發現
+    $dir = Join-Path $DistDir '_selftest_files'
+    Remove-StageDir $dir
+    [void](New-Item -ItemType Directory -Path $dir -Force)
+    try {
+        Copy-Whitelisted $dir
+        $hits = Find-BundleLeaks -Dir $dir -LiteralSecrets $literal
+        $private = @($PrivateFiles | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) })
+    } finally { Remove-StageDir $dir }
+    Write-Host ("   {0} 不公開的檔案沒有被打包" -f $(if ($private.Count -eq 0) { '✅' } else { '❌' }))
+    if ($private.Count) { $fail++; $private | ForEach-Object { Write-Host "      $_" } }
+    Write-Host ("   {0} 白名單上的檔案通過外洩掃描" -f $(if ($hits.Count -eq 0) { '✅' } else { '❌' }))
+    if ($hits.Count) { $fail++; $hits | ForEach-Object { Write-Host "      $_" } }
+
+    # 會被編譯的原始檔都要在白名單裡，少一個，拿到分享版的人就編譯不過
+    $compiled = @(foreach ($top in 'pbibridge_csharp', 'src') {
+        Get-ChildItem -LiteralPath (Join-Path $ProjectRoot $top) -Recurse -File |
+            Where-Object { $_.Extension -in '.cs', '.csproj' } |
+            ForEach-Object { $_.FullName.Substring($ProjectRoot.Length).TrimStart('\') } |
+            Where-Object { $_ -notmatch '\\(bin|obj)\\' }
+    })
+    $unlisted = @($compiled | Where-Object { $Whitelist -notcontains $_ })
+    Write-Host ("   {0} 會被編譯的原始檔都在白名單裡（{1} 個）" -f $(if ($unlisted.Count -eq 0) { '✅' } else { '❌' }), $compiled.Count)
+    if ($unlisted.Count) { $fail++; $unlisted | ForEach-Object { Write-Host "      $_" } }
+
     if ($fail -gt 0) { Write-Host "自我測試：$fail 項失敗" -ForegroundColor Red; exit 1 }
     Write-Host '自我測試：全部通過' -ForegroundColor Green
     exit 0
@@ -207,23 +340,8 @@ Remove-StageDir $stageRoot
 
 try {
     Write-Host "① 依白名單複製"
-    foreach ($rel in $Whitelist) {
-        $src = Join-Path $ProjectRoot $rel
-        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
-            throw "白名單上的檔案不存在：$rel（專案結構改了的話，更新本腳本的白名單）"
-        }
-        $dst = Join-Path $stage $rel
-        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
-        Copy-Item -LiteralPath $src -Destination $dst
-    }
-    foreach ($rel in $WhitelistDirs) {
-        $src = Join-Path $ProjectRoot $rel
-        if (-not (Test-Path -LiteralPath $src -PathType Container)) { throw "白名單上的資料夾不存在：$rel" }
-        $dst = Join-Path $stage $rel
-        [void](New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force)
-        Copy-Item -LiteralPath $src -Destination $dst -Recurse
-    }
-    $bats = @(Get-ChildItem -LiteralPath $ProjectRoot -Filter $BatPattern -File)
+    Copy-Whitelisted $stage
+    $bats =@(Get-ChildItem -LiteralPath $ProjectRoot -Filter $BatPattern -File)
     if ($bats.Count -ne $ExpectedBats) { throw "根目錄的 .bat 應該有 $ExpectedBats 個，實際 $($bats.Count) 個" }
     foreach ($b in $bats) { Copy-Item -LiteralPath $b.FullName -Destination (Join-Path $stage $b.Name) }
 
@@ -249,7 +367,7 @@ try {
         "打包時間：$(Get-Date -Format 'yyyy-MM-dd HH:mm')"
         $(if ($source) { "來源：$source（打包時有還沒提交的修改的話，內容會比這個版本新）" })
         ''
-        '第一次使用：雙擊根目錄的啟動檔（🚀啟動PBI終極儀表板.bat），細節見 README.md 第 3 節。'
+        '第一次使用：雙擊根目錄的啟動檔（PBI AI Bridge.bat），細節見 docs\manual.md 第 2 節。'
         ''
         "內含檔案（$($files.Count + 1) 個）："
         ($files + 'VERSION.txt' | Sort-Object | ForEach-Object { "  $_" })
@@ -284,7 +402,8 @@ try {
 
     Write-Host ""
     Write-Host "✅ $zip（$([math]::Round((Get-Item -LiteralPath $zip).Length / 1KB)) KB，$($files.Count + 1) 個檔案）" -ForegroundColor Green
-    if ($IncludeMoxaSkill) { Write-Host "   含 MOXA 報表風格 skill：只在公司內部分享" -ForegroundColor Yellow }
+    $ownContent = @($IncludeStyle) + @($IncludeSkill)
+    if ($ownContent.Count -gt 0) { Write-Host "   含自己加的內容（$($ownContent -join '、')）：只給該看到的人" -ForegroundColor Yellow }
     if ($missed.Count -gt 0) {
         Write-Host "   以下檔案不在白名單、沒有打包（該分享的話加進本腳本的白名單）：" -ForegroundColor Gray
         $missed | ForEach-Object { Write-Host "     $_" -ForegroundColor Gray }

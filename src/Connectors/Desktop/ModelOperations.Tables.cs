@@ -1,0 +1,179 @@
+using Microsoft.AnalysisServices.Tabular;
+using static PBIBridgeCSharp.ModelHelpers;
+
+namespace PBIBridgeCSharp {
+
+        public static partial class ModelOperations {
+
+        public static string OpAddColumn(Model model, AddColumnRequest req) {
+            var table = FindTable(model, req.TableName);
+            if (string.IsNullOrWhiteSpace(req.ColumnName)) throw new OpException("❌ ColumnName 不可為空");
+
+            // ── 來源資料行：M 腳本新輸出的欄位 ────────────────────────────────
+            // 用 API 改 M 讓查詢多輸出一欄時，模型不會自己長出那個資料行 ——
+            // 結構偵測是 Desktop「套用查詢」時才做的事。沒有這一步，新欄位就只能從 M 裡拿掉。
+            if (!string.IsNullOrWhiteSpace(req.SourceColumn)) {
+                if (!string.IsNullOrWhiteSpace(req.Expression))
+                    throw new OpException("❌ SourceColumn 與 Expression 只能擇一：前者對應 M 輸出的欄位，後者是 DAX 計算資料行");
+                if (!table.Partitions.Any(p => p.Source is MPartitionSource))
+                    throw new OpException($"❌ 資料表 '{req.TableName}' 沒有 M 分割區（計算表／計算群組沒有來源資料行）");
+                if (table.Columns.Find(req.ColumnName) != null)
+                    throw new OpException($"❌ '{req.TableName}'[{req.ColumnName}] 已存在");
+                if (string.IsNullOrWhiteSpace(req.DataType))
+                    throw new OpException("❌ 來源資料行必須指定 DataType（text / int / decimal / currency / bool / date），要與 M 輸出的型別一致");
+                table.Columns.Add(new DataColumn {
+                    Name = req.ColumnName, DataType = ParseDataType(req.DataType), SourceColumn = req.SourceColumn
+                });
+                return $"來源資料行 '{req.TableName}'[{req.ColumnName}] 已新增（對應 M 輸出的 [{req.SourceColumn}]）。"
+                     + "⚠️ 要重新整理這張表才會有資料；M 沒有輸出這個欄位的話重新整理會失敗，屆時請刪掉這個資料行";
+            }
+            if (string.IsNullOrWhiteSpace(req.Expression))
+                throw new OpException("❌ 計算資料行需要 Expression（DAX）。要對應 M 輸出的新欄位請改給 SourceColumn");
+
+            // 同名計算資料行已存在 → 覆蓋公式
+            var existingCol = table.Columns.Find(req.ColumnName);
+            if (existingCol is CalculatedColumn calcCol) {
+                calcCol.Expression = req.Expression;
+                if (!string.IsNullOrWhiteSpace(req.DataType)) calcCol.DataType = ParseDataType(req.DataType);
+                return $"計算資料行 '{req.TableName}'[{req.ColumnName}] 已覆蓋更新";
+            }
+            if (existingCol != null)
+                throw new OpException($"❌ '{req.TableName}'[{req.ColumnName}] 已存在且不是計算資料行（類型：{existingCol.Type}），無法覆寫");
+
+            table.Columns.Add(new CalculatedColumn {
+                Name = req.ColumnName, Expression = req.Expression, DataType = ParseDataType(req.DataType)
+            });
+            return $"計算資料行 '{req.TableName}'[{req.ColumnName}] 已新增";
+        }
+
+        // ── 表格結構 ──────────────────────────────────────────────────────────
+
+        public static string OpCreateTable(Model model, CreateTableRequest req) {
+            if (string.IsNullOrWhiteSpace(req.TableName)) throw new OpException("❌ TableName 不可為空");
+            if (model.Tables.Find(req.TableName) != null) throw new OpException($"❌ 表格 '{req.TableName}' 已存在");
+
+            string kind = (req.Kind ?? "calculated").ToLower();
+            Table t;
+
+            switch (kind) {
+                case "calculated" or "dax":
+                    if (string.IsNullOrWhiteSpace(req.Expression)) throw new OpException("❌ 計算表需要 Expression（DAX）");
+                    t = new Table { Name = req.TableName };
+                    // 計算表的資料行由引擎依 DAX 結果自動推導，不要手動指定
+                    t.Partitions.Add(new Partition {
+                        Name = req.TableName,
+                        Source = new CalculatedPartitionSource { Expression = req.Expression }
+                    });
+                    break;
+
+                case "m" or "powerquery":
+                    if (string.IsNullOrWhiteSpace(req.Expression)) throw new OpException("❌ M 表格需要 Expression（M 腳本）");
+                    if (req.Columns == null || req.Columns.Length == 0)
+                        throw new OpException("❌ M 表格必須明確指定 Columns（引擎不會自動推導 TOM 建立的 M 表結構）");
+                    t = new Table { Name = req.TableName };
+                    foreach (var c in req.Columns) {
+                        t.Columns.Add(new DataColumn {
+                            Name         = c.Name,
+                            DataType     = ParseDataType(c.DataType),
+                            SourceColumn = string.IsNullOrWhiteSpace(c.SourceColumn) ? c.Name : c.SourceColumn
+                        });
+                    }
+                    t.Partitions.Add(new Partition {
+                        Name = req.TableName,
+                        Source = new MPartitionSource { Expression = req.Expression }
+                    });
+                    break;
+
+                case "measureholder" or "holder":
+                    t = CreateMeasureHolderTable(req.TableName);
+                    break;
+
+                default:
+                    throw new OpException($"❌ 不支援的 Kind: {req.Kind}（可用 calculated / m / measureHolder）");
+            }
+
+            t.IsHidden = req.IsHidden ?? false;
+            model.Tables.Add(t);
+            return $"表格 '{req.TableName}' 已建立（{kind}）";
+        }
+
+        public static string OpDeleteTable(Model model, TableRefRequest req) {
+            var table = FindTable(model, req.TableName);
+
+            // 先擋掉還有關聯線指著它的情況 —— 直接刪會讓模型進入不一致狀態
+            var refs = model.Relationships.OfType<SingleColumnRelationship>()
+                            .Where(r => r.FromTable.Name == req.TableName || r.ToTable.Name == req.TableName)
+                            .Select(r => $"'{r.FromTable.Name}'[{r.FromColumn.Name}] → '{r.ToTable.Name}'[{r.ToColumn.Name}]")
+                            .ToList();
+            if (refs.Count > 0)
+                throw new OpException($"❌ 表格 '{req.TableName}' 仍有 {refs.Count} 條關聯線，請先刪除：{string.Join("; ", refs)}");
+
+            int measureCount = table.Measures.Count;
+            model.Tables.Remove(table);
+            return $"表格 '{req.TableName}' 已刪除（含 {measureCount} 個量值）";
+        }
+
+        public static string OpDeleteColumn(Model model, ColumnRefRequest req) {
+            var table = FindTable(model, req.TableName);
+            var col   = FindColumn(table, req.ColumnName);
+
+            var refs = model.Relationships.OfType<SingleColumnRelationship>()
+                            .Where(r => (r.FromTable.Name == req.TableName && r.FromColumn.Name == req.ColumnName) ||
+                                        (r.ToTable.Name   == req.TableName && r.ToColumn.Name   == req.ColumnName))
+                            .ToList();
+            if (refs.Count > 0)
+                throw new OpException($"❌ 資料行 '{req.TableName}'[{req.ColumnName}] 仍被 {refs.Count} 條關聯線使用，請先刪除關聯");
+
+            string kind = col.Type.ToString();
+            table.Columns.Remove(col);
+            return $"資料行 '{req.TableName}'[{req.ColumnName}] 已刪除（類型：{kind}）" +
+                   (col.Type == ColumnType.Data ? "。⚠️ 這是來源資料行，下次重新整理時可能會依 M 腳本重新出現" : "");
+        }
+
+        public static string OpSetColumnProps(Model model, ColumnPropsRequest req) {
+            var table = FindTable(model, req.TableName);
+            var col   = FindColumn(table, req.ColumnName);
+            var changed = new List<string>();
+
+            // 先檢查完再動手：批次設成「失敗也繼續」時，改到一半的內容會跟著存進去
+            var sortBy = string.IsNullOrEmpty(req.SortByColumn) ? null : FindColumn(table, req.SortByColumn);
+            AggregateFunction? summarizeBy = req.SummarizeBy?.ToLower() switch {
+                null            => null,
+                "none"          => AggregateFunction.None,
+                "default"       => AggregateFunction.Default,
+                "sum"           => AggregateFunction.Sum,
+                "min"           => AggregateFunction.Min,
+                "max"           => AggregateFunction.Max,
+                "count"         => AggregateFunction.Count,
+                "average"       => AggregateFunction.Average,
+                "distinctcount" => AggregateFunction.DistinctCount,
+                _ => throw new OpException($"❌ 不支援的 SummarizeBy: {req.SummarizeBy}")
+            };
+            if (req.DataType != null && col is not CalculatedColumn)
+                throw new OpException("❌ 只有計算資料行能改資料類型；來源資料行的類型由 Power Query 決定，請改 M 腳本");
+            var dataType = ParseDataType(req.DataType ?? "");
+
+            if (req.FormatString  != null) { col.FormatString  = req.FormatString;  changed.Add("FormatString"); }
+            if (req.DisplayFolder != null) { col.DisplayFolder = req.DisplayFolder; changed.Add("DisplayFolder"); }
+            if (req.Description   != null) { col.Description   = req.Description;   changed.Add("Description"); }
+            if (req.DataCategory  != null) { col.DataCategory  = req.DataCategory;  changed.Add("DataCategory"); }
+            if (req.IsHidden.HasValue)     { col.IsHidden      = req.IsHidden.Value; changed.Add("IsHidden"); }
+
+            if (req.SortByColumn != null) {
+                col.SortByColumn = sortBy;
+                changed.Add("SortByColumn");
+            }
+            if (req.SummarizeBy != null) {
+                col.SummarizeBy = summarizeBy!.Value;
+                changed.Add("SummarizeBy");
+            }
+            if (req.DataType != null) {
+                col.DataType = dataType;
+                changed.Add("DataType");
+            }
+
+            if (changed.Count == 0) throw new OpException("❌ 沒有指定任何要變更的屬性");
+            return $"資料行 '{req.TableName}'[{req.ColumnName}] 已更新：{string.Join(", ", changed)}";
+        }
+        }
+}

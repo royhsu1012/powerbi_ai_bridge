@@ -1,5 +1,5 @@
 # =============================================================================
-#  啟動檔（🚀啟動PBI終極儀表板.bat）畫面上的所有文字
+#  啟動檔（PBI AI Bridge.bat）畫面上的所有文字
 # =============================================================================
 #  為什麼放在這裡：cmd 以「位元組」定位 .bat 檔，.bat 裡只要出現中文，goto 就可能
 #  跳到某一行的中間，所以 .bat 只能有 ASCII。中文全部放在這一份，.bat 依代號印出。
@@ -52,7 +52,7 @@ R_WARN|注意
 R_MISSING|找不到
 R_PROBLEM|有問題
 R_CREATED|第一次使用，已從範本建立
-R_FIRST|第一次使用，需要下載
+R_FIRST|需要下載
 R_CACHED|這台電腦已經有了，直接沿用
 R_UPTODATE|已是最新
 R_BUILD|需要編譯，大約 30 秒
@@ -75,13 +75,13 @@ ONEDRIVE|      按任意鍵繼續。
 
 # ── [2/5] .NET SDK ───────────────────────────────────────────────────────────
 SDK_NEEDED|
-SDK_NEEDED|      這個工具需要 .NET SDK 8 以上。
+SDK_NEEDED|      這個工具需要 .NET SDK 10 以上。
 SDK_NEEDED|      只裝 .NET Runtime 不夠 —— Runtime 不能編譯程式。
 SDK_NEEDED|
 
 SDK_OFFER|      可以直接在這裡用 Windows 內建的安裝工具 winget 安裝：
-SDK_OFFER|        套件    Microsoft .NET SDK 8（代號 Microsoft.DotNet.SDK.8）
-SDK_OFFER|        來源    微軟官方，約 210 MB
+SDK_OFFER|        套件    Microsoft .NET SDK 10（代號 Microsoft.DotNet.SDK.10）
+SDK_OFFER|        來源    微軟官方，下載需要幾分鐘
 SDK_OFFER|        注意    Windows 可能會問「是否允許此 App 變更你的裝置」，
 SDK_OFFER|                請按「是」
 SDK_OFFER|
@@ -93,20 +93,20 @@ SDK_INSTALL_FAILED|      [錯誤] 安裝沒有完成，或是被取消了。
 SDK_MANUAL|
 SDK_MANUAL|      手動安裝的步驟：
 SDK_MANUAL|        1. 按 O 打開微軟的下載頁面
-SDK_MANUAL|        2. 在「SDK 8.0.x」那一欄，選 Windows 的 x64 Installer
+SDK_MANUAL|        2. 在「SDK 10.0.x」那一欄，選 Windows 的 x64 Installer
 SDK_MANUAL|        3. 執行下載的安裝程式，裝好之後回到這個視窗按 R
 SDK_MANUAL|
 ASK_SDK_MANUAL|　　　O = 打開下載頁　R = 重新檢查　Q = 離開：
 
 SDK_STILL_MISSING|      還是找不到。安裝程式如果還在跑，等它跑完再按一次 R。
 
-SDK_BROKEN|      Windows 顯示 .NET SDK 8 已經安裝，但它的檔案不見了。
+SDK_BROKEN|      Windows 顯示 .NET SDK 10 已經安裝，但它的檔案不見了。
 SDK_BROKEN|      通常是自動更新做到一半中斷造成的：Windows 以為已經裝好，
 SDK_BROKEN|      所以「再裝一次」不會有任何動作。
 SDK_BROKEN|
 SDK_BROKEN|      可以直接在這裡修好 —— 先移除壞掉的那份，再重新安裝：
-SDK_BROKEN|        套件    Microsoft .NET SDK 8（代號 Microsoft.DotNet.SDK.8）
-SDK_BROKEN|        來源    微軟官方，約 210 MB
+SDK_BROKEN|        套件    Microsoft .NET SDK 10（代號 Microsoft.DotNet.SDK.10）
+SDK_BROKEN|        來源    微軟官方，下載需要幾分鐘
 SDK_BROKEN|        注意    Windows 可能會問兩次「是否允許此 App 變更你的裝置」，
 SDK_BROKEN|                兩次都請按「是」
 SDK_BROKEN|
@@ -118,7 +118,7 @@ SDK_REINSTALL_FAILED|      [錯誤] 重新安裝沒有完成，或是被取消�
 SDK_REPAIR_MANUAL|
 SDK_REPAIR_MANUAL|      手動修復的步驟：
 SDK_REPAIR_MANUAL|        1. 按 O 打開「設定 → 應用程式 → 已安裝的應用程式」
-SDK_REPAIR_MANUAL|        2. 找到「Microsoft .NET SDK 8.0.x (x64)」，按右邊的 ⋯ → 修改
+SDK_REPAIR_MANUAL|        2. 找到「Microsoft .NET SDK 10.0.x (x64)」，按右邊的 ⋯ → 修改
 SDK_REPAIR_MANUAL|        3. 在跳出來的視窗按「修復」，等它跑完，再回到這個視窗按 R
 SDK_REPAIR_MANUAL|
 ASK_SDK_REPAIR|　　　O = 打開已安裝的應用程式　R = 重新檢查　Q = 離開：
@@ -137,7 +137,7 @@ PROTECTION|
 PROTECTION|      ------------------------------------------------------------
 PROTECTION|      重要：讓 AI 查詢資料之前，先決定它能讀哪些欄位
 PROTECTION|
-PROTECTION|      儀表板打開之後，點上方第二個分頁「資料保護」（盾牌圖示），然後：
+PROTECTION|      儀表板打開之後，點左邊的「資料保護」（盾牌圖示），然後：
 PROTECTION|        1. 按「套用全部建議」
 PROTECTION|        2. 看一遍清單，把判斷錯的改過來
 PROTECTION|        3. 按「儲存」
@@ -155,8 +155,8 @@ CONFIG_FAIL|
 
 # ── [4/5] 相依套件 ───────────────────────────────────────────────────────────
 LIBS_ABOUT|
-LIBS_ABOUT|      需要從 nuget.org 下載 6 個套件，共約 17 MB。
-LIBS_ABOUT|      它們是微軟的 Analysis Services 用戶端程式庫，只需要下載這一次。
+LIBS_ABOUT|      需要從 nuget.org 下載 12 個套件，共約 53 MB。
+LIBS_ABOUT|      它們是微軟的 Analysis Services 用戶端程式庫，每個版本只需要下載一次。
 LIBS_ABOUT|
 ASK_LIBS|　　　現在下載嗎？[Y/N]
 
