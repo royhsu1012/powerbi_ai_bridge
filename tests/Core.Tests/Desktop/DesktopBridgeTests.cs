@@ -249,7 +249,7 @@ public class DesktopBridgeTests {
     }
 
     // ── P-042：經由這個工具寫進模型、還沒存檔時不重新載入 ──────────────────
-    // Power BI 不把這種變更算成未存檔，重新載入卻會停在載入中。服務自己記，存檔確認過才放行
+    // Power BI 不一定把這種變更算成未存檔，重新載入卻會停在載入中。服務自己記，存檔確認過才放行
     [Fact]
     public async Task A_reload_is_refused_while_a_write_through_the_tool_is_not_saved() {
         await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : Reloaded);

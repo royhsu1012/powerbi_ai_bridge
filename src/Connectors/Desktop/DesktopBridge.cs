@@ -112,14 +112,14 @@ namespace PBIBridgeCSharp {
 
         public static string LoadKey(PbiInstance inst) => $"{inst.PbiPid}|{inst.FilePath}";
 
-        // 經由這個工具寫進模型、還沒確認存檔的實例（P-042）。Power BI 不把這種變更算成「未存檔」，
+        // 經由這個工具寫進模型、還沒確認存檔的實例（P-042）。Power BI 不一定把這種變更算成「未存檔」，
         // 這時重新載入卻會停在載入中，所以服務自己記。服務重啟就忘了，那時只能靠規範。
         static readonly ConcurrentDictionary<string, DateTime> Written = new(StringComparer.OrdinalIgnoreCase);
         public static void NoteWritten(string key) => Written[key] = DateTime.Now;
         public static void NoteSaved(string key) => Written.TryRemove(key, out _);
         public static void RefuseIfUnsaved(string key) {
             if (Written.TryGetValue(key, out var at))
-                throw new OpException($"❌ 沒有重新載入：{at:HH:mm:ss} 經由這個工具寫進模型的變更還沒存檔。Power BI 不把它算成未存檔，"
+                throw new OpException($"❌ 沒有重新載入：{at:HH:mm:ss} 經由這個工具寫進模型的變更還沒存檔。Power BI 不一定把它算成未存檔，"
                     + "這時重新載入會停在載入中，要關掉重開。先存檔：Save-PbiModel -Expect <剛寫的名稱>；"
                     + "使用者自己按過 Ctrl+S，或沒有新名稱可以驗（剛刪掉東西）時，用 Save-PbiModel -VerifyOnly -Expect <模型裡任何一個量值的名稱> 確認磁碟上的檔案。", 409);
         }

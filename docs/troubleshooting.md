@@ -38,7 +38,7 @@
 | 直接改了報表檔案，使用者接受變更後又變回舊的 | 接受之前有人送了 Ctrl+S（`Save-PbiModel`），舊版面被寫回磁碟 | 從備份的 `.Report` 還原再來一次；順序見 `docs\pbip-report-editing.md` |
 | `Update-PbiReport`、`Get-PbiScreenshot` 回 503「連不上 … Desktop Bridge」 | Power BI Desktop 太舊、選項裡的 Desktop Bridge 被關掉，或公司用原則停用 | 請使用者看「選項 → 安全性 → Desktop Bridge」有沒有勾。不行就退回舊做法：請他按「接受變更」、截圖給你 |
 | 上面兩個指令回 409，訊息提到未存檔的變更 | 重新載入會用磁碟上的內容蓋掉 Power BI 記憶體裡的，所以服務不送 | 你剛寫過模型：`Save-PbiModel -Expect <每一個名稱>`。不是你的變更：請使用者決定要存檔還是放棄，不要替他存 |
-| 上面兩個指令或 `Get-PbiScreenshot` 回 409，訊息說經由這個工具寫進模型的變更還沒存檔 | 服務記得寫過模型、還沒確認存檔。Power BI 不把這種變更算成未存檔，這時重新載入會停在載入中，要關掉重開（P-042） | `Save-PbiModel -Expect <剛寫的名稱>`。使用者自己按過 Ctrl+S，或剛刪掉東西沒有名稱可驗：`Save-PbiModel -VerifyOnly -Expect <任何一個量值的名稱>` |
+| 上面兩個指令或 `Get-PbiScreenshot` 回 409，訊息說經由這個工具寫進模型的變更還沒存檔 | 服務記得寫過模型、還沒確認存檔。Power BI 不一定把這種變更算成未存檔，這時重新載入會停在載入中，要關掉重開（P-042） | `Save-PbiModel -Expect <剛寫的名稱>`。使用者自己按過 Ctrl+S，或剛刪掉東西沒有名稱可驗：`Save-PbiModel -VerifyOnly -Expect <任何一個量值的名稱>` |
 | `Get-PbiScreenshot` 回 504（逾時） | Power BI 沒有在畫：視窗沒有真的顯示在螢幕上（螢幕鎖定、遠端桌面中斷） | 請使用者讓 Power BI 的視窗顯示出來再試。不要連續重送 |
 | 截到的圖是空白的，或不是要的那一塊 | Power BI 只截得到螢幕上看得到的部分，那一塊被捲到畫面外。空白的圖輸出會標出來 | 請使用者把那一塊捲到畫面上再截。不要連續重試 |
 | 截圖的輸出說「畫面還在變」 | 等了 3 秒（剛重新載入是 20 秒）畫面還沒停：有視覺還在載入、剛截過別頁，或頁面上有動畫 | 過一會兒再截一次。檔案沒改就不會再重新載入 |
