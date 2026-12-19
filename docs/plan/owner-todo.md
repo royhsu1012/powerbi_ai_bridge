@@ -15,10 +15,9 @@
 
 六個分支是一條直線。2026-12-19 你要求合併到 `main`，所以合成一個 PR：PR #1（`feat/desktop-bridge` → `main`，含全部六個分支的提交）。
 
-- [x] **開 PR。** AI 已經開好。CI 如設計停在「同意區有變更，要有標籤」，後面的建置與測試還沒在 GitHub 上跑過。
-- [ ] **看過同意區的變更，加上 `consent-approved` 標籤。** 只有你能加。檔案清單在 CI 失敗的那一步：`tools/guard/`、`.githooks/`、`.github/`、各家代理的設定、`src/Core/Guard/` 與新增的套件。這個標籤還不存在，第一次要先建立（在這個資料夾裡執行）：`gh label create consent-approved`，再 `gh pr edit 1 --add-label consent-approved`。
-- [ ] **CI 通過後合併。** 你自己合併，或告訴 AI 合併。加標籤之後又有新的提交時，標籤會自動被拿掉，要再加一次。
-- [ ] **合併後保護 `main`**：必須經由 PR，`check` 要通過。
+- [x] **開 PR。** AI 已經開好。
+- [x] **`consent-approved` 標籤與合併。** 2026-12-19 你在對話中授權 AI 代加標籤，並在 CI 通過後合併。這個標籤是 AI 依授權代加的，不代表你逐檔看過；同意區的檔案清單在 PR #1 的 CI 紀錄裡，想看隨時可以看。
+- [ ] **保護 `main`**：必須經由 PR，`check` 要通過。這是你的設定，AI 不代做。
 
 ## 三、要你決定
 
