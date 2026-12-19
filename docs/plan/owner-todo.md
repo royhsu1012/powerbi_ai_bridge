@@ -13,14 +13,12 @@
 
 ## 二、GitHub
 
-每個分支都疊在前一個上面，要照順序開 PR 與合併。
+六個分支是一條直線。2026-12-19 你要求合併到 `main`，所以合成一個 PR：PR #1（`feat/desktop-bridge` → `main`，含全部六個分支的提交）。
 
-- [ ] **1. `chore/guardrails`。** 先看到 CI 因為沒有標籤而失敗，再加上 `consent-approved`，通過後合併，並保護 `main`。
-- [ ] **2. `refactor/phase-0`。** 需要 `consent-approved`。
-- [ ] **3. `chore/naming`。** 名稱與文件，不需要標籤。
-- [ ] **4. `chore/dotnet10`。** 第一節已經測完，可以開。需要 `consent-approved`，因為它換了套件、拆了資料保護的檔案。
-- [ ] **5. `feat/console`。** 儀表板改版與一個唯讀端點，不需要標籤。
-- [ ] **6. `feat/desktop-bridge`。** Power BI 的重新載入與截圖、截圖前的檢查、大模型的精簡輸出。沒有動到同意區，不需要標籤。還沒推送，要推送時告訴 AI。
+- [x] **開 PR。** AI 已經開好。CI 如設計停在「同意區有變更，要有標籤」，後面的建置與測試還沒在 GitHub 上跑過。
+- [ ] **看過同意區的變更，加上 `consent-approved` 標籤。** 只有你能加。檔案清單在 CI 失敗的那一步：`tools/guard/`、`.githooks/`、`.github/`、各家代理的設定、`src/Core/Guard/` 與新增的套件。這個標籤還不存在，第一次要先建立（在這個資料夾裡執行）：`gh label create consent-approved`，再 `gh pr edit 1 --add-label consent-approved`。
+- [ ] **CI 通過後合併。** 你自己合併，或告訴 AI 合併。加標籤之後又有新的提交時，標籤會自動被拿掉，要再加一次。
+- [ ] **合併後保護 `main`**：必須經由 PR，`check` 要通過。
 
 ## 三、要你決定
 
