@@ -149,7 +149,8 @@ namespace PBIBridgeCSharp {
         }
 
         /// <summary>Frames 是 1 而且沒有 Settled：只截了一張、沒有比對（不是目前顯示的頁，一張就要兩三秒）。</summary>
-        public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs, int Frames);
+        /// <param name="Slow">沒有比對就交出來：這一頁每一張都要現畫，不是目前顯示的頁。</param>
+        public sealed record SettledShot(Snapshot Shot, bool Settled, int WaitedMs, int Frames, bool Slow = false);
 
         /// <summary>
         /// 等畫面畫完才交出圖，但不讓人等：和上一張完全相同就交出去，靜止的畫面不到一秒。
@@ -158,8 +159,9 @@ namespace PBIBridgeCSharp {
         /// - 只比要的那一塊。頁面別處有一個很慢的視覺時，不用陪它等。
         /// - 剛重新載入時畫面可能還沒開始變：從頭到尾沒變過的圖，要等載入滿 quietMs 才採信。
         /// - 再截一張就會超過 maxWaitMs：交出手上這一張，Settled 是 false。
-        /// - 第一張就要 slowFrameMs 以上：不是目前顯示的頁，Power BI 每截一次重畫一次，靜止的頁面每一張也不同，
-        ///   比到上限也等不到相同的兩張（P-039）。不比對，交出這一張，Settled 是 false。
+        /// - 連續兩張都要 slowFrameMs 以上：不是目前顯示的頁。Power BI 每截一次就現畫一張、畫完才回來，
+        ///   靜止的頁面每一張也不同，比到上限也等不到相同的兩張（P-039）。不再比，交出手上這一張，Slow 是 true。
+        ///   只看第一張不行：剛重新載入時目前這一頁的第一張也慢，後面才快（P-040）。
         /// </summary>
         /// <param name="sinceLoadMs">距離上一次重新載入多久。不知道就不給。</param>
         public static async Task<SettledShot> CaptureSettledAsync(string pipe, string pageId, Region? region, double scale,
@@ -168,7 +170,7 @@ namespace PBIBridgeCSharp {
             var clock = Stopwatch.StartNew();
             byte[]? last = null;
             int frames = 0;
-            bool changed = false;
+            bool changed = false, lastSlow = false;
             while (true) {
                 long began = clock.ElapsedMilliseconds;
                 var shot = await CaptureAsync(pipe, pageId, region, scale);
@@ -177,10 +179,11 @@ namespace PBIBridgeCSharp {
                 bool same = last != null && shot.Png.AsSpan().SequenceEqual(last);
                 if (last != null && !same) changed = true;
                 bool settled = same && (changed || sinceLoadMs >= quietMs - clock.ElapsedMilliseconds);
-                bool noUseComparing = frames == 1 && frameMs >= slowFrameMs;
-                if (settled || noUseComparing || clock.ElapsedMilliseconds + pauseMs + frameMs > maxWaitMs)
-                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds, frames);
+                bool slow = frameMs >= slowFrameMs;
+                if (settled || (slow && lastSlow) || clock.ElapsedMilliseconds + pauseMs + frameMs > maxWaitMs)
+                    return new SettledShot(shot, settled, (int)clock.ElapsedMilliseconds, frames, Slow: !settled && slow);
                 last = shot.Png;
+                lastSlow = slow;
                 await Task.Delay(pauseMs);
             }
         }

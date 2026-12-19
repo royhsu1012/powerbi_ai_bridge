@@ -172,7 +172,7 @@ namespace PBIBridgeCSharp {
                         Reloaded = reloaded, settled.Settled, settled.WaitedMs, Blank = DesktopBridge.LooksBlank(shot.Png),
                         Restored = restored == true,
                         // 只截了一張、沒有比對：不是 Power BI 目前顯示的那一頁，一張就要兩三秒
-                        Single = settled.Frames == 1 && !settled.Settled
+                        Single = settled.Slow
                     });
                 } catch (OpException ex) {
                     return Fail(ex);
