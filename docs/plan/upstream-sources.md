@@ -42,8 +42,8 @@ Skills for Fabric 那一列讀到的版本最舊，階段 1 做代理包之前�
 | 項目 | 官方頁面 | 讀到的日期 | 依賴的事實 |
 | --- | --- | --- | --- |
 | .NET 支援期限 | https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core | 2026-12-18 | .NET 8 在 2026-11-10 停止支援。.NET 10 是唯一支援中的 LTS，到 2028-11-14 |
-| TOM 與 ADOMD，現在用的 | https://www.nuget.org/packages/Microsoft.AnalysisServices.NetCore.retail.amd64 、https://www.nuget.org/packages/Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64 | 2026-12-18 | 已淘汰，頁面寫不再維護，最後一版是 2024-07-02 的 19.84.1 |
-| TOM 與 ADOMD，要換成的 | https://www.nuget.org/packages/Microsoft.AnalysisServices 、https://www.nuget.org/packages/Microsoft.AnalysisServices.AdomdClient | 2026-12-18 | 19.120.4，2026-12-10 更新。直接支援 .NET 6 與 .NET Framework 4.7.2，.NET 10 是推算相容，要實測 |
+| TOM 與 ADOMD，2026-12-18 換掉的舊套件 | https://www.nuget.org/packages/Microsoft.AnalysisServices.NetCore.retail.amd64 、https://www.nuget.org/packages/Microsoft.AnalysisServices.AdomdClient.NetCore.retail.amd64 | 2026-12-18 | 已淘汰，頁面寫不再維護，最後一版是 2024-07-02 的 19.84.1 |
+| TOM 與 ADOMD，現在用的 | https://www.nuget.org/packages/Microsoft.AnalysisServices 、https://www.nuget.org/packages/Microsoft.AnalysisServices.AdomdClient | 2026-12-18 | 19.120.4，2026-12-10 更新。官方直接支援 .NET 6 與 .NET Framework 4.7.2；.NET 10 已在 2026-12-18 實測可用 |
 | MCP 的 C# SDK | https://www.nuget.org/packages/ModelContextProtocol | 2026-12-18 | 2.4.1，支援 .NET 8、9、10 |
 
 各家代理怎麼載入規範檔，2026-12-18 讀到：
@@ -60,9 +60,9 @@ Skills for Fabric 那一列讀到的版本最舊，階段 1 做代理包之前�
 
 | 事實 | 目前的來源 | 讀到的版本日期 | 待辦 |
 | --- | --- | --- | --- |
-| DAX 使用者定義函式在 2026 年 6 月正式發布，需要相容層級 1702，PBIP 裡存成 `functions.tmdl` | https://databear.com/reusable-dax-power-bi/ | 2026-12-16 | 階段 0 步驟 7 之前補上微軟官方的 DAX 文件頁面 |
+| DAX 使用者定義函式在 2026 年 6 月正式發布，需要相容層級 1702，PBIP 裡存成 `functions.tmdl` | https://databear.com/reusable-dax-power-bi/ | 2026-12-16 | 階段 0 已結束，還沒補上。下一次動到使用者定義函式之前，補上微軟官方的 DAX 文件頁面 |
 | Authoring MCP 沒有內建的欄位遮蔽；`--readonly` 不擋讀取；RLS 對 Desktop 檔案與 Contributor 以上角色不生效；Desktop 上的操作不進稽核記錄 | https://databear.com/power-bi-mcp-servers-ai-data-privacy/ | 2026-12-15 | 第三方整理。產品定位依賴這幾點，每季對照官方文件確認一次 |
-| Desktop Bridge 的重新載入會丟掉 Desktop 裡未存檔的變更，改以磁碟上的檔案為準 | https://powerbimvp.com/posts/power-bi-desktop-bridge-claude-edit-verify.html | 2026-12-16 | 第三方的實作記錄。「PBIP 專案以磁碟為準」的做法依賴這一點。階段 3 開始前自己實測：大模型重新載入要多久、會不會重抓資料 |
+| Desktop Bridge 的重新載入會丟掉 Desktop 裡未存檔的變更，改以磁碟上的檔案為準 | https://powerbimvp.com/posts/power-bi-desktop-bridge-claude-edit-verify.html | 2026-12-16 | 第三方的實作記錄。「PBIP 專案以磁碟為準」的做法依賴這一點。2026-12-19 實測：模型有還沒存檔的寫入時重新載入，Power BI 停在「載入中」，所以服務遇到未存檔的變更一律先擋下（409，P-042），「會不會丟掉變更」沒有再試。還沒測：大模型重新載入要多久、加 `-Model` 時會不會重抓資料 |
 | Desktop Bridge 在 2026 年 6 月進入預覽 | https://powerbimvp.com/posts/power-bi-desktop-bridge-claude-edit-verify.html | 2026-12-16 | 官方頁面沒有標示目前是預覽還是正式發布，階段 3 之前確認 |
 | 微軟的報表 CLI 與 Desktop Bridge CLI 都是 npm 套件（`@microsoft/powerbi-report-authoring-cli`、`@microsoft/powerbi-desktop-bridge-cli`） | https://lukasreese.com/2026/08/12/power-bi-desktop-bridge/ | 2026-12-16 | 只看到搜尋摘要，沒有開啟原頁。計畫據此把「報表」列為唯一需要 Node.js 的選用功能。階段 3 之前到 Skills for Fabric 的原始碼庫確認套件名稱與是否有不需要 Node.js 的版本 |
 | PBIR 是預設報表格式 | https://solv-systems.com/resources/power-bi-projects-after-fabcon-2026 | 2026-12-16 | 第三方轉述 Power BI 2026 年 9 月的功能摘要，階段 2 做風格包之前找到原文 |
