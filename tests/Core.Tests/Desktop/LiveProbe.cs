@@ -66,10 +66,9 @@ public class LiveProbe {
         if (mode == "reload") {
             // 重新載入之後馬上截：目前這一頁第一張慢、後面快，要比到畫完；別頁每一張都慢，兩張就交（P-039、P-040）
             var top = new DesktopBridge.Region(0, 0, 1280, 300);
-            foreach (var (id, gapMs) in new[] { (page, 0), (page, 1000), (other, 1000), (other, 0) }) {
+            foreach (string id in new[] { page, other, other, page }) {
                 await DesktopBridge.EnsureLoadedAsync(pipe, "probe", Guid.NewGuid().ToString());
-                await Task.Delay(gapMs);
-                await Product($"{(id == page ? "page" : "other page")} {gapMs}ms after a reload", id, top, "probe");
+                await Product($"{(id == page ? "page" : "other page")} right after a reload", id, top, "probe");
             }
             await Product("page again", page, top, "probe");
             File.WriteAllText(file, log.ToString());

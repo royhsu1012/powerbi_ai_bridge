@@ -166,8 +166,11 @@ namespace PBIBridgeCSharp {
         /// <param name="sinceLoadMs">距離上一次重新載入多久。不知道就不給。</param>
         public static async Task<SettledShot> CaptureSettledAsync(string pipe, string pageId, Region? region, double scale,
                                                                  long sinceLoadMs = long.MaxValue, int maxWaitMs = 3_000,
-                                                                 int quietMs = 2_000, int pauseMs = 150, int slowFrameMs = 1_000) {
+                                                                 int quietMs = 2_000, int pauseMs = 150, int slowFrameMs = 1_000,
+                                                                 int readyMs = 1_500) {
             var clock = Stopwatch.StartNew();
+            // 重新載入的要求回來時 Power BI 還在換上新的報表，這時送進去的截圖要求會被丟掉、等到逾時（P-041）
+            if (sinceLoadMs < readyMs) await Task.Delay((int)(readyMs - sinceLoadMs));
             byte[]? last = null;
             int frames = 0;
             bool changed = false, lastSlow = false;

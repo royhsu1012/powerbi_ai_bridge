@@ -169,7 +169,7 @@ public class DesktopBridgeTests {
     [Fact]
     public async Task Right_after_a_reload_a_picture_that_has_not_changed_yet_is_not_trusted() {
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 300, pauseMs: 2);
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 300, pauseMs: 2, readyMs: 0);
         Assert.True(r.Settled);
         Assert.True(r.WaitedMs >= 300, $"只等了 {r.WaitedMs} ms");
         Assert.True(bridge.Calls.Count > 2);
@@ -179,7 +179,7 @@ public class DesktopBridgeTests {
     public async Task Right_after_a_reload_a_picture_that_changed_and_then_stopped_is_trusted() {
         int n = 0;
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, Math.Min(++n, 2)));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 60_000, pauseMs: 2);
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 60_000, pauseMs: 2, readyMs: 0);
         Assert.True(r.Settled);
         Assert.Equal(3, bridge.Calls.Count);         // 一張舊的，接著兩張相同
     }
@@ -223,6 +223,16 @@ public class DesktopBridgeTests {
         Assert.True(r.Settled);
         Assert.False(r.Slow);
         Assert.Equal(3, r.Frames);
+    }
+
+    // P-041：重新載入一回來就截，Power BI 還在換報表，要求會被丟掉、等到逾時。等它準備好再截第一張
+    [Fact]
+    public async Task The_first_frame_waits_until_power_bi_is_ready_after_a_reload() {
+        await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
+        var soon  = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 50, quietMs: 0, pauseMs: 2, readyMs: 300);
+        var later = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 5_000, quietMs: 0, pauseMs: 2, readyMs: 300);
+        Assert.InRange(soon.WaitedMs, 240, 2_000);
+        Assert.InRange(later.WaitedMs, 0, 200);
     }
 
     // 平常最多等 3 秒；剛重新載入時 Power BI 還在重畫，等到畫完。檔案改了沒有，決定要不要先健檢
