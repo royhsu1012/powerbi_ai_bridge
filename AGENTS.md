@@ -85,7 +85,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 - **報表風格**：「照原報表」沿用既有頁面的寫法；摘要說照風格文件時，做頁面與視覺之前先讀它指的那份 `guide.md`；說找不到時先告訴使用者。只有使用者要求才切換（`Set-PbiReportStyle`）。
 - **腳本載入被拒**（`is not digitally signed`）：請使用者照 `docs\manual.md` 第 14 節解除封鎖，或用 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; …"` 呼叫。
 
-其他常用：`Get-PbiMap`（整個模型的欄位、等級、量值名稱、關聯）、`Get-PbiMeasures -Name <量值> -Text`（完整公式）、`Test-PbiModel -Text`、`Get-PbiHelp`。**要讀的輸出都加 `-Text`**：PowerShell 預設的表格會把多行公式與查詢結果截斷，而且不提醒。
+其他常用：`Get-PbiMap`（整個模型的欄位、等級、量值名稱、關聯）、`Get-PbiMeasures -Name <量值> -Text`（完整公式；回答問題時量值名稱看得懂就直接查，要改它或數字對不上才讀，不要整份讀）、`Test-PbiModel -Text`、`Get-PbiHelp`。**要讀的輸出都加 `-Text`**：PowerShell 預設的表格會把多行公式與查詢結果截斷，而且不提醒。
 
 ## 4. 寫入、驗算、存檔
 

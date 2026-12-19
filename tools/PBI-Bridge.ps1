@@ -512,7 +512,7 @@ function Get-PbiMeasures {
     <#
       攤平所有量值成一張表，方便 grep / 比對命名。
 
-      要讀公式時加 -Text：印出完整的公式。不加的話 PowerShell 的表格只印多行公式的第一行，
+      要讀公式時加 -Text：印出完整的公式，表名每張表只印一次。不加的話 PowerShell 的表格只印多行公式的第一行，
       後面變成「...」，看起來像是讀完了。
 
       範例：
@@ -550,10 +550,11 @@ function Get-PbiMeasures {
         foreach ($g in @($out | Group-Object Table)) { "$(Format-PbiName $g.Name)：$(@($g.Group | ForEach-Object { Format-PbiName '' $_.Measure }) -join ' ')" }
         return
     }
-    $n = 0
+    $n = 0; $table = $null
     foreach ($m in $out) {
         $n++
-        $head = Format-PbiName $m.Table $m.Measure
+        if ($m.Table -ne $table) { $table = $m.Table; Format-PbiName $table }   # 表名每張表印一次：長表名不用每個量值重複
+        $head = Format-PbiName '' $m.Measure
         if ($m.Format)      { $head += "　格式 $($m.Format)" }
         if ($m.Description) { $head += "　說明 $("$($m.Description)" -replace '\s*[\r\n]+\s*', ' ')" }
         "── $head"

@@ -951,7 +951,13 @@ $manyText = @(Get-PbiMeasures -Text) -join "`n"
 Check 'Get-PbiMeasures -Text：量值很多時只列名稱，並講怎麼看公式' (
     $manyText.Contains('共 40 個量值') -and $manyText.Contains('[量值7]') -and $manyText.Contains('-Name') -and -not $manyText.Contains('── ')) "長度 $($manyText.Length)"
 Check 'Get-PbiMeasures -Text：量值很多時 -Name 與 -All 照樣印出公式' (
-    (@(Get-PbiMeasures -Name '量值7' -Text) -join "`n").Contains("── '大表7'[量值7]") -and @(Get-PbiMeasures -Text -All | Where-Object { $_ -like '── *' }).Count -eq 40) ""
+    (@(Get-PbiMeasures -Name '量值7' -Text) -join "`n").Contains("'大表7'`n── [量值7]") -and @(Get-PbiMeasures -Text -All | Where-Object { $_ -like '── *' }).Count -eq 40) ""
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @([PSCustomObject]@{ Name = '很長的資料表名稱'; Columns = @()
+    Measures = @(1..3 | ForEach-Object { [PSCustomObject]@{ Name = "量值$_"; Expression = '1'; FormatString = '#,0' } }) }) }
+$grouped = @(Get-PbiMeasures -Text)
+Check 'Get-PbiMeasures -Text：表名每張表只印一次，不是每個量值都重複一次' (
+    $grouped[0] -eq "'很長的資料表名稱'" -and @($grouped | Where-Object { $_.Contains('很長的資料表名稱') }).Count -eq 1 -and
+    @($grouped | Where-Object { $_.StartsWith('── [量值') }).Count -eq 3) "$($grouped -join ' / ')"
 $script:Canned['/api/schema'] = $savedSchema
 $oneTable = @(Get-PbiMap -Table '時*') -join "`n"
 Check 'Get-PbiMap：-Table 只留那張表與接到它的關聯線' ($oneTable.Contains("'時間'") -and $oneTable.Contains("'訂單'[d]") -and -not $oneTable.Contains('[成長率]') -and -not $oneTable.Contains('[k]')) $oneTable
@@ -964,7 +970,7 @@ $script:Canned['/api/protection'] = $saved
 
 $mt = @(Get-PbiMeasures -Name '成長*' -Text) -join "`n"
 Check 'Get-PbiMeasures：-Text 印出完整的多行公式，-Name 只留指名的量值' (
-    $mt.Contains("'客戶''s'[成長率]") -and $mt.Contains('0.0%') -and $mt.Contains("VAR t = 1`nRETURN`n    t + 2") -and -not $mt.Contains('客戶數')) $mt
+    $mt.Contains("'客戶''s'`n── [成長率]") -and $mt.Contains('0.0%') -and $mt.Contains("VAR t = 1`nRETURN`n    t + 2") -and -not $mt.Contains('客戶數')) $mt
 Check 'Get-PbiMeasures：沒加 -Text 時照舊回物件' (@(Get-PbiMeasures -Name '客戶數').Count -eq 1 -and (Get-PbiMeasures -Name '客戶數').Expression -eq 'COUNTROWS(x)') ""
 
 $script:Canned['/api/query'] = [PSCustomObject]@{ Columns = @('S[a]', 'S[d]', '[v]'); RowCount = 3; Truncated = $true; Pseudonymized = @('S[a]'); ApprovedByUser = $false; Rows = @(
