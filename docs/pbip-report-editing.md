@@ -21,7 +21,7 @@ PBIP 的報表是一堆文字檔：`<名稱>.Report\definition\pages\<頁>\visua
 6. 確認沒問題之後，才可以再存檔
 ```
 
-使用者要看畫面，或位置看不出來的問題（文字擠壓、配色）才截圖：`Get-PbiScreenshot -Page <頁> -Visual <視覺>`，
+使用者要求才截圖（文字擠壓、配色這類位置看不出來的問題，先問他要不要截）：`Get-PbiScreenshot -Page <頁> -Visual <視覺>`，
 它自己會先健檢、重新載入再截，步驟 4 可以省。
 
 **連不上 Desktop Bridge 時**（503：Power BI 太舊、選項被關掉、公司停用；PBIX 也不適用）退回舊做法：

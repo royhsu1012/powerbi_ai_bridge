@@ -578,7 +578,7 @@ $shot = @(Get-PbiScreenshot -Page 總覽)
 Check 'Get-PbiScreenshot：畫面還在變時多一行，講再截一次' ($shot.Count -eq 3 -and $shot[1] -match '重新載入' -and $shot[2] -match '15 秒' -and $shot[2] -match '再截一次') "輸出：$($shot -join ' | ')"
 $script:Canned['/api/desktop-screenshot'] = [PSCustomObject]@{ file = 'C:\temp\shot.png'; page = '總覽'; bytes = 45000; visuals = 2; asked = $false; settled = $false; single = $true; frames = 1; restored = $true }
 $shot = @(Get-PbiScreenshot -Page 總覽)
-Check 'Get-PbiScreenshot：不是目前顯示的頁只截一張，輸出講明沒有比對' ($shot.Count -eq 3 -and $shot[2] -match '不是目前顯示的頁' -and $shot[2] -match '只截一張' -and $shot[2] -notmatch '還在變') "輸出：$($shot -join ' | ')"
+Check 'Get-PbiScreenshot：不是目前顯示的頁只截一張，輸出講明沒有比對' ($shot.Count -eq 3 -and $shot[2] -match '不是目前顯示的頁' -and $shot[2] -match '沒有比對' -and $shot[2] -notmatch '還在變') "輸出：$($shot -join ' | ')"
 Check 'Get-PbiScreenshot：視窗原本縮到最小時講已經還原' ($shot[1] -match '縮到最小' -and $shot[1] -match '還原') "輸出：$($shot[1])"
 $script:Canned.Remove('/api/desktop-screenshot')
 Expect-Call Get-PbiModelProps    '端點' { Get-PbiModelProps }    '/api/model-props'
