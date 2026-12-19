@@ -21,7 +21,7 @@ PBI_AI_Bridge/
 │   ├── pbi-pitfalls.md            ← DAX／M／報表檔／PowerShell 的通用坑（症狀 → 原因 → 做法 → 驗法）
 │   ├── service-development.md     ← 本文件
 │   ├── plan/                      ← 開發用：workflow.md（流程與守門規則，每次開工先讀）、structure.md（模組與套件的位置）、
-│   │                                 owner-todo.md（等使用者處理的事）
+│   │                                 upstream-sources.md（微軟元件的官方頁面與版本）、owner-todo.md（等使用者處理的事）
 │   └── decisions/                 ← 記錄：problem-log.md（每個問題與對應的檢查）、plan-change-requests.md、階段回顧
 ├── PBI AI Bridge.bat                ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
@@ -59,7 +59,7 @@ PBI_AI_Bridge/
 │   ├── appsettings.template.json  ← 設定範本（可分享；啟動檔第一次執行時由它產生 appsettings.json）
 │   └── appsettings.json           ← 資料保護的通用規則等設定（沒有機密 —— 金鑰不在這裡，見下方「專案資料夾之外」）
 │                                     ⚠️ 這裡「沒有」目標檔案路徑 —— 見 AGENTS.md 開頭的說明
-├── .githooks/pre-commit           ← 提交前跑一遍檢查：建置、離線測試、用戶端自我檢查、打包自我測試。被擋下就回報，不要跳過
+├── .githooks/pre-commit           ← 提交前跑一遍檢查：建置、用戶端自我檢查、打包自我測試；單元測試預設只在 CI 跑（見 docs\plan\workflow.md）。被擋下就回報，不要跳過
 ├── .github/workflows/check.yml    ← CI 對每個 PR 跑同一套檢查
 ├── .claude/
 │   ├── settings.json              ← PreToolUse hook 設定，以及禁止檔案工具讀寫保護設定資料夾的權限規則

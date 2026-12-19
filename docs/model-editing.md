@@ -37,7 +37,7 @@ Get-PbiOverview 銷售報表          # 開了多個：用檔名片段或 Port �
 Get-PbiMap                                                   # 整個模型：欄位、保護等級、量值名稱、關聯（不含公式與 M）
 Get-PbiMap -Table Sales                                      # 只看一張表與接到它的關聯線（寫查詢之前先看）
                                                              # 模型很大時 Get-PbiMap 只列每張表有幾欄、Get-PbiMeasures -Text 只列名稱：照輸出的提示指定表名或量值名稱
-Get-PbiMeasures -Name '*營收*' -Text                         # 指名的量值，完整公式。全部都要時拿掉 -Name
+Get-PbiMeasures -Name '*營收*' -Text                         # 指名的量值，完整公式。拿掉 -Name 是全部；超過 30 個量值時只列名稱，確定要全部公式才加 -All
 Test-PbiModel -Text                                          # 健檢的完整清單
 Get-PbiHelp                                                  # 所有指令
 ```

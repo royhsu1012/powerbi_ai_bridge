@@ -133,7 +133,7 @@
   寫錯名稱會被當成沒安裝的自訂視覺。
 - 表格（`tableEx`）的欄位投影不要加 `"active": true`：據回報加了之後只顯示那一欄，量值欄會消失 ⚠️。
   矩陣（`pivotTable`）的列與欄帶 `active` 是正常的（標示展開到哪一層）—— 本報表 18 個矩陣都是這樣，11 個表格都沒有。
-- **驗法**：寫完跑 `Test-PbiReport`；新的視覺類型第一次用時，`Update-PbiReport` 之後用 `Get-PbiScreenshot -Visual` 看一眼。
+- **驗法**：寫完跑 `Test-PbiReport`；新的視覺類型第一次用時，`Update-PbiReport` 之後用 `Test-PbiReport -Page <頁>` 確認位置與大小。要看畫面先問使用者要不要截（`Get-PbiScreenshot -Visual`）。
 
 ### 15. 版面與互動的幾個坑 ⚠️
 
