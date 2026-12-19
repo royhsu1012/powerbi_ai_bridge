@@ -11,6 +11,9 @@ REAL_ROOT=$(git rev-parse --show-toplevel) || exit 1
 GITDIR=$(cd "$REAL_ROOT" && git rev-parse --absolute-git-dir) || exit 1
 GITDIR=$(cd "$GITDIR" && pwd) || exit 1   # git prints C:/... on Windows, and that colon splits PATH; pwd prints /c/...
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX 2>/dev/null || true
+# CI exports the pull request's label and base branch. Every case below sets its own, so drop the caller's:
+# otherwise "refused without the label" runs with the label and proves nothing (P-043).
+unset PBI_GUARD_LABELS PBI_GUARD_BASE 2>/dev/null || true
 exec < /dev/null   # PowerShell does not exit while its input is open; an agent shell leaves it open
 
 WORK="$GITDIR/pbi-guard-selftest"
