@@ -28,6 +28,7 @@ namespace PBIBridgeCSharp {
                     if (save) {
                         var sw = Stopwatch.StartNew();
                         model.SaveChanges();
+                        DesktopBridge.NoteWritten(DesktopBridge.LoadKey(inst));      // 存檔確認過之前不重新載入（P-042）
                         // 重新整理是在 SaveChanges 裡才真的執行。afterSave 讓端點能回報
                         // 「做完了、花了多久」，而不是在動手之前就先把回應寫好。
                         if (afterSave != null) result = afterSave(result, sw.ElapsedMilliseconds);

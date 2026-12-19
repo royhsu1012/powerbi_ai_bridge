@@ -47,7 +47,8 @@ namespace PBIBridgeCSharp {
                     if (!dryRun && req.Operations.Any(o => (o.Op ?? "").Equals("rename", StringComparison.OrdinalIgnoreCase)))
                         beforeRename = ProtectionStore.Capture(inst, DerivationLoader.FromModel(model));
                     return BatchRunner.Run(model, req.Operations, stopOnError, savePerOp, dryRun,
-                        save: () => model.SaveChanges(), undo: () => model.UndoLocalChanges(),
+                        save: () => { model.SaveChanges(); DesktopBridge.NoteWritten(DesktopBridge.LoadKey(inst)); },
+                        undo: () => model.UndoLocalChanges(),
                         applied: op => {
                             if (dryRun) return;
                             if ((op.Op ?? "").Equals("rename", StringComparison.OrdinalIgnoreCase)) renames.Add(Args<RenameRequest>(op.Args));

@@ -66,6 +66,7 @@ namespace PBIBridgeCSharp {
         /// 鎖不能跨 await，所以這個方法是同步的，呼叫端要放在背景執行緒上跑。
         /// </summary>
         public static State Reload(PbiInstance inst, bool reloadModel) {
+            RefuseIfUnsaved(LoadKey(inst));
             using var gate = ModelGate.EnterGate(inst.Port, write: true);
             return ReloadFromDiskAsync(PipeName(inst.PbiPid), reloadModel).GetAwaiter().GetResult();
         }
@@ -111,6 +112,18 @@ namespace PBIBridgeCSharp {
 
         public static string LoadKey(PbiInstance inst) => $"{inst.PbiPid}|{inst.FilePath}";
 
+        // 經由這個工具寫進模型、還沒確認存檔的實例（P-042）。Power BI 不把這種變更算成「未存檔」，
+        // 這時重新載入卻會停在載入中，所以服務自己記。服務重啟就忘了，那時只能靠規範。
+        static readonly ConcurrentDictionary<string, DateTime> Written = new(StringComparer.OrdinalIgnoreCase);
+        public static void NoteWritten(string key) => Written[key] = DateTime.Now;
+        public static void NoteSaved(string key) => Written.TryRemove(key, out _);
+        public static void RefuseIfUnsaved(string key) {
+            if (Written.TryGetValue(key, out var at))
+                throw new OpException($"❌ 沒有重新載入：{at:HH:mm:ss} 經由這個工具寫進模型的變更還沒存檔。Power BI 不把它算成未存檔，"
+                    + "這時重新載入會停在載入中，要關掉重開。先存檔：Save-PbiModel -Expect <剛寫的名稱>；"
+                    + "使用者自己按過 Ctrl+S，或沒有新名稱可以驗（剛刪掉東西）時，用 Save-PbiModel -VerifyOnly -Expect <模型裡任何一個量值的名稱> 確認磁碟上的檔案。", 409);
+        }
+
         /// <summary>剛重新載入過：記下當時磁碟上的報表。stamp 要在重新載入之前算。</summary>
         public static void Remember(string key, string stamp) => Loaded[key] = (stamp, Environment.TickCount64);
 
@@ -136,6 +149,7 @@ namespace PBIBridgeCSharp {
                 throw new OpException("❌ Power BI 裡有還沒存檔的變更，畫面上的不是磁碟上的那一份，沒辦法檢查它用到哪些欄位。"
                                     + "先存檔，或請使用者決定要不要放棄那些變更。", 409);
             }
+            RefuseIfUnsaved(key);
             Loaded.TryRemove(key, out _);
             await ReloadFromDiskAsync(pipe, reloadModel: false);
             Remember(key, stamp);

@@ -79,6 +79,9 @@ namespace PBIBridgeCSharp {
                     bool  fileChanged = canVerify && changed.Count > 0;
                     bool? expectFound = needles.Length == 0 || !isPbip ? null : found.Count >= needles.Length;
                     var   missing     = needles.Where(n => !found.ContainsKey(n)).ToList();
+                    // 確認存到了，重新載入才放行（P-042）。檔案有變但找不到預期內容時，存下去的可能是舊狀態，不算
+                    if (expectFound == true || (!verifyOnly && fileChanged && expectFound != false))
+                        DesktopBridge.NoteSaved(DesktopBridge.LoadKey(inst));
 
                     string msg; bool good;
                     if (!canVerify) {

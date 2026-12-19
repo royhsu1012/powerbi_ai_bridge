@@ -248,6 +248,21 @@ public class DesktopBridgeTests {
         Assert.False(DesktopBridge.IsLoaded(key, "s2"));                      // 檔案又改了
     }
 
+    // ── P-042：經由這個工具寫進模型、還沒存檔時不重新載入 ──────────────────
+    // Power BI 不把這種變更算成未存檔，重新載入卻會停在載入中。服務自己記，存檔確認過才放行
+    [Fact]
+    public async Task A_reload_is_refused_while_a_write_through_the_tool_is_not_saved() {
+        await using var bridge = new FakeBridge((method, _) => method == DesktopBridge.StateMethod ? Saved : Reloaded);
+        string key = NewKey();
+        DesktopBridge.NoteWritten(key);
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1"));
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains("Save-PbiModel", ex.Message);
+        Assert.Empty(bridge.Calls);                                           // 沒有去動 Power BI
+        DesktopBridge.NoteSaved(key);
+        Assert.True(await DesktopBridge.EnsureLoadedAsync(bridge.Pipe, key, "s1"));
+    }
+
     // ── P-037：Power BI 開著對話框時不接受任何操作 ─────────────────────────
     const string HostBusy = "\"error\":{\"data\":{\"reason\":\"HostNotReady\",\"message\":\"Host is not ready to accept operations\",\"retryable\":true,\"retryAfterMs\":2000},"
                           + "\"code\":-32502,\"message\":\"Host is not ready to accept operations\"}";

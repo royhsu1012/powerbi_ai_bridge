@@ -698,7 +698,7 @@
                         <h3>/api/desktop-reload</h3>
                         <h4>從磁碟重新載入（僅 PBIP）</h4>
                         <p>改完報表檔之後讓 Power BI 重新載入，取代請使用者按「接受變更」。<code>ReloadModel</code> 預設是 <code>false</code>，只載入報表、模型不動。</p>
-                        <span class="note"><i data-icon="info"></i><span>Power BI 裡有未存檔的變更時回 <code>409</code>，不會送出重新載入：重新載入會用磁碟上的內容蓋掉記憶體裡的。</span></span>
+                        <span class="note"><i data-icon="info"></i><span>Power BI 裡有未存檔的變更，或經由這個服務寫進模型的變更還沒確認存檔時，回 <code>409</code>，不會送出重新載入：重新載入會用磁碟上的內容蓋掉記憶體裡的。</span></span>
                     </div>
                     <div class="api-card">
                         <div class="badges"><span class="tag post">POST</span></div>
