@@ -249,12 +249,15 @@ if ($apiSources.Count -gt 0 -and (Test-Path -LiteralPath $apiPage)) {
 }
 $clientText = [System.IO.File]::ReadAllText((Join-Path $root 'tools\PBI-Bridge.ps1'))
 $commands   = @([regex]::Matches($clientText, '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value })
-$guides     = @('AGENTS.md', 'README.md' | ForEach-Object { Join-Path $root $_ }) + @(Get-ChildItem -LiteralPath (Join-Path $root 'docs') -Filter *.md | ForEach-Object { $_.FullName })
+# 規範、手冊、儀表板頁面（含教學）、開發文件與風格範例。docs\decisions 是紀錄，會提到已經移除的指令，不查；計畫檔只在擁有者的電腦上。
+$guides     = @('AGENTS.md', 'README.md', 'PowerBI_Visualizer.html' | ForEach-Object { Join-Path $root $_ }) +
+              @('docs', 'docs\plan', 'packs\style.neutral' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $root $_) -Filter *.md -ErrorAction SilentlyContinue } |
+                  Where-Object { $_.Name -ne 'productization-plan.md' } | ForEach-Object { $_.FullName })
 $unknown    = @($guides | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
     $file = Split-Path $_ -Leaf
-    [regex]::Matches([System.IO.File]::ReadAllText($_), '\b[A-Z][a-z]+-Pbi[A-Za-z]+') | ForEach-Object { $_.Value } | Sort-Object -Unique |
+    [regex]::Matches([System.IO.File]::ReadAllText($_), '\b[A-Z][a-z]+-Pbi[A-Za-z]+|\bInvoke-Dax\b') | ForEach-Object { $_.Value } | Sort-Object -Unique |
         Where-Object { $commands -notcontains $_ } | ForEach-Object { "$file 的 $_" } })
-Check "文件提到的指令都存在" ($commands.Count -gt 0 -and $unknown.Count -eq 0) "找不到：$($unknown -join '、')"
+Check "文件與儀表板頁面提到的指令都存在" ($commands.Count -gt 0 -and $unknown.Count -eq 0) "找不到：$($unknown -join '、')"
 $help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').Value
 $unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'New-PbiError', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
 Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
