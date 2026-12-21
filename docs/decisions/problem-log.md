@@ -324,3 +324,11 @@
 - 根本原因：CI 把 PR 的標籤放進環境變數 `PBI_GUARD_LABELS`，自我測試的這幾個案例沒有清掉它，等於帶著標籤測「沒有標籤」。有標籤的 PR 正好就是改到同意區的 PR，所以它們的 CI 永遠過不了。本機沒有這個變數，測不出來。
 - 補充：自我測試開頭清掉 `PBI_GUARD_LABELS` 與 `PBI_GUARD_BASE`，每個案例只用自己設定的值。規則本身沒有改。重現方式：`PBI_GUARD_LABELS=consent-approved sh tools/guard/guard.sh test`，修正前 5 項失敗，修正後 41 項通過。
 - 檢查：tools/guard/test.sh
+
+## P-044 新增批次操作時，API 說明的批次清單漏掉它
+
+- 日期：2026-12-22
+- 症狀：新增 `set-table-expression` 之後，`Invoke-PbiBatch` 的說明列了它，儀表板 API 說明的「可用的 Op」沒有。既有的檢查只比對端點與指令，抓不到。
+- 根本原因：可用的操作寫在三個地方（程式的派送表、`Invoke-PbiBatch` 的說明、API 說明），靠人記得一起改。
+- 補充：用戶端測試比對這三份清單，少列或多列都會失敗。
+- 檢查：tools/Test-BridgeClient.ps1

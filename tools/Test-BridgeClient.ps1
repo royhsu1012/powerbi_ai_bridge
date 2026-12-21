@@ -261,6 +261,21 @@ Check "文件與儀表板頁面提到的指令都存在" ($commands.Count -gt 0 
 $help       = [regex]::Match($clientText, '(?s)function Get-PbiHelp \{.*?\n\}').Value
 $unlistedFn = @($commands | Where-Object { $_ -notmatch '^Format-' -and $_ -notin 'Invoke-PbiApi', 'New-PbiError', 'Get-PbiApiKey', 'Get-PbiRootPath', 'Get-PbiHelp' -and -not $help.Contains($_) })
 Check "Get-PbiHelp 列出每一個指令" ($unlistedFn.Count -eq 0) "沒列出：$($unlistedFn -join '、')"
+# 批次可用的操作寫在三個地方：程式的派送表、Invoke-PbiBatch 的說明、API 說明。新增操作時後兩份最容易漏（P-044）。
+$opsFile = Join-Path $root 'src\Connectors\Desktop\ModelOperations.cs'
+if ((Test-Path -LiteralPath $opsFile) -and $page) {
+    $opsCode = @([regex]::Matches([System.IO.File]::ReadAllText($opsFile), '(?m)^\s*"([a-z]+(?:-[a-z]+)*)"\s*=>\s*Op') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $opLists = [ordered]@{
+        'Invoke-PbiBatch 的說明' = [regex]::Match($clientText, '(?s)可用的 Op：(.*?)\r?\n\s*\r?\n').Groups[1].Value
+        'API 說明的批次'         = [regex]::Match($page, '(?s)可用的 Op：</strong>(.*?)</p>').Groups[1].Value }
+    foreach ($name in $opLists.Keys) {
+        $listed  = @([regex]::Matches(($opLists[$name] -replace '<[^>]+>', ' '), '[a-z]+(?:-[a-z]+)*') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+        $notList = @($opsCode | Where-Object { $listed -notcontains $_ })
+        $notCode = @($listed | Where-Object { $opsCode -notcontains $_ })
+        Check "${name}：批次可用的操作和程式一致（$($opsCode.Count) 個）" ($opsCode.Count -gt 0 -and $notList.Count -eq 0 -and $notCode.Count -eq 0) `
+              "沒列出：$($notList -join '、')；程式裡沒有：$($notCode -join '、')"
+    }
+}
 
 # 儀表板（PowerBI_Visualizer.html）。這三件事壞掉的時候沒有任何錯誤訊息：頁面連到外面去（這是管資料外流的工具）、
 # 呼叫了服務沒有的端點、「資料保護」分頁的標題和服務認的那一串對不上
@@ -805,6 +820,8 @@ $script:Covered['New-PbiTable'] = $true
 $null = New-PbiTable -Name 'T' -Kind m -Expression 'let s = 1 in s' -Columns @(@{ Name = 'a'; DataType = 'int' })
 $cols = $script:Calls[$script:Calls.Count - 1].Json.Columns
 Check 'New-PbiTable：-Columns 只給一欄時，送出去的仍是陣列' (($cols -is [array]) -and $cols.Count -eq 1 -and $cols[0].Name -eq 'a') ""
+Expect-Call Set-PbiTableExpression '端點' { Set-PbiTableExpression -Name '日期表' -Expression 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))' } '/api/set-table-expression' `
+    -Has @{ TableName = '日期表'; Expression = 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))' }
 Expect-Call Remove-PbiTable '端點' { Remove-PbiTable -Name 'T' } '/api/delete-table' -Has @{ TableName = 'T' }
 Expect-Call Rename-PbiObject '-DryRun' { Rename-PbiObject -Type measure -Table '量值' -OldName a -NewName b -DryRun } '/api/rename' `
     -Has @{ ObjectType = 'measure'; TableName = '量值'; OldName = 'a'; NewName = 'b'; DryRun = $true }

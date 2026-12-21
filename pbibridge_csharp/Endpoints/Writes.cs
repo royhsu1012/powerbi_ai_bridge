@@ -50,6 +50,9 @@ namespace PBIBridgeCSharp {
                 return RunModel(ctx, $"建立表格 '{req.TableName}'", (m, _) => new { message = OpCreateTable(m, req) }, save: true);
             });
 
+            app.MapPost("/api/set-table-expression", (TableExpressionRequest req, HttpContext ctx) =>
+                RunModel(ctx, $"改計算表公式 '{req.TableName}'", (m, _) => new { message = OpSetTableExpression(m, req) }, save: true));
+
             app.MapPost("/api/delete-table", (TableRefRequest req, HttpContext ctx) =>
                 RunModel(ctx, $"刪除表格 '{req.TableName}'", (m, _) => new { message = OpDeleteTable(m, req) }, save: true));
 

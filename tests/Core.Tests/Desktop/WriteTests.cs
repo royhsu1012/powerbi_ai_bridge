@@ -121,6 +121,20 @@ public class WriteTests {
     }
 
     [Fact]
+    public void CalculatedTableFormulaIsChangedInPlaceAndOnlyForCalculatedTables() {
+        var model = SampleModel.Create();
+        model.Do("create-table", new { TableName = "calc", Kind = "calculated", Expression = "{1}" });
+        model.Do("add-column", new { TableName = "calc", ColumnName = "x2", Expression = "[Value] * 2", DataType = "int" });
+        model.Do("set-table-expression", new { TableName = "calc", Expression = "{2}" });
+        Assert.Equal("{2}", ((CalculatedPartitionSource)model.Tables["calc"].Partitions[0].Source).Expression);
+        Assert.NotNull(model.Tables["calc"].Columns.Find("x2"));   // 計算資料行沒有因為改公式而消失
+        model.Do("create-table", new { TableName = "m", Kind = "m", Expression = "let x = 1 in x", Columns = new[] { new { Name = "c", DataType = "int" } } });
+        RefusesAndChangesNothing(model, "set-table-expression", new { TableName = "m", Expression = "{1}" });
+        RefusesAndChangesNothing(model, "set-table-expression", new { TableName = "calc", Expression = " " });
+        RefusesAndChangesNothing(model, "set-table-expression", new { TableName = "nope", Expression = "{1}" });
+    }
+
+    [Fact]
     public void CalculationGroupsNeedTheSettingThatTheEngineRequires() {
         var model = SampleModel.Create();
         RefusesAndChangesNothing(model, "upsert-calc-group", new { TableName = "Time" });

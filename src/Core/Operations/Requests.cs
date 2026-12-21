@@ -46,6 +46,7 @@ namespace PBIBridgeCSharp {
     public record ColumnDef(string Name, string DataType, string SourceColumn);
     public record CreateTableRequest(string TableName, string Kind, string Expression, ColumnDef[] Columns, bool? IsHidden);
     public record UpdateMRequest(string TableName, string Expression);
+    public record TableExpressionRequest(string TableName, string Expression);
     public record TableRefRequest(string TableName);
     public record ColumnRefRequest(string TableName, string ColumnName);
     public record RenameRequest(string ObjectType, string TableName, string OldName, string NewName, bool? DryRun);
