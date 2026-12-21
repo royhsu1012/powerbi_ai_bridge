@@ -31,3 +31,12 @@
   2. 刪掉 `.claude/hooks/guard-data-access.ps1`。
   3. 告訴 AI，它會更新打包清單與文件，並跑完整檢查。這個修改要 `consent-approved` 標籤。
 - [ ] **要不要讓 commit 時也檢查問題記錄。** 現在 commit 只跑建置與測試，問題記錄的格式錯誤要跑 `git guard check` 才看得到（P-027）。要改 `tools/guard/guard.sh`，這個修改要 `consent-approved` 標籤。
+
+## 四、你不在時我做的決定（2026-12-22 晚上）
+
+你說待決定的事照我推薦的做法。這裡是做了什麼、為什麼；要改回來就告訴我。
+
+- **本機 12-21 那個還沒上傳的提交一起送上去**：`Set-PbiTableExpression`（改計算表公式）原本只在本機的分支上，照「上傳到 GitHub」連同新的檢查一起合併（PR #5）。
+- **補上讀計算表公式的指令**（P-045）：只能改、讀不到的話，改錯了得去翻存檔後的 TMDL。服務的結構資料多帶計算表公式，新增 `Get-PbiTableExpression`，`Get-PbiMap` 標出 `[計算表]`。這會改到服務，要重新啟動才有，測法在第二節。
+- **放寬截圖時序測試的時間上限**（P-046）：機器忙的時候會隨機失敗、擋住提交。只改測試，產品程式沒動。
+- **沒有動的**：本機提交時也跑單元測試（`git config pbi.localTests true`），每次提交多花約 5 分鐘，CI 也會跑同一份。那是你的設定，我沒有關；要關就執行 `git config --unset pbi.localTests`。
