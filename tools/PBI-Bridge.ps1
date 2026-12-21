@@ -413,7 +413,7 @@ function Format-PbiRows {
 function Get-PbiMap {
     <#
       模型地圖：每張表一行，列出欄位、型別、保護等級與量值名稱，最後是關聯線。
-      寫 DAX 之前看這一份就夠，不用分別讀結構、保護與關聯。不含公式與 M。
+      寫 DAX 之前看這一份就夠，不用分別讀結構、保護與關聯。不含公式與 M（計算表標 [計算表]，公式用 Get-PbiTableExpression 讀）。
 
         記號  ~ 換成代號　# 只能計數　+ 只能彙總　? 查不到等級　沒有記號就是開放
 
@@ -447,6 +447,7 @@ function Get-PbiMap {
     $lines  = foreach ($t in $tables) {
         $line = Format-PbiName $t.Name
         if ($t.IsHidden) { $line += ' [隱藏]' }
+        if ($t.Expression) { $line += ' [計算表]' }
         $guarded = 0
         $groups = [ordered]@{}
         foreach ($c in @($t.Columns | Where-Object { $null -ne $_ })) {
@@ -462,7 +463,7 @@ function Get-PbiMap {
         if ($items.Count -gt 0) { $line += " | 計算項目 $($items -join ' ')" }
         $meas  = @($t.Measures | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
         if ($meas.Count -gt 0)  { $line += " | 量值 $($meas -join ' ')" }
-        [void]$briefs.Add("$(Format-PbiName $t.Name)$(if ($t.IsHidden) { ' [隱藏]' })　欄位 $(@($t.Columns | Where-Object { $null -ne $_ }).Count)$(if ($guarded) { "（受限或查不到 $guarded）" })$(if ($meas.Count) { "　量值 $($meas.Count)" })")
+        [void]$briefs.Add("$(Format-PbiName $t.Name)$(if ($t.IsHidden) { ' [隱藏]' })$(if ($t.Expression) { ' [計算表]' })　欄位 $(@($t.Columns | Where-Object { $null -ne $_ }).Count)$(if ($guarded) { "（受限或查不到 $guarded）" })$(if ($meas.Count) { "　量值 $($meas.Count)" })")
         $line
     }
     # 大模型的完整地圖動輒幾萬字元。沒指定表時先給目錄，要哪張再讀哪張
@@ -1133,7 +1134,7 @@ function Save-PbiModel {
 function Invoke-PbiRefresh {
     <#
       重新整理資料，讓結構性變更生效：
-        建計算表／新增計算項目        → Invoke-PbiRefresh -Table <表>
+        建或改計算表／新增計算項目    → Invoke-PbiRefresh -Table <表>
         建或改關聯線／新增計算資料行  → Invoke-PbiRefresh -RefreshType calculate
         用 API 寫了 M、Desktop 沒出現套用提示 → Invoke-PbiRefresh -Table <表>（full，會重抓資料源）
       只改量值不需要。使用者自己在 Power Query 編輯器「關閉並套用」時也不需要 —— Power BI 會自己重整。
@@ -1405,11 +1406,29 @@ function New-PbiTable {
     Invoke-PbiApi -Path "/api/create-table" -Method POST -Body $body -TimeoutSec 180
 }
 
+function Get-PbiTableExpression {
+    <#
+      讀計算表的 DAX 公式。改之前先讀出來記下：快照還原不含計算表公式，
+      改錯了就把它交給 Set-PbiTableExpression 寫回去。M 表用 Get-PbiMQuery。
+
+      範例：$old = Get-PbiTableExpression 'Dim_成品'
+    #>
+    param([Parameter(Mandatory, Position=0)][string]$Name)
+    $tables = @((Get-PbiSchema).Tables)
+    $t = $tables | Where-Object { $_.Name -eq $Name }
+    if (-not $t) { throw "找不到資料表：$Name" }
+    if ($t.PSObject.Properties.Name -notcontains 'Expression') {
+        throw "服務是舊版，讀不到計算表公式。請使用者關掉服務視窗，再雙擊 PBI AI Bridge.bat 重新啟動"
+    }
+    if (-not $t.Expression) { throw "資料表 '$Name' 不是計算表（M 表用 Get-PbiMQuery，計算群組看 Get-PbiSchema 的 CalculationItems）" }
+    $t.Expression
+}
+
 function Set-PbiTableExpression {
     <#
       改計算表的 DAX 公式（就地改，計算資料行、關聯、格式與說明都保留）。只限計算表：
       M 表用 Set-PbiMQuery，計算群組用 Set-PbiCalcItem。改完要 Invoke-PbiRefresh -Table <表> 才會重算。
-      ⚠️ 先 New-PbiSnapshot 並存檔：快照還原不含計算表公式（只會列出改過的），舊公式要從存檔後的 TMDL 拿回來。
+      ⚠️ 先用 Get-PbiTableExpression 記下原本的公式：快照還原不含計算表公式（只會列出改過的），改錯了就把舊公式寫回去。
 
       範例：Set-PbiTableExpression -Name 'Dim_成品' -Expression $dax
     #>
@@ -1626,7 +1645,7 @@ function Get-PbiHelp {
     Write-Host "   生效  Save-PbiModel / Invoke-PbiRefresh" -ForegroundColor Gray
     Write-Host "   報表  Get-PbiDesktopState / Update-PbiReport / Get-PbiScreenshot   ← 改完 PBIP 報表檔：重新載入、看畫面" -ForegroundColor Yellow
     Write-Host "   量值  Set-PbiMeasure / Remove-PbiMeasure / Move-PbiMeasure" -ForegroundColor Gray
-    Write-Host "   結構  Add-PbiColumn / Set-PbiColumn / Remove-PbiColumn / New-PbiTable / Set-PbiTableExpression / Remove-PbiTable / Rename-PbiObject" -ForegroundColor Gray
+    Write-Host "   結構  Add-PbiColumn / Set-PbiColumn / Remove-PbiColumn / New-PbiTable / Get-PbiTableExpression / Set-PbiTableExpression / Remove-PbiTable / Rename-PbiObject" -ForegroundColor Gray
     Write-Host "   關聯  Set-PbiRelationship / Remove-PbiRelationship" -ForegroundColor Gray
     Write-Host "   進階  New-PbiCalcGroup / Set-PbiCalcItem / Remove-PbiCalcItem / Set-PbiRole / Remove-PbiRole" -ForegroundColor Gray
     Write-Host "         Set-PbiExpression / Remove-PbiExpression / Get-PbiModelProps / Set-PbiModelProps" -ForegroundColor Gray

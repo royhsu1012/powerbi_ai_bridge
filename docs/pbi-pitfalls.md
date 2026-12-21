@@ -64,7 +64,7 @@
 - **症狀**：建計算表、重新整理、健檢都成功，但那張表**沒有任何資料行**，查詢報「找不到資料行」；同一段 DAX 用 `EVALUATE` 查卻正常。
 - **原因**：計算表的定義裡，`MEDIAN`／`MEDIANX`／`PERCENTILEX.INC` 作用在整數上（整數欄、`INT()`、`DATEDIFF()`）。
 - **做法**：先乘 `1.0` 轉成小數。
-- **驗法**：建完計算表一定看資料行數：`((Get-PbiSchema).Tables | Where-Object Name -eq '<表>').Columns.Count`。
+- **驗法**：建完或改完計算表一定看資料行數：`((Get-PbiSchema).Tables | Where-Object Name -eq '<表>').Columns.Count`。
   不要為了驗證這條在使用者的模型上建測試用的計算表。
 
 ### 8. 累計（running total）慢在「每一格都重算」 ⚠️

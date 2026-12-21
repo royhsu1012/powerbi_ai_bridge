@@ -101,7 +101,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 ## 5. 安全守則
 
 - 刪除、改名、覆寫 M 之前先 `New-PbiSnapshot`。刪除量值、資料行或資料表之前，先向使用者確認。
-- 覆寫既有量值之前記下原本的公式，回報時附上。
+- 覆寫既有量值或計算表之前記下原本的公式（計算表用 `Get-PbiTableExpression`），回報時附上。
 - 改名用 `Rename-PbiObject`，先加 `-DryRun` 看 `rewrites`。改完跑 `Test-PbiReport -Text` 與 `Get-PbiProtection -Text`。
 - 請使用者動 M 之前，先用 `Get-PbiMQuery <表名> -Label <標籤>` 留一份備份。
 - 還原快照不是完整倒回，回應的 `uncovered` 要轉述給使用者。

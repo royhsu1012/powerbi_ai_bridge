@@ -611,12 +611,12 @@
                    必須呼叫 <code>/api/save</code>。<code>fileChanged</code> 只代表「有檔案被寫了」；PBIP 請帶 <code>Expect</code>，
                    確認 <code>expectFound</code> 為 <code>true</code> 才算剛寫的內容真的進了磁碟。</p>
                 <p><strong>2. 結構性變更後必須重算，否則查不到資料。</strong>
-                   只寫量值不用重算；但建立計算表、關聯線、計算項目之後，不跑 <code>/api/refresh</code>
+                   只寫量值不用重算；但建立或改計算表、關聯線、計算項目之後，不跑 <code>/api/refresh</code>
                    查詢就會回「需要重新計算，因此未包含任何資料」。</p>
                 <div class="table-wrap">
                     <table class="simple">
                         <tr><th>做了什麼</th><th>要跑什麼</th><th>耗時</th></tr>
-                        <tr><td>建立計算表／計算項目</td><td><code>refresh</code>（指定該表）</td><td>秒級</td></tr>
+                        <tr><td>建立或改計算表／計算項目</td><td><code>refresh</code>（指定該表）</td><td>秒級</td></tr>
                         <tr><td>建立或修改關聯線／計算資料行</td><td><code>refresh</code> + <code>RefreshType: "calculate"</code></td><td>秒級</td></tr>
                         <tr><td>M 腳本（使用者在 Power Query 編輯器「關閉並套用」）</td><td>不用 —— Power BI 會自己重整</td><td>—</td></tr>
                         <tr><td>M 腳本（用 <code>/api/update-m</code> 寫入，Desktop 沒有出現套用提示）</td><td><code>refresh</code>（指定該表，<code>full</code>）</td><td>看資料源</td></tr>
@@ -647,7 +647,7 @@
                         <div class="badges"><span class="tag get">GET</span></div>
                         <h3>/api/schema</h3>
                         <h4>全域結構掃描</h4>
-                        <p>所有資料表、欄位（含資料類型、DisplayFolder、SortByColumn）、DAX 量值原始碼、計算項目，以及 Power Query M 腳本。</p>
+                        <p>所有資料表、欄位（含資料類型、DisplayFolder、SortByColumn）、DAX 量值原始碼、計算項目、計算表的公式，以及 Power Query M 腳本。</p>
                         <span class="note warn"><i data-icon="shield"></i><span>M 腳本含連線字串與伺服器位址，非必要不要整包倒進 AI 的對話。</span></span>
                     </div>
                     <div class="api-card">
@@ -893,7 +893,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <h4>改計算表的公式</h4>
                         <p>就地改計算表的 DAX，表上的計算資料行、關聯、格式與說明都保留（刪掉重建會全部丟掉）。只限計算表：M 表用 <code>/api/update-m</code>。</p>
                         <span class="code">{ "TableName": "Dim_成品", "Expression": "…" }</span>
-                        <span class="note"><i data-icon="info"></i><span>改完要 <code>refresh</code> 該表才會依新公式重算。快照還原不含計算表公式，改之前先存檔。</span></span>
+                        <span class="note"><i data-icon="info"></i><span>改完要 <code>refresh</code> 該表才會依新公式重算。快照還原不含計算表公式，改之前先用 <code>Get-PbiTableExpression</code> 記下原本的公式。</span></span>
                     </div>
                     <div class="api-card destructive">
                         <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>

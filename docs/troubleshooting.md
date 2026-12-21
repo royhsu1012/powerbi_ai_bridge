@@ -12,7 +12,7 @@
 | 404 Not Found | 執行中的是舊版建置 | 重新 build 並重啟服務（流程見 `docs\service-development.md`，**由使用者關窗、由使用者開 `.bat`**） |
 | `MSB3027 檔案鎖定者` | 服務還在跑，DLL 鎖住 | **編譯是過的**，只差複製。請使用者關掉主控台視窗，再重跑 `dotnet build` |
 | `address already in use` / 啟動檔說 `Port 5500 is used by a different program` | 別的程式佔用 5500（常見是 VS Code Live Server） | **不要自己砍行程**（會觸發防毒）。請使用者關掉那個程式再雙擊啟動檔。佔用者若是本服務，啟動檔會直接開儀表板、不會報錯 —— 要重啟服務就請使用者先關掉舊的黑窗 |
-| `需要重新計算，因此未包含任何資料` | 建了計算表／關聯但沒重算 | `Invoke-PbiRefresh -RefreshType calculate` |
+| `需要重新計算，因此未包含任何資料` | 建了或改了計算表、關聯，但沒重算 | 計算表：`Invoke-PbiRefresh -Table <表>`；關聯與計算資料行：`Invoke-PbiRefresh -RefreshType calculate` |
 | PBI 顯示「查詢中有暫止的變更尚未套用」 | M 被 API 改過（`Set-PbiMQuery`、`restore` 的 mquery 範圍、`create-table` 的 `Kind=m`） | 請使用者按「套用」即可更新。套用後確認留下的是預期版本；不是的話再到進階編輯器貼上正確的 M 並「關閉並套用」 |
 | 用 API 寫了 M，Desktop 沒有任何提示，資料也沒變 | 寫入只改模型裡的 M，不會重抓資料；而這次 Desktop 沒有跳套用提示（兩種情況都遇過） | 先跟使用者講一聲，再 `Invoke-PbiRefresh -Table <表>` |
 | refresh 失敗，訊息提到找不到某個資料行 | 用 `Add-PbiColumn -SourceColumn` 加的資料行，M 其實沒有輸出那個欄位（名稱或大小寫不符） | `Remove-PbiColumn` 拿掉，核對 M 輸出的欄名後重加 |

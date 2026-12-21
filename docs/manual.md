@@ -405,7 +405,7 @@ Save-PbiModel -Expect '銷售總額'                  # 存檔，並確認內容
 | 做了什麼 | 要執行 |
 |---|---|
 | 新增或修改量值 | 不用 |
-| 建計算表、新增計算項目 | `Invoke-PbiRefresh -Table <表>` |
+| 建或改計算表、新增計算項目 | `Invoke-PbiRefresh -Table <表>` |
 | 建或改關聯、新增計算資料行 | `Invoke-PbiRefresh -RefreshType calculate` |
 | 改 M，而 Power BI 沒有出現套用提示 | `Invoke-PbiRefresh -Table <表>` |
 | M 多輸出一個新欄位 | 先 `Add-PbiColumn … -SourceColumn <欄>`，再重新整理那張表 |

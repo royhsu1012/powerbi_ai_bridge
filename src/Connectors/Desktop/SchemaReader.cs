@@ -40,6 +40,7 @@ namespace PBIBridgeCSharp {
                                  .OrderBy(ci => ci.Ordinal)
                                  .Select(ci => new { ci.Name, ci.Expression, ci.Ordinal })
                                  .ToList<object>(),
+                        Expression = t.Partitions.Select(p => p.Source).OfType<CalculatedPartitionSource>().FirstOrDefault()?.Expression,   // 計算表的 DAX
                         MQuery = t.Partitions.OfType<Partition>().Select(p => p.Source as MPartitionSource).FirstOrDefault(m => m != null && !string.IsNullOrWhiteSpace(m.Expression))?.Expression
                     }).ToList();
 

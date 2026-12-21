@@ -619,6 +619,21 @@ Check 'Get-PbiMeasures：攤平成一列一個量值，格式欄位叫 Format（
     $m.Count -eq 1 -and $m[0].Table -eq 'Dim 產品' -and $m[0].Measure -eq '銷售總額' -and $m[0].Format -eq '#,0') ""
 Check 'Get-PbiMeasures：-TableFilter 會過濾資料表' (@(Get-PbiMeasures -TableFilter '空*').Count -eq 0) ""
 
+# 計算表公式：改之前要讀得到，改錯了才有舊公式可以寫回去（P-045）
+$keepSchema = $script:Canned['/api/schema']
+$script:Covered['Get-PbiTableExpression'] = $true
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(
+    [PSCustomObject]@{ Name = '日期表'; Expression = 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))'; MQuery = $null },
+    [PSCustomObject]@{ Name = '銷售';   Expression = $null; MQuery = 'let x = 1 in x' }) }
+$got = & { try { Get-PbiTableExpression '日期表' } catch { "例外：$_" } }
+Check 'Get-PbiTableExpression：回傳計算表的公式' ("$got" -ceq 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))') "得到：$got"
+$got = & { try { Get-PbiTableExpression '銷售'; '沒有丟出例外' } catch { "$_" } }
+Check 'Get-PbiTableExpression：M 表會被拒絕，並指向 Get-PbiMQuery' ("$got" -match 'Get-PbiMQuery') "得到：$got"
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @([PSCustomObject]@{ Name = '日期表'; MQuery = $null }) }
+$got = & { try { Get-PbiTableExpression '日期表'; '沒有丟出例外' } catch { "$_" } }
+Check 'Get-PbiTableExpression：服務還是舊版時說要重新啟動，不說成不是計算表' ("$got" -match '重新啟動') "得到：$got"
+$script:Canned['/api/schema'] = $keepSchema
+
 # ── 實例切換 ────────────────────────────────────────────────────────────────
 $script:Covered['Get-PbiInstances'] = $true
 $script:Covered['Use-PbiInstance']  = $true
@@ -940,7 +955,9 @@ $script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(
                      [PSCustomObject]@{ Name = '客戶數'; Expression = 'COUNTROWS(x)'; FormatString = '' })
     },
     [PSCustomObject]@{ Name = '時間'; IsHidden = $true; IsCalculationGroup = $true; Columns = @([PSCustomObject]@{ Name = '項目'; DataType = 'String' })
-        Measures = @(); CalculationItems = @([PSCustomObject]@{ Name = 'YTD'; Expression = '機密運算式' }) }) }
+        Measures = @(); CalculationItems = @([PSCustomObject]@{ Name = 'YTD'; Expression = '機密運算式' }) },
+    [PSCustomObject]@{ Name = '日期'; IsHidden = $false; IsCalculationGroup = $false; Expression = 'CALENDAR(機密日期, 1)'; MQuery = $null
+        Columns = @([PSCustomObject]@{ Name = 'Date'; DataType = 'DateTime' }); Measures = @() }) }
 $script:Canned['/api/relationships'] = [PSCustomObject]@{ Relationships = @(
     [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'k'; ToTable = "客戶's"; ToColumn = 'k'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
     [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'd'; ToTable = '時間'; ToColumn = 'd'; IsActive = $false; Cardinality = 'Many -> Many'; CrossFilterDirection = 'BothDirections' }) }
@@ -956,6 +973,7 @@ Check 'Get-PbiMap：受限的欄位有記號，開放的沒有，查不到等級
 Check 'Get-PbiMap：關聯線只標出不尋常的（停用、雙向、不是多對一）' (
     $map.Contains("'訂單'[k] → '客戶''s'[k]`n") -and $map.Contains("'訂單'[d] → '時間'[d]（停用、雙向、Many -> Many）")) $map
 Check 'Get-PbiMap：不輸出 M 腳本與公式' (-not $map.Contains('機密') -and -not $map.Contains('COUNTROWS')) ""
+Check 'Get-PbiMap：計算表標 [計算表]，看得出公式要用 Get-PbiTableExpression 讀' ($map.Contains("'日期' [計算表]") -and -not $map.Contains("'客戶''s' [計算表]")) $map
 # 大模型的完整地圖動輒幾萬字元：沒指定表時先給目錄，要哪張再讀哪張
 $savedSchema = $script:Canned['/api/schema']
 $script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(1..40 | ForEach-Object { $n = $_

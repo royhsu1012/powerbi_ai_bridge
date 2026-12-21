@@ -71,7 +71,7 @@ Get-PbiHelp                                                  # 所有指令
 
 | 做了什麼 | 要跑什麼 | 大約耗時 |
 |---|---|---|
-| 建立計算表 | `Invoke-PbiRefresh -Table <表>` | 秒級 |
+| 建立或改計算表 | `Invoke-PbiRefresh -Table <表>` | 秒級 |
 | 建立／修改關聯線 | `Invoke-PbiRefresh -RefreshType calculate` | 秒級 |
 | 新增計算項目到計算群組 | `Invoke-PbiRefresh -Table <計算群組>` | 秒級 |
 | 新增計算資料行 | `Invoke-PbiRefresh -RefreshType calculate` | 秒級 |
@@ -188,7 +188,7 @@ TOM 的 `SaveChanges()` 只改 Power BI Desktop **記憶體中**的模型。畫�
 - 請使用者動 M 之前，先 `Get-PbiMQuery <表名> -Label <標籤>` 留一份 `.pq`
 - 刪除量值、資料表、資料行（`Remove-PbiMeasure` / `Remove-PbiTable` / `Remove-PbiColumn`）無法復原，執行前先向使用者確認
 - **改計算表的公式用 `Set-PbiTableExpression`**，不要刪掉重建：重建會丟掉表上的計算資料行、關聯、格式與說明。
-  快照還原不含計算表公式，改之前先存檔，舊公式就留在 TMDL 裡；改完 `Invoke-PbiRefresh -Table <表>` 才會重算
+  快照還原不含計算表公式，改之前先用 `Get-PbiTableExpression <表>` 記下原本的公式，改錯了就把它寫回去；改完 `Invoke-PbiRefresh -Table <表>` 才會重算
 - **改名會改寫哪些地方**：量值（含動態格式、明細資料列、KPI）、計算資料行、計算表、計算項目、安全性規則與使用者定義函式。
   字串、註解、別的名稱裡剛好有同一個字時不會動。沒寫資料表的 `[名稱]` 如果也可能是別張表的同名欄位，會照上下文判斷，所以還是要看清單
 - **改名一律先 `-DryRun`**：`Rename-PbiObject` 會改寫全模型的 DAX 引用，先看過 `rewrites` 清單確認沒誤改
