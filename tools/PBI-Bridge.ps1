@@ -1409,7 +1409,7 @@ function Set-PbiTableExpression {
     <#
       改計算表的 DAX 公式（就地改，計算資料行、關聯、格式與說明都保留）。只限計算表：
       M 表用 Set-PbiMQuery，計算群組用 Set-PbiCalcItem。改完要 Invoke-PbiRefresh -Table <表> 才會重算。
-      ⚠️ 先 New-PbiSnapshot；快照還原不含計算表公式，舊公式請先另存一份（存檔後的 TMDL 裡有）。
+      ⚠️ 先 New-PbiSnapshot 並存檔：快照還原不含計算表公式（只會列出改過的），舊公式要從存檔後的 TMDL 拿回來。
 
       範例：Set-PbiTableExpression -Name 'Dim_成品' -Expression $dax
     #>
