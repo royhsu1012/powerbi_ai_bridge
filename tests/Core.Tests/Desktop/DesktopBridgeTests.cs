@@ -160,7 +160,8 @@ public class DesktopBridgeTests {
     public async Task A_picture_that_keeps_changing_is_handed_over_marked_as_not_settled() {
         int n = 0;
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, ++n % 250));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 80, pauseMs: 2);
+        // 時間上限要容得下兩張以上：機器忙的時候，經由管道的一張就可能超過 100 毫秒（P-046）
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 1_000, pauseMs: 2);
         Assert.False(r.Settled);
         Assert.True(r.Frames > 1);
     }
@@ -169,9 +170,9 @@ public class DesktopBridgeTests {
     [Fact]
     public async Task Right_after_a_reload_a_picture_that_has_not_changed_yet_is_not_trusted() {
         await using var bridge = new FakeBridge((_, _) => Frame(1_000, 1));
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 300, pauseMs: 2, readyMs: 0);
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, sinceLoadMs: 0, quietMs: 1_000, pauseMs: 2, readyMs: 0);
         Assert.True(r.Settled);
-        Assert.True(r.WaitedMs >= 300, $"只等了 {r.WaitedMs} ms");
+        Assert.True(r.WaitedMs >= 1_000, $"只等了 {r.WaitedMs} ms");
         Assert.True(bridge.Calls.Count > 2);
     }
 
@@ -207,8 +208,8 @@ public class DesktopBridgeTests {
     [Fact]
     public async Task Two_slow_frames_in_a_row_are_handed_over_without_comparing_further() {
         int n = 0;
-        await using var bridge = new FakeBridge((_, _) => { Thread.Sleep(80); return Frame(1_000, ++n); });
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 2_000, pauseMs: 2, slowFrameMs: 50);
+        await using var bridge = new FakeBridge((_, _) => { Thread.Sleep(500); return Frame(1_000, ++n); });
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 10_000, pauseMs: 2, slowFrameMs: 400);
         Assert.False(r.Settled);
         Assert.True(r.Slow);
         Assert.Equal(2, r.Frames);
@@ -218,8 +219,8 @@ public class DesktopBridgeTests {
     [Fact]
     public async Task A_slow_first_frame_followed_by_fast_ones_is_still_compared() {
         int n = 0;
-        await using var bridge = new FakeBridge((_, _) => { if (++n == 1) Thread.Sleep(80); return Frame(1_000, n == 1 ? 1 : 2); });
-        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 2_000, pauseMs: 2, slowFrameMs: 50);
+        await using var bridge = new FakeBridge((_, _) => { if (++n == 1) Thread.Sleep(500); return Frame(1_000, n == 1 ? 1 : 2); });
+        var r = await DesktopBridge.CaptureSettledAsync(bridge.Pipe, "p1", null, 1.0, maxWaitMs: 10_000, pauseMs: 2, slowFrameMs: 400);
         Assert.True(r.Settled);
         Assert.False(r.Slow);
         Assert.Equal(3, r.Frames);
@@ -279,7 +280,7 @@ public class DesktopBridgeTests {
     [Fact]
     public async Task A_capture_waits_a_little_for_a_blocked_power_bi_and_then_says_why() {
         await using var bridge = new FakeBridge((_, _) => HostBusy);
-        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0, readyWaitMs: 60, retryMs: 5));
+        var ex = await Assert.ThrowsAsync<OpException>(() => DesktopBridge.CaptureAsync(bridge.Pipe, "p1", null, 1.0, readyWaitMs: 1_000, retryMs: 5));
         Assert.Equal(423, ex.StatusCode);
         Assert.Contains("對話框", ex.Message);
         Assert.True(bridge.Calls.Count > 1);
