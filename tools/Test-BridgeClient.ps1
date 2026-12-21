@@ -619,6 +619,21 @@ Check 'Get-PbiMeasures：攤平成一列一個量值，格式欄位叫 Format（
     $m.Count -eq 1 -and $m[0].Table -eq 'Dim 產品' -and $m[0].Measure -eq '銷售總額' -and $m[0].Format -eq '#,0') ""
 Check 'Get-PbiMeasures：-TableFilter 會過濾資料表' (@(Get-PbiMeasures -TableFilter '空*').Count -eq 0) ""
 
+# 計算表公式：改之前要讀得到，改錯了才有舊公式可以寫回去（P-045）
+$keepSchema = $script:Canned['/api/schema']
+$script:Covered['Get-PbiTableExpression'] = $true
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(
+    [PSCustomObject]@{ Name = '日期表'; Expression = 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))'; MQuery = $null },
+    [PSCustomObject]@{ Name = '銷售';   Expression = $null; MQuery = 'let x = 1 in x' }) }
+$got = & { try { Get-PbiTableExpression '日期表' } catch { "例外：$_" } }
+Check 'Get-PbiTableExpression：回傳計算表的公式' ("$got" -ceq 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))') "得到：$got"
+$got = & { try { Get-PbiTableExpression '銷售'; '沒有丟出例外' } catch { "$_" } }
+Check 'Get-PbiTableExpression：M 表會被拒絕，並指向 Get-PbiMQuery' ("$got" -match 'Get-PbiMQuery') "得到：$got"
+$script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @([PSCustomObject]@{ Name = '日期表'; MQuery = $null }) }
+$got = & { try { Get-PbiTableExpression '日期表'; '沒有丟出例外' } catch { "$_" } }
+Check 'Get-PbiTableExpression：服務還是舊版時說要重新啟動，不說成不是計算表' ("$got" -match '重新啟動') "得到：$got"
+$script:Canned['/api/schema'] = $keepSchema
+
 # ── 實例切換 ────────────────────────────────────────────────────────────────
 $script:Covered['Get-PbiInstances'] = $true
 $script:Covered['Use-PbiInstance']  = $true

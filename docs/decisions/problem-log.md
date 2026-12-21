@@ -332,3 +332,11 @@
 - 根本原因：可用的操作寫在三個地方（程式的派送表、`Invoke-PbiBatch` 的說明、API 說明），靠人記得一起改。
 - 補充：用戶端測試比對這三份清單，少列或多列都會失敗。
 - 檢查：tools/Test-BridgeClient.ps1
+
+## P-045 計算表的公式改得了、讀不到
+
+- 日期：2026-12-22
+- 症狀：`Set-PbiTableExpression` 可以改計算表的公式，但服務沒有任何地方讀得到原本的公式，快照還原也不含它。改之前記不下舊公式，改錯了只能去翻存檔後的 TMDL。
+- 根本原因：結構資料（`/api/schema`）帶了 M 腳本與計算項目，沒有帶計算表的 DAX。
+- 補充：結構資料加上計算表的 `Expression`，新增 `Get-PbiTableExpression`。服務還沒重新啟動時會直接說要重啟，不會說成「不是計算表」。
+- 檢查：tools/Test-BridgeClient.ps1
