@@ -413,7 +413,7 @@ function Format-PbiRows {
 function Get-PbiMap {
     <#
       模型地圖：每張表一行，列出欄位、型別、保護等級與量值名稱，最後是關聯線。
-      寫 DAX 之前看這一份就夠，不用分別讀結構、保護與關聯。不含公式與 M。
+      寫 DAX 之前看這一份就夠，不用分別讀結構、保護與關聯。不含公式與 M（計算表標 [計算表]，公式用 Get-PbiTableExpression 讀）。
 
         記號  ~ 換成代號　# 只能計數　+ 只能彙總　? 查不到等級　沒有記號就是開放
 
@@ -447,6 +447,7 @@ function Get-PbiMap {
     $lines  = foreach ($t in $tables) {
         $line = Format-PbiName $t.Name
         if ($t.IsHidden) { $line += ' [隱藏]' }
+        if ($t.Expression) { $line += ' [計算表]' }
         $guarded = 0
         $groups = [ordered]@{}
         foreach ($c in @($t.Columns | Where-Object { $null -ne $_ })) {
@@ -462,7 +463,7 @@ function Get-PbiMap {
         if ($items.Count -gt 0) { $line += " | 計算項目 $($items -join ' ')" }
         $meas  = @($t.Measures | Where-Object { $null -ne $_ } | ForEach-Object { Format-PbiName '' $_.Name })
         if ($meas.Count -gt 0)  { $line += " | 量值 $($meas -join ' ')" }
-        [void]$briefs.Add("$(Format-PbiName $t.Name)$(if ($t.IsHidden) { ' [隱藏]' })　欄位 $(@($t.Columns | Where-Object { $null -ne $_ }).Count)$(if ($guarded) { "（受限或查不到 $guarded）" })$(if ($meas.Count) { "　量值 $($meas.Count)" })")
+        [void]$briefs.Add("$(Format-PbiName $t.Name)$(if ($t.IsHidden) { ' [隱藏]' })$(if ($t.Expression) { ' [計算表]' })　欄位 $(@($t.Columns | Where-Object { $null -ne $_ }).Count)$(if ($guarded) { "（受限或查不到 $guarded）" })$(if ($meas.Count) { "　量值 $($meas.Count)" })")
         $line
     }
     # 大模型的完整地圖動輒幾萬字元。沒指定表時先給目錄，要哪張再讀哪張
@@ -1133,7 +1134,7 @@ function Save-PbiModel {
 function Invoke-PbiRefresh {
     <#
       重新整理資料，讓結構性變更生效：
-        建計算表／新增計算項目        → Invoke-PbiRefresh -Table <表>
+        建或改計算表／新增計算項目    → Invoke-PbiRefresh -Table <表>
         建或改關聯線／新增計算資料行  → Invoke-PbiRefresh -RefreshType calculate
         用 API 寫了 M、Desktop 沒出現套用提示 → Invoke-PbiRefresh -Table <表>（full，會重抓資料源）
       只改量值不需要。使用者自己在 Power Query 編輯器「關閉並套用」時也不需要 —— Power BI 會自己重整。

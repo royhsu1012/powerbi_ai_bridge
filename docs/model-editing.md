@@ -71,7 +71,7 @@ Get-PbiHelp                                                  # 所有指令
 
 | 做了什麼 | 要跑什麼 | 大約耗時 |
 |---|---|---|
-| 建立計算表 | `Invoke-PbiRefresh -Table <表>` | 秒級 |
+| 建立或改計算表 | `Invoke-PbiRefresh -Table <表>` | 秒級 |
 | 建立／修改關聯線 | `Invoke-PbiRefresh -RefreshType calculate` | 秒級 |
 | 新增計算項目到計算群組 | `Invoke-PbiRefresh -Table <計算群組>` | 秒級 |
 | 新增計算資料行 | `Invoke-PbiRefresh -RefreshType calculate` | 秒級 |

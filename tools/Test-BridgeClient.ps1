@@ -955,7 +955,9 @@ $script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(
                      [PSCustomObject]@{ Name = '客戶數'; Expression = 'COUNTROWS(x)'; FormatString = '' })
     },
     [PSCustomObject]@{ Name = '時間'; IsHidden = $true; IsCalculationGroup = $true; Columns = @([PSCustomObject]@{ Name = '項目'; DataType = 'String' })
-        Measures = @(); CalculationItems = @([PSCustomObject]@{ Name = 'YTD'; Expression = '機密運算式' }) }) }
+        Measures = @(); CalculationItems = @([PSCustomObject]@{ Name = 'YTD'; Expression = '機密運算式' }) },
+    [PSCustomObject]@{ Name = '日期'; IsHidden = $false; IsCalculationGroup = $false; Expression = 'CALENDAR(機密日期, 1)'; MQuery = $null
+        Columns = @([PSCustomObject]@{ Name = 'Date'; DataType = 'DateTime' }); Measures = @() }) }
 $script:Canned['/api/relationships'] = [PSCustomObject]@{ Relationships = @(
     [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'k'; ToTable = "客戶's"; ToColumn = 'k'; IsActive = $true; Cardinality = 'Many -> One'; CrossFilterDirection = 'OneDirection' },
     [PSCustomObject]@{ FromTable = '訂單'; FromColumn = 'd'; ToTable = '時間'; ToColumn = 'd'; IsActive = $false; Cardinality = 'Many -> Many'; CrossFilterDirection = 'BothDirections' }) }
@@ -971,6 +973,7 @@ Check 'Get-PbiMap：受限的欄位有記號，開放的沒有，查不到等級
 Check 'Get-PbiMap：關聯線只標出不尋常的（停用、雙向、不是多對一）' (
     $map.Contains("'訂單'[k] → '客戶''s'[k]`n") -and $map.Contains("'訂單'[d] → '時間'[d]（停用、雙向、Many -> Many）")) $map
 Check 'Get-PbiMap：不輸出 M 腳本與公式' (-not $map.Contains('機密') -and -not $map.Contains('COUNTROWS')) ""
+Check 'Get-PbiMap：計算表標 [計算表]，看得出公式要用 Get-PbiTableExpression 讀' ($map.Contains("'日期' [計算表]") -and -not $map.Contains("'客戶''s' [計算表]")) $map
 # 大模型的完整地圖動輒幾萬字元：沒指定表時先給目錄，要哪張再讀哪張
 $savedSchema = $script:Canned['/api/schema']
 $script:Canned['/api/schema'] = [PSCustomObject]@{ Tables = @(1..40 | ForEach-Object { $n = $_

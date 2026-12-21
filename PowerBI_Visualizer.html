@@ -611,12 +611,12 @@
                    必須呼叫 <code>/api/save</code>。<code>fileChanged</code> 只代表「有檔案被寫了」；PBIP 請帶 <code>Expect</code>，
                    確認 <code>expectFound</code> 為 <code>true</code> 才算剛寫的內容真的進了磁碟。</p>
                 <p><strong>2. 結構性變更後必須重算，否則查不到資料。</strong>
-                   只寫量值不用重算；但建立計算表、關聯線、計算項目之後，不跑 <code>/api/refresh</code>
+                   只寫量值不用重算；但建立或改計算表、關聯線、計算項目之後，不跑 <code>/api/refresh</code>
                    查詢就會回「需要重新計算，因此未包含任何資料」。</p>
                 <div class="table-wrap">
                     <table class="simple">
                         <tr><th>做了什麼</th><th>要跑什麼</th><th>耗時</th></tr>
-                        <tr><td>建立計算表／計算項目</td><td><code>refresh</code>（指定該表）</td><td>秒級</td></tr>
+                        <tr><td>建立或改計算表／計算項目</td><td><code>refresh</code>（指定該表）</td><td>秒級</td></tr>
                         <tr><td>建立或修改關聯線／計算資料行</td><td><code>refresh</code> + <code>RefreshType: "calculate"</code></td><td>秒級</td></tr>
                         <tr><td>M 腳本（使用者在 Power Query 編輯器「關閉並套用」）</td><td>不用 —— Power BI 會自己重整</td><td>—</td></tr>
                         <tr><td>M 腳本（用 <code>/api/update-m</code> 寫入，Desktop 沒有出現套用提示）</td><td><code>refresh</code>（指定該表，<code>full</code>）</td><td>看資料源</td></tr>
