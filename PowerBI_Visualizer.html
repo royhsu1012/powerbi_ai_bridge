@@ -568,7 +568,7 @@
                 </div>
             </div>
             <div class="facts">
-                <span class="fact"><i data-icon="list"></i>45 個 API 端點</span>
+                <span class="fact"><i data-icon="list"></i>46 個 API 端點</span>
                 <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
                 <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
                 <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
@@ -886,6 +886,14 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
   "Expression": "DATATABLE(\"k\", STRING, {{\"a\"}})" }</span>
                         <span class="note"><i data-icon="info"></i><span>建立後需要 <code>refresh</code> 該表，否則查詢會回「未包含任何資料」。</span></span>
                         <span class="note warn"><i data-icon="alert"></i><span><code>Kind: "m"</code> 同樣是用 API 寫 M：資料保護啟用時會先跳<a href="#p10">確認視窗</a>；寫入後 Desktop 可能出現待套用提示、也可能沒有（見<a href="#p8">第捌部</a>），生效後要確認留下的是預期的版本。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag post">POST</span></div>
+                        <h3>/api/set-table-expression</h3>
+                        <h4>改計算表的公式</h4>
+                        <p>就地改計算表的 DAX，表上的計算資料行、關聯、格式與說明都保留（刪掉重建會全部丟掉）。只限計算表：M 表用 <code>/api/update-m</code>。</p>
+                        <span class="code">{ "TableName": "Dim_成品", "Expression": "…" }</span>
+                        <span class="note"><i data-icon="info"></i><span>改完要 <code>refresh</code> 該表才會依新公式重算。快照還原不含計算表公式，改之前先存檔。</span></span>
                     </div>
                     <div class="api-card destructive">
                         <div class="badges"><span class="tag post">POST</span><span class="tag danger">不可復原</span></div>

@@ -1405,6 +1405,21 @@ function New-PbiTable {
     Invoke-PbiApi -Path "/api/create-table" -Method POST -Body $body -TimeoutSec 180
 }
 
+function Set-PbiTableExpression {
+    <#
+      改計算表的 DAX 公式（就地改，計算資料行、關聯、格式與說明都保留）。只限計算表：
+      M 表用 Set-PbiMQuery，計算群組用 Set-PbiCalcItem。改完要 Invoke-PbiRefresh -Table <表> 才會重算。
+      ⚠️ 先 New-PbiSnapshot；快照還原不含計算表公式，舊公式請先另存一份（存檔後的 TMDL 裡有）。
+
+      範例：Set-PbiTableExpression -Name 'Dim_成品' -Expression $dax
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Expression
+    )
+    Invoke-PbiApi -Path "/api/set-table-expression" -Method POST -Body @{ TableName = $Name; Expression = $Expression }
+}
+
 function Remove-PbiTable {
     <#  刪除表格。仍有關聯線指向它時會被擋下，請先刪關聯。 #>
     param([Parameter(Mandatory)][string]$Name)
@@ -1570,7 +1585,7 @@ function Invoke-PbiBatch {
         )
 
       可用的 Op：upsert-measure / delete-measure / move-measure / add-column /
-                upsert-relationship / delete-relationship / create-table / delete-table /
+                upsert-relationship / delete-relationship / create-table / set-table-expression / delete-table /
                 delete-column / set-column-props / rename / upsert-calc-group /
                 upsert-calc-item / delete-calc-item / upsert-role / delete-role /
                 upsert-expression / delete-expression / update-m / set-model-props
@@ -1611,7 +1626,7 @@ function Get-PbiHelp {
     Write-Host "   生效  Save-PbiModel / Invoke-PbiRefresh" -ForegroundColor Gray
     Write-Host "   報表  Get-PbiDesktopState / Update-PbiReport / Get-PbiScreenshot   ← 改完 PBIP 報表檔：重新載入、看畫面" -ForegroundColor Yellow
     Write-Host "   量值  Set-PbiMeasure / Remove-PbiMeasure / Move-PbiMeasure" -ForegroundColor Gray
-    Write-Host "   結構  Add-PbiColumn / Set-PbiColumn / Remove-PbiColumn / New-PbiTable / Remove-PbiTable / Rename-PbiObject" -ForegroundColor Gray
+    Write-Host "   結構  Add-PbiColumn / Set-PbiColumn / Remove-PbiColumn / New-PbiTable / Set-PbiTableExpression / Remove-PbiTable / Rename-PbiObject" -ForegroundColor Gray
     Write-Host "   關聯  Set-PbiRelationship / Remove-PbiRelationship" -ForegroundColor Gray
     Write-Host "   進階  New-PbiCalcGroup / Set-PbiCalcItem / Remove-PbiCalcItem / Set-PbiRole / Remove-PbiRole" -ForegroundColor Gray
     Write-Host "         Set-PbiExpression / Remove-PbiExpression / Get-PbiModelProps / Set-PbiModelProps" -ForegroundColor Gray

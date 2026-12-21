@@ -97,6 +97,19 @@ namespace PBIBridgeCSharp {
             return $"表格 '{req.TableName}' 已建立（{kind}）";
         }
 
+        // 改計算表的 DAX 公式。刪掉重建會連帶丟掉計算資料行、關聯、格式與說明，所以就地改 CalculatedPartitionSource。
+        // 引擎依新公式重新推導資料行：同名的資料行保留設定，消失的資料行若還被引用，Test-PbiModel 會看到。
+        // 不需要確認視窗：DAX 每次查詢都會展開掃描（M 才要，見 DataShapeGate）。
+        public static string OpSetTableExpression(Model model, TableExpressionRequest req) {
+            var table = FindTable(model, req.TableName);
+            if (string.IsNullOrWhiteSpace(req.Expression)) throw new OpException("❌ 計算表需要 Expression（DAX）");
+            var src = table.Partitions.Select(p => p.Source).OfType<CalculatedPartitionSource>().FirstOrDefault()
+                ?? throw new OpException($"❌ '{req.TableName}' 不是計算表（M 表請用 Set-PbiMQuery，計算群組請用 Set-PbiCalcItem）");
+            if (src.Expression == req.Expression) return $"計算表 '{req.TableName}' 的公式沒有變";
+            src.Expression = req.Expression;
+            return $"計算表 '{req.TableName}' 的公式已更新。要 Invoke-PbiRefresh -Table '{req.TableName}' 才會依新公式重算";
+        }
+
         public static string OpDeleteTable(Model model, TableRefRequest req) {
             var table = FindTable(model, req.TableName);
 

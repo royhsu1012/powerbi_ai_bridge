@@ -805,6 +805,8 @@ $script:Covered['New-PbiTable'] = $true
 $null = New-PbiTable -Name 'T' -Kind m -Expression 'let s = 1 in s' -Columns @(@{ Name = 'a'; DataType = 'int' })
 $cols = $script:Calls[$script:Calls.Count - 1].Json.Columns
 Check 'New-PbiTable：-Columns 只給一欄時，送出去的仍是陣列' (($cols -is [array]) -and $cols.Count -eq 1 -and $cols[0].Name -eq 'a') ""
+Expect-Call Set-PbiTableExpression '端點' { Set-PbiTableExpression -Name '日期表' -Expression 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))' } '/api/set-table-expression' `
+    -Has @{ TableName = '日期表'; Expression = 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))' }
 Expect-Call Remove-PbiTable '端點' { Remove-PbiTable -Name 'T' } '/api/delete-table' -Has @{ TableName = 'T' }
 Expect-Call Rename-PbiObject '-DryRun' { Rename-PbiObject -Type measure -Table '量值' -OldName a -NewName b -DryRun } '/api/rename' `
     -Has @{ ObjectType = 'measure'; TableName = '量值'; OldName = 'a'; NewName = 'b'; DryRun = $true }

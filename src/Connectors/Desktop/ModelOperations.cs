@@ -148,6 +148,7 @@ namespace PBIBridgeCSharp {
             "upsert-relationship" => OpUpsertRelationship(model, Args<RelationshipRequest>(args)),
             "delete-relationship" => OpDeleteRelationship(model, Args<RelationshipRefRequest>(args)),
             "create-table"        => OpCreateTable(model, Args<CreateTableRequest>(args)),
+            "set-table-expression" => OpSetTableExpression(model, Args<TableExpressionRequest>(args)),
             "delete-table"        => OpDeleteTable(model, Args<TableRefRequest>(args)),
             "delete-column"       => OpDeleteColumn(model, Args<ColumnRefRequest>(args)),
             "set-column-props"    => OpSetColumnProps(model, Args<ColumnPropsRequest>(args)),
