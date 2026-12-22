@@ -110,6 +110,58 @@ namespace PBIBridgeCSharp {
         }
 
         /// <summary>
+        /// 計算表建好、存檔（含計算）之後的檢查與回報。公式有錯時引擎照樣存進去，留下一張沒有資料行的表（P-048），
+        /// 所以重新連線，從引擎讀這張表的狀態；壞掉的就拿掉再回失敗：留著的話，改好公式重建會撞到「已存在」。
+        /// </summary>
+        /// <param name="live">建表那條連線上的模型，用來拿掉壞掉的表。</param>
+        public static object AfterCreateCalculatedTable(Model live, int port, string table, long elapsedMs) {
+            string? problem, checkNote = null;
+            try { problem = CalculatedTableProblemOnEngine(port, table); }
+            catch (Exception ex) { problem = null; checkNote = $"沒能確認公式有沒有錯（{ex.Message}），跑 Test-PbiModel -Text 看一下"; }
+
+            if (problem != null) {
+                string removed;
+                try {
+                    live.Tables.Remove(live.Tables[table]);
+                    live.SaveChanges();
+                    removed = "已經拿掉這張表，改好公式再建一次";
+                } catch (Exception ex) {
+                    removed = $"這張表沒能拿掉（{ex.Message}），請 Remove-PbiTable '{table}' 之後再重建";
+                }
+                throw new OpException($"❌ 計算表 '{table}' 的公式有錯：{problem}。{removed}");
+            }
+
+            try {
+                long rows = CountRows(port, table);
+                string? note = rows == 0 ? "算出來是 0 列。先用 Invoke-Dax 單獨跑這段公式，確認篩選條件沒有篩掉全部資料，再寫引用它的量值" : null;
+                return new {
+                    message = $"計算表 '{table}' 已建立並計算完成：{rows:N0} 列",
+                    Calculated = true, Rows = (long?)rows, ElapsedMs = elapsedMs, note = note ?? checkNote
+                };
+            } catch (Exception ex) {
+                // 表已經建好也算完了，只是列數沒讀到：不能回失敗，否則會被當成沒建、再建一次
+                return new {
+                    message = $"計算表 '{table}' 已建立並計算完成",
+                    Calculated = true, Rows = (long?)null, ElapsedMs = elapsedMs,
+                    note = (string?)$"列數沒有讀到（{ex.Message}）。用 Invoke-Dax 查 COUNTROWS 確認"
+                };
+            }
+        }
+
+        /// <summary>
+        /// 另開一條連線讀引擎上的這張表：看的是引擎存下來的狀態（推導出來的資料行、分割區上的錯誤），
+        /// 不靠建表那條連線上的物件有沒有同步回來。
+        /// </summary>
+        static string? CalculatedTableProblemOnEngine(int port, string table) {
+            using var server = new Server();
+            server.Connect($"Data Source=localhost:{port};");
+            var model = server.Databases[0].Model;
+            var t = model.Tables.Find(table);
+            return t == null ? "存檔之後在引擎上找不到這張表"
+                             : ModelValidation.CalculatedTableProblem(t, DerivationLoader.FromModel(model));
+        }
+
+        /// <summary>
         /// 計算表算完之後的列數。這個數字本來就看得到（儲存統計 DISCOVER_STORAGE_TABLES 的列數在白名單裡），
         /// 整張表的 COUNTROWS 不碰任何資料行，所以不經過查詢檢查。
         /// </summary>
