@@ -1386,8 +1386,9 @@ function Remove-PbiRelationship {
 function New-PbiTable {
     <#
       建立新表格。
-        -Kind calculated  用 DAX 建計算表（資料行由引擎自動推導）
-        -Kind m           用 M 腳本建表，必須同時給 -Columns
+        -Kind calculated  用 DAX 建計算表（資料行由引擎自動推導）。同一個請求裡一併計算，
+                          回應帶 Rows（列數）；不用再 Invoke-PbiRefresh。Rows 是 0 先檢查公式，再寫引用它的量值
+        -Kind m           用 M 腳本建表，必須同時給 -Columns。建完要 Invoke-PbiRefresh -Table 才有資料
         -Kind measureHolder  建立只放量值的空殼表
 
       -Columns 格式：@(@{ Name='Amount'; DataType='decimal' }, @{ Name='Cat'; DataType='text' })
@@ -1403,7 +1404,13 @@ function New-PbiTable {
     if ($Expression) { $body['Expression'] = $Expression }
     if ($Columns)    { $body['Columns']    = $Columns }
     # -Kind m 在資料保護啟用下會等使用者回答確認視窗（最多 120 秒）—— 逾時要比那個長
-    Invoke-PbiApi -Path "/api/create-table" -Method POST -Body $body -TimeoutSec 180
+    $r = Invoke-PbiApi -Path "/api/create-table" -Method POST -Body $body -TimeoutSec 180
+    # 舊版服務只建表、不計算。沒算過就寫引用它的量值，Desktop 曾經卡住、存不了檔（P-047）
+    if ($Kind -eq 'calculated' -and $r -and -not $r.Calculated) {
+        Write-Warning ("服務是舊版：計算表 '$Name' 建好了但還沒計算。先 Invoke-PbiRefresh -Table '$Name'，再寫引用它的量值；" +
+                       "之後請使用者關掉服務視窗，再雙擊 PBI AI Bridge.bat 重新啟動")
+    }
+    $r
 }
 
 function Get-PbiTableExpression {

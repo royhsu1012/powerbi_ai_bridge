@@ -48,6 +48,9 @@ namespace PBIBridgeCSharp {
 
         // ── 表格結構 ──────────────────────────────────────────────────────────
 
+        /// <summary>沒寫 Kind 就是計算表。端點用它決定要不要回報列數，和 OpCreateTable 的判斷是同一個。</summary>
+        public static bool IsCalculatedKind(string? kind) => (kind ?? "calculated").ToLower() is "calculated" or "dax";
+
         public static string OpCreateTable(Model model, CreateTableRequest req) {
             if (string.IsNullOrWhiteSpace(req.TableName)) throw new OpException("❌ TableName 不可為空");
             if (model.Tables.Find(req.TableName) != null) throw new OpException($"❌ 表格 '{req.TableName}' 已存在");
@@ -94,7 +97,30 @@ namespace PBIBridgeCSharp {
 
             t.IsHidden = req.IsHidden ?? false;
             model.Tables.Add(t);
+            if (IsCalculatedKind(kind)) {
+                // TOM 建的計算表不會自己算：沒有資料列，查詢報「需要重新計算」，直到有人重新整理它。
+                // 引用它的量值若在那之前寫進去，Desktop 曾經卡在「執行中」、存不了檔（P-047）。
+                // 所以在同一次存檔裡一併計算（批次也一樣）。計算表沒有資料來源，full 只是照公式重算這張表。
+                // 沒連到引擎的模型（單元測試的假模型）不能要求重新整理：TOM 會丟「disconnected object … cannot be refreshed」。
+                if (model.Server == null) return $"計算表 '{req.TableName}' 已建立（沒連到引擎，沒有計算）";
+                t.RequestRefresh(RefreshType.Full);
+                return $"計算表 '{req.TableName}' 已建立，寫入時一併計算";
+            }
             return $"表格 '{req.TableName}' 已建立（{kind}）";
+        }
+
+        /// <summary>
+        /// 計算表算完之後的列數。這個數字本來就看得到（儲存統計 DISCOVER_STORAGE_TABLES 的列數在白名單裡），
+        /// 整張表的 COUNTROWS 不碰任何資料行，所以不經過查詢檢查。
+        /// </summary>
+        public static long CountRows(int port, string table) {
+            using var conn = new Microsoft.AnalysisServices.AdomdClient.AdomdConnection($"Data Source=localhost:{port};");
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"EVALUATE ROW(\"n\", COUNTROWS('{table.Replace("'", "''")}'))";
+            using var reader = cmd.ExecuteReader();
+            // 空表的 COUNTROWS 是 BLANK，不是 0
+            return reader.Read() && !reader.IsDBNull(0) ? Convert.ToInt64(reader.GetValue(0)) : 0;
         }
 
         // 改計算表的 DAX 公式。刪掉重建會連帶丟掉計算資料行、關聯、格式與說明，所以就地改 CalculatedPartitionSource。

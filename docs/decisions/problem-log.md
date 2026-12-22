@@ -348,3 +348,11 @@
 - 根本原因：這幾個測試要在很短的時間上限（60～300 毫秒）內截到兩張以上。機器忙的時候，經由假管道的一張就可能超過上限，於是只截到一張。產品程式沒有問題，是測試的時間抓得太緊。
 - 補充：只改測試，把上限放寬到忙的機器也容得下（1～10 秒；「慢的一張」從 80 對 50 毫秒改成 500 對 400 毫秒），每個測試要證明的事不變。修正後同時跑三份，每份 41 項都通過，約 15 秒。
 - 檢查：tests/Core.Tests/Desktop/DesktopBridgeTests.cs
+
+## P-047 TOM 建的計算表沒有計算，先寫了引用它的量值之後 Desktop 卡住
+
+- 日期：2026-12-22
+- 症狀：在【SAP】MD05 1 上用 `New-PbiTable -Kind calculated` 建計算表，約 1.3 秒就回成功，但那張表沒有計算：`COUNTROWS` 報錯或回 0，DMV 也看不到列，直到 `Invoke-PbiRefresh -Table` 跑完（14 秒，554,520 列）。在那之前已經寫了引用這張表的量值。之後 Power BI Desktop 停在「執行中」、點不動；引擎與 Desktop 的 CPU 都接近 0，UI Automation 回報 ReadyForUserInteraction，也找不到隱藏的對話框。`Save-PbiModel` 回「無法將 PBI Desktop 帶到前景」，使用者只能關掉 Power BI，沒存的變更都沒了。照「建表、重新整理、關聯、量值、存檔」的順序重做一次就正常。
+- 根本原因：用 TOM 加進模型的計算表不會自己計算，要有人要求重新整理，而 `/api/create-table` 只建表。卡住的原因是推測：和「量值引用一張還沒計算的表」有關。沒有重現過，確切原因不知道。
+- 補充：建計算表時，`create-table` 在同一次存檔裡要求這張表 full 重新整理（計算表沒有資料來源，只是照公式重算），算完才回應，回應帶 `Calculated` 與 `Rows`（列數），0 列時附提醒；批次裡的 `create-table` 也一樣。`-Kind m` 與 `measureHolder` 不變。沒連到引擎的模型不能要求重新整理（TOM 會丟例外），所以單元測試的假模型照舊只建表。服務還沒重新啟動時，`New-PbiTable` 看到回應沒有 `Calculated` 就警告：先 `Invoke-PbiRefresh -Table` 再寫量值，並說要重新啟動。卡住本身偵測不到，處理方式寫在 `docs/pbi-pitfalls.md` 第 22 條。服務端的改動還沒在 Power BI 上實測。
+- 檢查：tools/Test-BridgeClient.ps1
