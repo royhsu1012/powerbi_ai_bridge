@@ -1387,7 +1387,8 @@ function New-PbiTable {
     <#
       建立新表格。
         -Kind calculated  用 DAX 建計算表（資料行由引擎自動推導）。同一個請求裡一併計算，
-                          回應帶 Rows（列數）；不用再 Invoke-PbiRefresh。Rows 是 0 先檢查公式，再寫引用它的量值
+                          回應帶 Rows（列數）；不用再 Invoke-PbiRefresh。Rows 是 0 先檢查公式，再寫引用它的量值。
+                          公式有錯時回失敗（附引擎的錯誤），那張表會被拿掉，改好公式直接重建
         -Kind m           用 M 腳本建表，必須同時給 -Columns。建完要 Invoke-PbiRefresh -Table 才有資料
         -Kind measureHolder  建立只放量值的空殼表
 

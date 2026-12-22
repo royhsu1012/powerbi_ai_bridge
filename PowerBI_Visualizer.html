@@ -879,7 +879,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag post">POST</span></div>
                         <h3>/api/create-table</h3>
                         <h4>建立新表格</h4>
-                        <p><code>Kind: "calculated"</code> —— 用 DAX 建計算表，資料行由引擎自動推導。同一個請求裡一併計算，算完才回應，回應帶 <code>Rows</code>（列數）。</p>
+                        <p><code>Kind: "calculated"</code> —— 用 DAX 建計算表，資料行由引擎自動推導。同一個請求裡一併計算，算完才回應，回應帶 <code>Rows</code>（列數）。公式有錯時回 400 並附引擎的錯誤，那張表會被拿掉。</p>
                         <p><code>Kind: "m"</code> —— 用 M 腳本建表，<strong>必須同時指定 Columns</strong>（引擎不會替 TOM 建立的 M 表推導結構）。</p>
                         <p><code>Kind: "measureHolder"</code> —— 只放量值的空殼表。</p>
                         <span class="code">{ "TableName": "指標", "Kind": "calculated",

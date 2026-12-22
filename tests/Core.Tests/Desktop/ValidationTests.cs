@@ -47,6 +47,22 @@ public class ValidationTests {
         Assert.Equal(new[] { "Budget", "Customer's" }, f.GetProperty("IslandTables").EnumerateArray().Select(e => e.GetString()));
     }
 
+    /// <summary>
+    /// 計算表的公式錯了，引擎照樣存進去，留下一張沒有資料行的表，錯誤只寫在分割區上（P-048）。
+    /// 健檢只看量值、計算資料行與計算項目時，這張表會被說成「沒有壞掉的公式」。
+    /// </summary>
+    [Fact]
+    public void CalculatedTableWithoutColumnsIsBroken() {
+        var model = SampleModel.Create();
+        model.Do("create-table", new { TableName = "calc", Kind = "calculated", Expression = "FILTER('nope', TRUE())" });
+        var b = Assert.Single(Findings(model).GetProperty("BrokenObjects").EnumerateArray());
+        Assert.Equal(("'calc'", "CalculatedTable"), (b.GetProperty("Object").GetString(), b.GetProperty("Kind").GetString()));
+        Assert.Contains("沒有任何資料行", b.GetProperty("Error").GetString());
+        // 有資料行的計算表沒事：SampleModel 的 Date 也是計算表，上面那筆是唯一的一筆
+        Assert.Null(ModelValidation.CalculatedTableProblem(model.Tables["Date"], null));
+        Assert.Null(ModelValidation.CalculatedTableProblem(model.Tables["Sales"], null));   // M 表不看
+    }
+
     /// <summary>型別轉換失敗時，引擎會把那個轉不過去的值寫進訊息裡。</summary>
     [Fact]
     public void EngineErrorsDoNotCarryColumnContents() {

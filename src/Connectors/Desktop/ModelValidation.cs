@@ -9,6 +9,20 @@ namespace PBIBridgeCSharp {
         // 模型健檢
         // =====================================================================
 
+        /// <summary>
+        /// 計算表壞掉時，錯誤不在量值或資料行上：引擎把它寫在分割區（ErrorMessage），表上一個資料行都沒有（P-048）。
+        /// 沒有資料行也沒有錯誤訊息的，是還沒計算，一樣不能用。不是計算表或沒問題時回 null。
+        /// </summary>
+        public static string? CalculatedTableProblem(Table t, DataGuard.Derivations? names) {
+            var p = t.Partitions.FirstOrDefault(p => p.Source is CalculatedPartitionSource);
+            if (p == null) return null;
+            if (!string.IsNullOrEmpty(p.ErrorMessage))
+                return EngineErrors.Mask(p.ErrorMessage, ((CalculatedPartitionSource)p.Source).Expression, names);
+            if (!t.Columns.Any(c => c.Type != ColumnType.RowNumber))
+                return "沒有任何資料行：公式有錯，或還沒計算（Invoke-PbiRefresh -Table 之後再看一次）";
+            return null;
+        }
+
         public static object ValidateModel(Model model) {
             var userTables = model.Tables
                 .Where(t => !t.Name.StartsWith("LocalDateTable_") && !t.Name.StartsWith("DateTableTemplate_"))
@@ -28,6 +42,8 @@ namespace PBIBridgeCSharp {
                 if (t.CalculationGroup != null)
                     foreach (var ci in t.CalculationGroup.CalculationItems.Where(ci => !string.IsNullOrEmpty(ci.ErrorMessage)))
                         brokenObjects.Add(new { Object = $"'{t.Name}'::{ci.Name}", Kind = "CalculationItem", Error = EngineErrors.Mask(ci.ErrorMessage, ci.Expression, names) });
+                var calcTable = CalculatedTableProblem(t, names);
+                if (calcTable != null) brokenObjects.Add(new { Object = $"'{t.Name}'", Kind = "CalculatedTable", Error = calcTable });
             }
 
             var rels = model.Relationships.OfType<SingleColumnRelationship>().ToList();

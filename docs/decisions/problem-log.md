@@ -356,3 +356,11 @@
 - 根本原因：用 TOM 加進模型的計算表不會自己計算，要有人要求重新整理，而 `/api/create-table` 只建表。卡住的原因是推測：和「量值引用一張還沒計算的表」有關。沒有重現過，確切原因不知道。
 - 補充：建計算表時，`create-table` 在同一次存檔裡要求這張表 full 重新整理（計算表沒有資料來源，只是照公式重算），算完才回應，回應帶 `Calculated` 與 `Rows`（列數），0 列時附提醒；批次裡的 `create-table` 也一樣。`-Kind m` 與 `measureHolder` 不變。沒連到引擎的模型不能要求重新整理（TOM 會丟例外），所以單元測試的假模型照舊只建表。服務還沒重新啟動時，`New-PbiTable` 看到回應沒有 `Calculated` 就警告：先 `Invoke-PbiRefresh -Table` 再寫量值，並說要重新啟動。卡住本身偵測不到，處理方式寫在 `docs/pbi-pitfalls.md` 第 22 條。服務端的改動還沒在 Power BI 上實測。
 - 檢查：tools/Test-BridgeClient.ps1
+
+## P-048 公式有錯的計算表照樣建好，回應與健檢都說沒問題
+
+- 日期：2026-12-22
+- 症狀：P-047 修好之後在空白的測試檔實測。`New-PbiTable -Expression "FILTER('不存在的表', TRUE())"` 回「已建立並計算完成」，只多一句「列數沒有讀到」，而且說的是「這張表沒有任何資料行」，不是真正的原因。表留在模型裡，0 個資料行。`Test-PbiModel` 回「沒有壞掉的公式」。P-047 原本推測引擎會拒絕整筆存檔，實際上不會。
+- 根本原因：計算表的公式錯了，引擎照樣存進去，只把錯誤寫在分割區上（`Partition.State`、`ErrorMessage`），表上推導不出任何資料行。`create-table` 存完不看結果，健檢只看量值、計算資料行與計算項目的錯誤，兩邊都看不到分割區。`docs/pbi-pitfalls.md` 第 7 條（整數取百分位數）是同一類：表上沒有資料行，健檢卻說沒事。
+- 補充：健檢多看計算表：分割區有錯誤訊息就列出（照樣遮蔽），沒有任何資料行的也列出（公式有錯或還沒計算）。`Get-PbiOverview` 的「壞掉的公式」也會算到它。`create-table` 存完另開一條連線，從引擎讀這張表，用同一個判斷；壞掉的就拿掉這張表，回 400 並附引擎的錯誤，改好公式可以直接重建。批次裡的 `create-table` 沒有這一步，靠寫完之後跑 `Test-PbiModel`（AGENTS.md 第 4 節本來就要求）。服務端的改動要重新啟動才生效。
+- 檢查：tests/Core.Tests/Desktop/ValidationTests.cs
