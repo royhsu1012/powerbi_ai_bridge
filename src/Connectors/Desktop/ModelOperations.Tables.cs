@@ -128,7 +128,8 @@ namespace PBIBridgeCSharp {
                 } catch (Exception ex) {
                     removed = $"這張表沒能拿掉（{ex.Message}），請 Remove-PbiTable '{table}' 之後再重建";
                 }
-                throw new OpException($"❌ 計算表 '{table}' 的公式有錯：{problem}。{removed}");
+                // 引擎的訊息自己就以句號結尾，不拿掉會變成「。。」
+                throw new OpException($"❌ 計算表 '{table}' 的公式有錯：{problem.TrimEnd('。', '.', ' ')}。{removed}");
             }
 
             try {
