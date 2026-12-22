@@ -47,7 +47,29 @@ namespace PBIBridgeCSharp {
             app.MapPost("/api/create-table", async (CreateTableRequest req, HttpContext ctx) => {
                 var note = NoteCreateTable(req);
                 if (note != null) { var refused = await GateDataShape(ctx, new[] { note }); if (refused != null) return refused; }
-                return RunModel(ctx, $"建立表格 '{req.TableName}'", (m, _) => new { message = OpCreateTable(m, req) }, save: true);
+                if (!IsCalculatedKind(req.Kind))
+                    return RunModel(ctx, $"建立表格 '{req.TableName}'", (m, _) => new { message = OpCreateTable(m, req) }, save: true);
+                // 計算表在這次存檔裡一併計算（見 OpCreateTable）。回應在算完之後才送出，附上列數：
+                // 0 列多半是公式篩掉了全部資料，要在寫引用它的量值之前發現。
+                int port = 0;
+                return RunModel(ctx, $"建立計算表 '{req.TableName}'", (m, inst) => { port = inst.Port; return OpCreateTable(m, req); }, save: true,
+                    afterSave: (_, ms) => {
+                        try {
+                            long rows = CountRows(port, req.TableName);
+                            return new {
+                                message = $"計算表 '{req.TableName}' 已建立並計算完成：{rows:N0} 列",
+                                Calculated = true, Rows = (long?)rows, ElapsedMs = ms,
+                                note = rows == 0 ? "算出來是 0 列。先用 Invoke-Dax 單獨跑這段公式，確認篩選條件沒有篩掉全部資料，再寫引用它的量值" : null
+                            };
+                        } catch (Exception ex) {
+                            // 表已經建好也算完了，只是列數沒讀到：不能回失敗，否則會被當成沒建、再建一次
+                            return new {
+                                message = $"計算表 '{req.TableName}' 已建立並計算完成",
+                                Calculated = true, Rows = (long?)null, ElapsedMs = ms,
+                                note = (string?)$"列數沒有讀到（{ex.Message}）。用 Invoke-Dax 查 COUNTROWS 確認"
+                            };
+                        }
+                    });
             });
 
             app.MapPost("/api/set-table-expression", (TableExpressionRequest req, HttpContext ctx) =>

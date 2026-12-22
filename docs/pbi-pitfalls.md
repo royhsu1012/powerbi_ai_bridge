@@ -205,6 +205,21 @@
 
 ---
 
+## 六、Power BI Desktop 的畫面
+
+### 22. 計算表先算好再寫引用它的量值；畫面卡住而 CPU 閒著，就關掉重開 ⚠️ 2026-12-22 發生過一次，沒有重現
+
+- **症狀**：計算表建好、還沒算就寫了引用它的量值。之後 Power BI 停在「執行中」、點不動，引擎與 Desktop 的 CPU 都接近 0，
+  `Save-PbiModel` 回「無法將 PBI Desktop 帶到前景」，沒存的變更都沒了（`docs/decisions/problem-log.md` 的 P-047）。
+- **做法**：照這個順序：建計算表、確認算好、關聯、量值、存檔。`New-PbiTable` 建計算表時會一併計算，回應的 `Rows` 是列數；
+  是 0 先檢查公式。服務是舊版時它會警告，照警告先 `Invoke-PbiRefresh -Table <表>`。每做完一段就存檔，卡住時損失才小。
+- **卡住時**：CPU 閒著代表沒在算，等不會好。不要連續重送 `Save-PbiModel`（`AGENTS.md` 第 2 節）。
+  請使用者自己關掉 Power BI 再開檔案，然後 `Get-PbiOverview` 重新看現況，沒存的部分重做。
+- **為什麼不能自動化**：卡住時看不出異狀：CPU 是 0，UI Automation 說可以操作，也沒有對話框，服務沒有訊號可以判斷。
+  做得到的那一半（建計算表時一併計算）已經做在 `create-table`，檢查在 `tools/Test-BridgeClient.ps1`。
+
+---
+
 ## 不收的條目（對照過本版之後）
 
 另一份分支的筆記裡，下列條目**不適用本版**：

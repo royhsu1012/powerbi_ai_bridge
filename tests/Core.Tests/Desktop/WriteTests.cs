@@ -120,6 +120,21 @@ public class WriteTests {
         RefusesAndChangesNothing(model, "create-table", new { TableName = "x", Kind = "m", Expression = "1" });
     }
 
+    // 端點靠這個決定要不要回報列數（計算表建立時一併計算，P-047）：和 OpCreateTable 認得的種類要一致
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("calculated", true)]
+    [InlineData("DAX", true)]
+    [InlineData("m", false)]
+    [InlineData("measureHolder", false)]
+    public void CalculatedKindMatchesWhatCreateTableBuilds(string? kind, bool calculated) {
+        Assert.Equal(calculated, ModelOperations.IsCalculatedKind(kind));
+        var model = SampleModel.Create();
+        model.Do("create-table", new { TableName = "t", Kind = kind, Expression = kind == "m" ? "let x = 1 in x" : "{1}",
+                                       Columns = kind == "m" ? new[] { new { Name = "c", DataType = "int" } } : null });
+        Assert.Equal(calculated, model.Tables["t"].Partitions[0].Source is CalculatedPartitionSource);
+    }
+
     [Fact]
     public void CalculatedTableFormulaIsChangedInPlaceAndOnlyForCalculatedTables() {
         var model = SampleModel.Create();

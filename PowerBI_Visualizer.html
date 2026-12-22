@@ -879,12 +879,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag post">POST</span></div>
                         <h3>/api/create-table</h3>
                         <h4>建立新表格</h4>
-                        <p><code>Kind: "calculated"</code> —— 用 DAX 建計算表，資料行由引擎自動推導。</p>
+                        <p><code>Kind: "calculated"</code> —— 用 DAX 建計算表，資料行由引擎自動推導。同一個請求裡一併計算，算完才回應，回應帶 <code>Rows</code>（列數）。</p>
                         <p><code>Kind: "m"</code> —— 用 M 腳本建表，<strong>必須同時指定 Columns</strong>（引擎不會替 TOM 建立的 M 表推導結構）。</p>
                         <p><code>Kind: "measureHolder"</code> —— 只放量值的空殼表。</p>
                         <span class="code">{ "TableName": "指標", "Kind": "calculated",
   "Expression": "DATATABLE(\"k\", STRING, {{\"a\"}})" }</span>
-                        <span class="note"><i data-icon="info"></i><span>建立後需要 <code>refresh</code> 該表，否則查詢會回「未包含任何資料」。</span></span>
+                        <span class="note"><i data-icon="info"></i><span><code>Kind: "m"</code> 與 <code>"measureHolder"</code> 建立後需要 <code>refresh</code> 該表，否則查詢會回「未包含任何資料」。計算表不用，<code>Rows</code> 是 0 時先檢查公式，再寫引用它的量值。</span></span>
                         <span class="note warn"><i data-icon="alert"></i><span><code>Kind: "m"</code> 同樣是用 API 寫 M：資料保護啟用時會先跳<a href="#p10">確認視窗</a>；寫入後 Desktop 可能出現待套用提示、也可能沒有（見<a href="#p8">第捌部</a>），生效後要確認留下的是預期的版本。</span></span>
                     </div>
                     <div class="api-card">

@@ -829,12 +829,27 @@ Expect-Call Set-PbiRelationship '預設 many → one、單向、啟用' {
 Expect-Call Remove-PbiRelationship '端點' {
     Remove-PbiRelationship -FromTable Sales -FromColumn DateKey -ToTable '日期' -ToColumn DateKey
 } '/api/delete-relationship' -Has @{ FromTable = 'Sales'; ToColumn = 'DateKey' }
+$script:Canned['/api/create-table'] = [PSCustomObject]@{ message = "計算表 '日期表' 已建立並計算完成：365 列"; Calculated = $true; Rows = 365; ElapsedMs = 40 }
 Expect-Call New-PbiTable '計算表' { New-PbiTable -Name '日期表' -Expression 'CALENDARAUTO()' } '/api/create-table' `
     -Has @{ TableName = '日期表'; Kind = 'calculated'; Expression = 'CALENDARAUTO()'; IsHidden = $false } -Lacks Columns
 $script:Covered['New-PbiTable'] = $true
 $null = New-PbiTable -Name 'T' -Kind m -Expression 'let s = 1 in s' -Columns @(@{ Name = 'a'; DataType = 'int' })
 $cols = $script:Calls[$script:Calls.Count - 1].Json.Columns
 Check 'New-PbiTable：-Columns 只給一欄時，送出去的仍是陣列' (($cols -is [array]) -and $cols.Count -eq 1 -and $cols[0].Name -eq 'a') ""
+
+# 計算表建立時就要算好：沒算過就寫引用它的量值，Desktop 曾經卡在「執行中」、存不了檔（P-047）
+$out = @(New-PbiTable -Name '日期表' -Expression 'CALENDARAUTO()' 3>&1)
+$w   = @($out | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+$got = @($out | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })
+Check 'New-PbiTable：計算表算完了 → 不警告，回應的列數原樣交出來' ($w.Count -eq 0 -and $got.Count -eq 1 -and $got[0].Rows -eq 365) "警告：$($w -join '；')"
+$script:Canned['/api/create-table'] = [PSCustomObject]@{ message = "表格 '日期表' 已建立（calculated）" }    # 舊版服務：只建表、不計算
+$w = @(New-PbiTable -Name '日期表' -Expression 'CALENDARAUTO()' 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+Check 'New-PbiTable：服務是舊版、計算表沒算 → 警告先 Invoke-PbiRefresh 那張表，並說要重新啟動' (
+    $w.Count -eq 1 -and "$w" -match "Invoke-PbiRefresh -Table '日期表'" -and "$w" -match '重新啟動') "警告：$($w -join '；')"
+$w = @(New-PbiTable -Name 'T' -Kind m -Expression 'let s = 1 in s' -Columns @(@{ Name = 'a'; DataType = 'int' }) 3>&1 |
+       Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+Check 'New-PbiTable：-Kind m 照舊，不因為沒計算而警告' ($w.Count -eq 0) "警告：$($w -join '；')"
+$script:Canned.Remove('/api/create-table')
 Expect-Call Set-PbiTableExpression '端點' { Set-PbiTableExpression -Name '日期表' -Expression 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))' } '/api/set-table-expression' `
     -Has @{ TableName = '日期表'; Expression = 'CALENDAR(DATE(2026,1,1), DATE(2026,12,31))' }
 Expect-Call Remove-PbiTable '端點' { Remove-PbiTable -Name 'T' } '/api/delete-table' -Has @{ TableName = 'T' }
