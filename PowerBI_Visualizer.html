@@ -430,6 +430,19 @@
             .savebar { flex-wrap: wrap; width: auto; max-width: calc(100vw - 24px); }
         }
 
+        /* ── 資料表說明分頁 ───────────────────────────────────────────────── */
+        .catalog .prot-toolbar { position: static; }
+        .catalog .ptable .desc { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+        .catalog .ptable .hits { display: block; margin-top: 4px; font-size: 12.5px; color: var(--accent-strong); overflow-wrap: anywhere; }
+        .catalog .cbody { padding: 6px 16px 16px; overflow-wrap: anywhere; }
+        .catalog .cbody h3 { margin: 14px 0 4px; font-size: 13.5px; }
+        .catalog .cbody p, .catalog .cbody li { font-size: 13px; }
+        .catalog .cbody ul { padding-left: 18px; }
+        .catalog table.simple { margin-top: 6px; font-size: 13px; }
+        .catalog table.simple td:first-child { min-width: 150px; font-family: var(--mono); font-size: 12.5px; }
+        .catalog table.simple td:not(:first-child) { min-width: 110px; }
+        .catalog table.simple tr.hit td { background: var(--warn-soft); }
+
         /* ── API 文件分頁（內容在 <template id="apiDoc">）─────────────────── */
         .rail-link.active { background: rgba(255, 255, 255, .10); color: var(--rail-strong); }
         .apidoc .hl { color: var(--accent-strong); font-weight: 600; }
@@ -446,11 +459,11 @@
         .apidoc .callout p, .apidoc .callout li { line-height: 1.75; }
         .apidoc .callout p + p { margin-top: 10px; }
         .apidoc .callout ul { margin: 8px 0 0; padding-left: 22px; }
-        .apidoc table.simple { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13.5px; }
-        .apidoc table.simple th, .apidoc table.simple td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-        .apidoc table.simple th { color: var(--muted); font-size: 12.5px; font-weight: 600; }
-        .apidoc table.simple tr:last-child td { border-bottom: 0; }
-        .apidoc .table-wrap { overflow-x: auto; }
+        :is(.apidoc, .catalog) table.simple { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13.5px; }
+        :is(.apidoc, .catalog) table.simple th, :is(.apidoc, .catalog) table.simple td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+        :is(.apidoc, .catalog) table.simple th { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+        :is(.apidoc, .catalog) table.simple tr:last-child td { border-bottom: 0; }
+        :is(.apidoc, .catalog) .table-wrap { overflow-x: auto; }
         .apidoc section.part { margin-top: 40px; scroll-margin-top: 12px; }
         .apidoc .part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
         .apidoc .part-head h2 { font: 600 20px/1.3 var(--display); letter-spacing: -.01em; }
@@ -494,6 +507,7 @@
                 <button class="vs" type="button" title="總覽" data-view="overview"><i data-icon="home"></i><span class="lbl">總覽</span></button>
                 <button class="vs" type="button" title="資料保護" data-view="protection"><i data-icon="shield"></i><span class="lbl">資料保護</span><span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>全開放</span></button>
                 <button class="vs" type="button" title="模型" data-view="model"><i data-icon="table"></i><span class="lbl">模型</span></button>
+                <button class="vs" type="button" title="資料表說明" data-view="catalog"><i data-icon="list"></i><span class="lbl">資料表說明</span></button>
                 <button class="vs" type="button" title="客製" data-view="custom"><i data-icon="sliders"></i><span class="lbl">客製</span></button>
             </nav>
             <div class="rail-foot">
@@ -568,7 +582,7 @@
                 </div>
             </div>
             <div class="facts">
-                <span class="fact"><i data-icon="list"></i>46 個 API 端點</span>
+                <span class="fact"><i data-icon="list"></i>48 個 API 端點</span>
                 <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
                 <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
                 <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
@@ -1075,6 +1089,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：這條路是給使用者自己按的。<code>tools\PBI-Bridge.ps1</code> 刻意沒有包裝它，hook 也會攔下指令列上出現這個端點或 <code>Sec-Fetch-*</code> 標頭的指令。需要更多欄位時，向使用者說明要哪些、為什麼，由他在儀表板決定；看目前狀態用 <code>Get-PbiProtection</code>（<code>allOpen</code>）。</span></span>
                     </div>
                     <div class="api-card wide">
+                        <div class="badges"><span class="tag post">POST</span><span class="tag">儀表板專用</span></div>
+                        <h3>/api/protection/confirm-pause</h3>
+                        <h4>暫停改寫 Power Query 的確認</h4>
+                        <p><code>{ "Minutes": 15 }</code>（15、30 或 60）開始，<code>{ "Minutes": 0 }</code> 立刻恢復。暫停期間改寫 Power Query 直接執行，每一次記一筆稽核 <code>AUTO-CONFIRMED</code>；其他三種確認不受影響。只對開著的那一份 Power BI 有效，時間到、服務重啟或關掉 Power BI 就失效。目前狀態看 <code>GET /api/protection</code> 的 <code>confirmPausedUntil</code>（UTC）。</p>
+                        <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：開始只能由使用者在儀表板上按，從 API 送一律回 <strong>403</strong>，也不會跳視窗。恢復誰送都可以。</span></span>
+                    </div>
+                    <div class="api-card wide">
                         <div class="badges"><span class="tag">確認視窗</span><span class="tag">AI 繞不過去</span></div>
                         <h3>請使用者本人確認</h3>
                         <h4>三種情況服務會自己跳出 Windows 確認視窗</h4>
@@ -1129,6 +1150,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>，以及 <code>stylePacks</code>（風格文件的資料夾、清單與不能用的資料夾；只有這一項是每次請求現讀）。
                            不需要指定 Power BI。不含金鑰，也不含任何模型的逐欄設定。</p>
                         <span class="note"><i data-icon="info"></i><span>沒有對應的寫入端點。設定檔由使用者自己修改，改完要重新啟動服務。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
+                    </div>
+                    <div class="api-card">
+                        <div class="badges"><span class="tag get">GET</span></div>
+                        <h3>/api/catalog</h3>
+                        <h4>資料表說明</h4>
+                        <p>回傳 <code>data_catalog</code> 資料夾的內容：<code>folder</code>（沒有時是 <code>null</code>，<code>expected</code> 是可以放的位置）、<code>pages</code>（每一頁的 <code>area</code>、<code>name</code> 與 Markdown 原文 <code>text</code>）。每次現讀，不需要開著 Power BI。</p>
+                        <span class="note"><i data-icon="info"></i><span>一次回整份，AI 代理不要用它：直接搜尋資料夾裡的 <code>INDEX.md</code>，再只讀要用的那一個檔案。</span></span>
                     </div>
                 </div>
             </section>
@@ -1188,7 +1216,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         let modelProblem = null;         // 讀不到模型時要顯示的畫面（沒開 Power BI、連不上…）；null 表示模型讀到了
         let reportStyle = null;          // 這份報表的風格：'default' 或一份風格文件的 id；null 表示讀不到（沒有模型，或服務是舊版）
         let styleInfo = null;            // /api/report-style 的整份回應：有哪些風格文件、哪些資料夾不能用
-        const side = { health: null, snaps: null, rels: null, settings: null };   // 用到才讀的資料，見 lazy()
+        const side = { health: null, snaps: null, rels: null, settings: null, catalog: null };   // 用到才讀的資料，見 lazy()
         let prot = null;                 // /api/protection 的回應（整理過）
         const pending = new Map();       // 還沒儲存的變更：表 + SEP + 欄 → 等級
         let protFilter = 'all';
@@ -1256,10 +1284,11 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             let searchTimer;
             $('searchInput').addEventListener('input', () => {
                 clearTimeout(searchTimer);
-                searchTimer = setTimeout(handleSearch, view === 'protection' ? 150 : 0);
+                searchTimer = setTimeout(handleSearch, view === 'protection' || view === 'catalog' ? 150 : 0);
             });
             $('mainContent').addEventListener('click', onMainClick);
             $('mainContent').addEventListener('toggle', onProtToggle, true);   // toggle 不會往上冒泡，要在捕獲階段接
+            $('mainContent').addEventListener('toggle', onCatalogToggle, true);
             document.querySelectorAll('.vs[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
             $('saveBtn').addEventListener('click', saveProtection);
             $('discardBtn').addEventListener('click', () => { pending.clear(); protNotice = null; handleSearch(); });
@@ -1389,13 +1418,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             // 換模型或重新掃描：上一份模型還沒儲存的變更到這裡為止（呼叫端已經問過要不要放棄）。
             // 現在就清掉，不等新模型讀完 —— 還在讀、或讀取失敗的時候，儲存列上不能還掛著上一份模型的變更
             prot = null; pending.clear(); protNotice = null; tableOpen.clear(); guideOpen = null;
-            reportStyle = null; styleInfo = null; modelProblem = null; side.health = side.snaps = side.rels = side.settings = null;
+            reportStyle = null; styleInfo = null; modelProblem = null; side.health = side.snaps = side.rels = side.settings = side.catalog = null;
             let reached = false;                 // 服務有沒有回應：連不上服務和讀不到模型是兩回事
             $('saveBar').hidden = true;
             updateProtDot();
             $('sidebar').replaceChildren();
             $('tableCount').textContent = '';
-            renderState(LOADING_STATE);
+            if (view === 'catalog') renderCatalog(); else renderState(LOADING_STATE);
             try {
                 // 每次掃描前先更新實例清單 —— 使用者可能剛開了新檔案，或關掉了舊的
                 const list = await refreshInstances();
@@ -1601,6 +1630,8 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const styleBtn = e.target.closest('[data-style]');
             if (styleBtn) { if (styleBtn.getAttribute('aria-checked') !== 'true') setReportStyle(styleBtn.dataset.style); return; }
             if (view === 'protection') { onProtClick(e); return; }
+            const area = e.target.closest('[data-area]');
+            if (area) { catArea = area.dataset.area; renderCatalog(); return; }
             const tab = e.target.closest('[data-tab]');
             if (tab) {
                 activeTab = tab.dataset.tab;
@@ -1615,6 +1646,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
 
         // ── 搜尋 ────────────────────────────────────────────────────────
         function handleSearch() {
+            if (view === 'catalog') { renderCatalog(); return; }        // 不看模型，沒開 Power BI 也能查
             if (tables.length === 0) return;        // 還在讀或讀取失敗：畫面上是狀態說明，不拿空的清單蓋上去
             const q = currentQuery();
             const list = q
@@ -1665,7 +1697,15 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             if (!prot?.modelId) return;
             try { localStorage.setItem(localKey(), JSON.stringify({ reviewed: local.reviewed, dismissed: [...local.dismissed] })); } catch (e) { }
         }
-        function setProt(p) { prot = p; loadLocal(); }
+        let pauseTimer = 0;
+        function setProt(p) {
+            prot = p; loadLocal();
+            // 暫停確認到期時重畫，畫面才不會一直寫著「已暫停」。正在儲存的話不用管，存完本來就會重畫
+            clearTimeout(pauseTimer);
+            if (p.pausedUntil > Date.now()) pauseTimer = setTimeout(() => {
+                if (prot && !saving && view === 'protection') renderProtection();
+            }, p.pausedUntil - Date.now() + 500);
+        }
         // 確認視窗裡每一行的寫法（和伺服器的一模一樣，使用者才能逐行對照）
         const changeLine = (t, c, from, to) => `'${t}'[${c}]：${LEVEL_LABEL[from] || from} → ${LEVEL_LABEL[to] || to}`;
 
@@ -1678,7 +1718,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         // 它會看最前面的視窗是不是這一頁，才把那一下當成你本人按的（否則退回 Windows 確認視窗）
         const PAGE_TITLE = {
             overview: '總覽 · PBI AI Bridge', protection: '資料保護 · PBI AI Bridge',
-            model: '模型 · PBI AI Bridge', custom: '客製 · PBI AI Bridge', api: 'API 文件 · PBI AI Bridge',
+            model: '模型 · PBI AI Bridge', catalog: '資料表說明 · PBI AI Bridge', custom: '客製 · PBI AI Bridge', api: 'API 文件 · PBI AI Bridge',
         };
 
         function markNav() {
@@ -1688,7 +1728,8 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 b.classList.toggle('active', on);
                 if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
-            $('searchInput').placeholder = view === 'protection' ? '搜尋欄位，例如：客戶、金額' : '搜尋資料表、欄位或量值';
+            $('searchInput').placeholder = view === 'protection' ? '搜尋欄位，例如：客戶、金額'
+                : view === 'catalog' ? '搜尋表名、欄位或說明' : '搜尋資料表、欄位或量值';
         }
 
         function setView(v) {
@@ -1714,6 +1755,8 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 limits: g(d, 'limits') || {},
                 // 使用者按過「一鍵關閉保護」：每一欄都是開放，underlying 是恢復後會回到的等級
                 allOpen: !!g(d, 'allOpen'), allOpenSince: g(d, 'allOpenSince') || '',
+                // 「暫停確認」：可以選的分鐘數（舊版服務沒有，就不顯示按鈕）與暫停到什麼時候（毫秒，0＝沒有暫停）
+                pauseMinutes: g(d, 'confirmPauseMinutes') || [], pausedUntil: Date.parse(g(d, 'confirmPausedUntil') || '') || 0,
                 underlyingSummary: (us => us ? {
                     open: Number(g(us, 'open')) || 0, pseudonym: Number(g(us, 'pseudonym')) || 0,
                     countOnly: Number(g(us, 'countOnly')) || 0, aggregateOnly: Number(g(us, 'aggregateOnly')) || 0,
@@ -1926,6 +1969,18 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 '<button class="btn btn-ghost btn-sm" type="button" data-filter="suggested">先看一下</button>'
                 + '<button class="btn btn-primary btn-sm" type="button" data-apply-suggestions>套用全部建議</button>',
                 ` id="sugNotice"${n.suggested ? '' : ' hidden'}`));
+            // 暫停確認：只管改寫 Power Query 的那種視窗
+            if (prot.enabled && prot.pauseMinutes.length) {
+                if (prot.pausedUntil > Date.now()) notices.push(banner('warn', 'unlock',
+                    `<b>改寫 Power Query 的確認已暫停，${esc(new Date(prot.pausedUntil).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }))} 自動恢復。</b>這段時間 AI 的變更會直接執行，每一次都記在稽核記錄。`,
+                    '<button class="btn btn-primary btn-sm" type="button" data-pause="0">立刻恢復確認</button>'));
+                else notices.push(banner('', 'unlock',
+                    '<b>要請 AI 連續改 Power Query？</b>可以暫停確認一段時間，變更直接執行，不再每次跳視窗，時間到自動恢復。'
+                    + '放寬等級、放行查詢與截圖照樣會問你。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候用。'
+                    // 三個按鈕放在文字下面一行：放旁邊會把文字擠成一條
+                    + '<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">'
+                    + prot.pauseMinutes.map(m => `<button class="btn btn-ghost btn-sm" type="button" data-pause="${Number(m)}">暫停 ${Number(m)} 分鐘</button>`).join('') + '</span>'));
+            }
             // 整個模型一次關掉：放在提醒的最後面。按鈕是紅框 —— 它讓 AI 看到更多，不該長得像「儲存」
             if (canToggleAll() && !prot.allOpen) notices.push(banner('', 'unlock',
                 '<b>整個模型都不需要保護？</b>做一份全新的報表、或這份模型沒有敏感資料時，可以一次把每一欄都設成「開放」。'
@@ -2224,6 +2279,8 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 runWholeChange({ Changes: prot.stale.map(s => ({ Table: s.table, Column: s.column, Level: 'default' })) });
                 return;
             }
+            const pause = e.target.closest('[data-pause]');
+            if (pause) { setConfirmPause(Number(pause.dataset.pause)); return; }
             if (e.target.closest('[data-all-open]')) { askAllOpen(); return; }
             if (e.target.closest('[data-restore]')) { restoreProtection(); return; }
             if (e.target.closest('[data-reset]')) runWholeChange({ Reset: true });
@@ -2477,6 +2534,30 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             }
         }
 
+        // 暫停確認幾分鐘，0 是立刻恢復。只重讀設定，不動還沒儲存的欄位
+        async function setConfirmPause(minutes) {
+            if (!prot || saving) return;
+            setSaving(true);
+            protNotice = null;
+            try {
+                // 照理不會跳視窗；服務無法確認人在這個視窗前面時會
+                const slow = setTimeout(() => showWaiting(null, 1, 1, true), 1200);
+                const r = await postApi('/api/protection/confirm-pause', { Minutes: minutes });
+                clearTimeout(slow); hideWaiting();
+                if (!r.ok) {
+                    if (r.retryAfter && r.answer !== 'busy') startRetryCountdown(r.retryAfter);
+                    protNotice = { tone: 'warn', text: refusalText(r, '確認照舊') };
+                    return;
+                }
+                await reloadProtection();
+                showToast(pick(r.data, 'message', 'Message') || '已更新', 3200);
+            } finally {
+                hideWaiting();
+                setSaving(false);
+                if (prot && view === 'protection') renderProtection();
+            }
+        }
+
         // ── 分頁之間共用 ─────────────────────────────────────────────────
         const fmt = n => Number(n || 0).toLocaleString('zh-TW');
         const kindOf = i => (i.kind === 'Unknown' ? '路徑不明' : i.kind);
@@ -2491,7 +2572,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         // 讀不到模型（沒開 Power BI、連不上…）：記下來，之後切換分頁時照樣顯示它。「客製」不需要模型，照常畫
         function showProblem(args) {
             modelProblem = args;
-            if (view === 'custom') renderCustom(); else renderState(args);
+            if (view === 'custom') renderCustom(); else if (view === 'catalog') renderCatalog(); else renderState(args);
         }
 
         // 畫出目前的分頁（資料保護另外處理）。模型還沒讀到時留著原本的狀態畫面
@@ -2510,6 +2591,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         function showView() {
             if (view === 'api') { renderApi(); return; }
             if (view === 'custom') { renderCustom(); return; }
+            if (view === 'catalog') { renderCatalog(); return; }
             if (modelProblem) { renderState(modelProblem); return; }
             if (tables.length === 0) { if (loading) renderState(LOADING_STATE); return; }      // 還在讀：蓋掉上一個分頁留下的內容
             if (view === 'protection') return;
@@ -2733,6 +2815,150 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 <li>修改後存檔。每一項用雙引號包起來，項目之間用逗號隔開，最後一項後面不加逗號。</li>
                 <li>雙擊 <code>PBI AI Bridge.bat</code>。黑窗顯示「服務已經停止」的話，多半是逗號或引號寫錯了。</li>
             </ol>`;
+
+        // ── 資料表說明：讀使用者自己整理的 data_catalog 資料夾，搜尋與排版都在頁面上做 ─────────
+        const GUIDES = '名詞與分類';                  // 不屬於任何一張表的說明文件
+        let catalogPages = null;                      // 整理過的內容；重新掃描時換新的，換好之前先用舊的
+        let catArea = 'all';                          // all／model（這份模型用到的）／分區名稱
+        const catOpen = new Set();                    // 展開中的那幾張
+
+        // Markdown 只認這份目錄用到的寫法：標題、清單、表格、段落
+        function parsePage(p) {
+            const blocks = [];
+            let title = field(p, 'name');
+            for (const line of field(p, 'text').replace(/\r/g, '').split('\n')) {
+                const last = blocks[blocks.length - 1];
+                if (!line.trim()) { blocks.push({ gap: true }); continue; }
+                if (line.startsWith('# ')) { title = line.slice(2).trim(); continue; }
+                if (/^#{2,} /.test(line)) { blocks.push({ h: line.replace(/^#+ /, '') }); continue; }
+                if (line.startsWith('|')) {
+                    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                    if (!last?.head) blocks.push({ head: cells, rows: [] });
+                    else if (!cells.every(c => /^:?-+:?$/.test(c))) last.rows.push({ cells, hay: normName(cells.join(' ')) });
+                    continue;
+                }
+                if (/^(- |\d+\. )/.test(line)) {
+                    const item = line.replace(/^(- |\d+\. )/, '');
+                    if (last?.list) last.list.push(item); else blocks.push({ list: [item] });
+                    continue;
+                }
+                blocks.push({ p: line });
+            }
+            const items = blocks.flatMap(b => b.list || []);
+            const meta = k => (items.find(i => i.startsWith(k + '：')) || '').slice(k.length + 1);
+            const names = (meta('名稱') || title).split(/[,，]\s*/).filter(Boolean);
+            const prose = blocks.map(b => b.p || (b.list || []).join(' ')).join(' ');
+            return {
+                key: field(p, 'area') + '/' + field(p, 'name'), title, names, area: field(p, 'area') || GUIDES, blocks,
+                desc: (meta('資料表描述') || (blocks.find(b => b.p) || {}).p || '').replace(/\*\*/g, ''),
+                // 說明裡提到「含已停用的型號」不算，要是在講這張表本身
+                retired: /[（(]已停用[)）]/.test(title) || /該表即將下架|不建議使用/.test(prose),
+                nameHay: normName([title, ...names].join(' ')), hay: normName(field(p, 'text')),
+                rows: blocks.flatMap(b => b.rows || []),
+            };
+        }
+
+        // 這份模型用到哪幾張：表名一樣，或後面多接了字（v_x_LV10、「v_x (3)」）。同時符合好幾張時取名稱最長的
+        function catalogOfModel() {
+            const used = new Set();
+            for (const t of tables) {
+                const n = tableName(t).toLowerCase();
+                let best = null, len = 0;
+                for (const p of catalogPages) for (const v of p.names) {
+                    const k = v.toLowerCase();
+                    if (k.length > len && (n === k || n.startsWith(k + '_') || n.startsWith(k + ' '))) { best = p; len = k.length; }
+                }
+                if (best) used.add(best);
+            }
+            return used;
+        }
+
+        // 空白隔開的每個詞都要符合。比對時忽略大小寫、空白與底線（目錄裡同一欄兩種寫法都有）
+        const catalogTerms = () => currentQuery().split(/\s+/).map(normName).filter(Boolean);
+        const hasAll = (hay, terms) => terms.every(t => hay.includes(t));
+        // 表名符合排最前面，再來是欄名、欄位說明，最後是其他文字
+        const catalogRank = (p, terms) => hasAll(p.nameHay, terms) ? 0
+            : p.rows.some(r => hasAll(normName(r.cells[0]), terms)) ? 1
+            : p.rows.some(r => hasAll(r.hay, terms)) ? 2 : hasAll(p.hay, terms) ? 3 : -1;
+
+        const withLinks = s => esc(s).replace(/https?:\/\/[^\s（）()，、]+/g, u => `<a href="${u}" target="_blank" rel="noreferrer">${u}</a>`)
+            .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+        function catalogBody(p, terms) {
+            return p.blocks.map(b => {
+                if (b.h) return `<h3>${esc(b.h)}</h3>`;
+                if (b.p) return `<p>${withLinks(b.p)}</p>`;
+                if (b.list) return `<ul>${b.list.map(i => `<li>${withLinks(i)}</li>`).join('')}</ul>`;
+                if (!b.head) return '';
+                const hit = r => terms.length > 0 && hasAll(r.hay, terms);
+                const rows = [...b.rows.filter(hit), ...b.rows.filter(r => !hit(r))];        // 符合的欄位移到最上面
+                return `<div class="table-wrap"><table class="simple"><tr>${b.head.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${
+                    rows.map(r => `<tr${hit(r) ? ' class="hit"' : ''}>${r.cells.map(c => `<td>${withLinks(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+            }).join('');
+        }
+
+        function onCatalogToggle(e) {
+            const key = e.target.dataset?.cat;
+            if (view !== 'catalog' || !key) return;
+            if (!e.target.open) { catOpen.delete(key); return; }
+            if (e.target.dataset.auto) { delete e.target.dataset.auto; return; }        // 只剩一筆時自動展開的，不是使用者點的：不記
+            catOpen.add(key);
+            const body = e.target.querySelector('.cbody'), p = catalogPages?.find(x => x.key === key);
+            if (p && !body.children.length) body.innerHTML = catalogBody(p, catalogTerms());
+        }
+
+        function renderCatalog() {
+            lazy('catalog', '/api/catalog', () => {
+                const d = side.catalog.data;
+                catalogPages = d && field(d, 'folder') ? (field(d, 'pages') || []).map(parsePage) : null;
+                if (view === 'catalog') renderCatalog();
+            });
+            const st = side.catalog;
+            if (st.missing) { renderState({ icon: 'list', title: '重新啟動服務之後才看得到', text: '執行中的服務是舊版。請關掉黑窗，重新雙擊「PBI AI Bridge.bat」。' }); return; }
+            if (st.error) { renderState({ tone: 'error', icon: 'list', title: '讀不到資料表說明', detail: st.error }); return; }
+            if (!catalogPages) {
+                if (st.loading) renderState({ icon: 'refresh', spin: true, title: '正在讀取資料表說明' });
+                else renderState({ icon: 'list', title: '這台電腦上沒有資料表說明', text: `把整理好的 data_catalog 資料夾放到工具資料夾裡或上一層，再按「重新掃描」。例如：${field(st.data, 'expected')}` });
+                return;
+            }
+            const terms = catalogTerms(), used = catalogOfModel();
+            const found = catalogPages.map(p => ({ p, rank: catalogRank(p, terms) })).filter(x => x.rank >= 0);
+            const inArea = (p, a) => a === 'all' || (a === 'model' ? used.has(p) : p.area === a);
+            const areas = [...new Set(catalogPages.map(p => p.area))];
+            if (catArea !== 'all' && !(catArea === 'model' ? used.size : areas.includes(catArea))) catArea = 'all';
+            const chip = (a, label) => {
+                const n = found.filter(x => inArea(x.p, a)).length;
+                if (n === 0 && a !== 'all' && a !== catArea) return '';          // 搜尋時沒有符合的分區先收起來
+                return `<button class="chip${catArea === a ? ' active' : ''}" type="button" data-area="${esc(a)}" aria-pressed="${catArea === a}">${esc(label)} <b>${n}</b></button>`;
+            };
+            const list = found.filter(x => inArea(x.p, catArea)).sort((a, b) => a.rank - b.rank).map(x => x.p);
+            const cards = list.map(p => {
+                const auto = !catOpen.has(p.key) && terms.length > 0 && list.length === 1;
+                const open = auto || catOpen.has(p.key);
+                const hits = terms.length ? p.rows.filter(r => hasAll(r.hay, terms)).map(r => r.cells[0]) : [];
+                return `<details class="card ptable" data-cat="${esc(p.key)}"${auto ? ' data-auto="1"' : ''}${open ? ' open' : ''}>
+                    <summary>${svg('chevron', 'caret')}
+                        <span class="grow"><span class="tname">${esc(p.title)}</span><span class="tcount">${esc(p.area)}${p.area === GUIDES ? '' : ` · ${p.rows.length} 欄`}</span>
+                            ${p.retired ? '<span class="pill warn">不建議使用</span>' : ''}
+                            ${p.desc ? `<span class="desc">${esc(p.desc.length > 110 ? p.desc.slice(0, 110) + '…' : p.desc)}</span>` : ''}
+                            ${hits.length ? `<span class="hits">符合 ${hits.length} 欄：${esc(hits.slice(0, 6).join('、'))}${hits.length > 6 ? '…' : ''}</span>` : ''}</span>
+                    </summary>
+                    <div class="cbody">${open ? catalogBody(p, terms) : ''}</div>
+                </details>`;
+            }).join('');
+            const main = $('mainContent');
+            const keepScroll = main.querySelector('.catalog') ? main.scrollTop : 0;
+            main.innerHTML = `
+                <div class="page catalog">
+                    <div class="page-head">
+                        <div><h1>資料表說明</h1>
+                            <p>每張資料表和欄位的意思。用上方的搜尋找表名、欄位或說明裡的字，空白隔開代表都要符合。</p></div>
+                        <div class="sync">${esc(field(st.data || {}, 'folder') || '')}</div>
+                    </div>
+                    <div class="prot-toolbar">${chip('all', '全部')}${used.size ? chip('model', '這份模型用到的') : ''}${areas.map(a => chip(a, a)).join('')}</div>
+                    ${cards || '<div class="empty-row">沒有符合的資料表。換個說法，或按「全部」看其他分區。</div>'}
+                </div>`;
+            main.scrollTop = keepScroll;
+        }
 
         function renderCustom() {
             const st = side.settings;

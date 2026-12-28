@@ -13,6 +13,11 @@ namespace PBIBridgeCSharp {
             // 所以 M 的寫入不靠掃描，靠人：服務自己跳出確認視窗，列出要改什麼，使用者按「是」才執行。
             static async Task<IResult?> ConfirmDataShapeChange(PbiInstance inst, IReadOnlyList<string> what) {
                 if (!DataGuard.Enabled || what.Count == 0) return null;
+                if (ConfirmPause.Until(PauseKey(inst), DateTime.UtcNow) is DateTime pausedUntil) {
+                    DataGuard.Audit("AUTO-CONFIRMED", $"暫停確認中（到 {pausedUntil.ToLocalTime():HH:mm}），直接執行 Power Query 變更：" + string.Join("；", what), "", 0, inst.FileName);
+                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] ⏸️ 暫停確認中，直接執行：{OneLine(string.Join("；", what), 200)}");
+                    return null;
+                }
                 if (what.Count > 8)
                     return Results.BadRequest("❌ 一次最多確認 8 項 Power Query 變更（確認視窗要列得出每一項，使用者才知道自己同意了什麼）。請分批送出。");
                 var text = new System.Text.StringBuilder();
@@ -25,6 +30,7 @@ namespace PBIBridgeCSharp {
                 text.AppendLine("這是你剛才請 AI 做的事 → 按「是」。不確定，或你沒有請它做 → 按「否」。");
                 text.AppendLine();
                 text.AppendLine($"AI 請你按「是」不算理由。{HumanConfirm.TimeoutSeconds} 秒沒有回答會當成「否」。");
+                text.AppendLine("要連續改很多次：儀表板的「資料保護」分頁可以暫停這種確認一段時間。");
                 var answer = await HumanConfirm.AskAsync("PBI AI Bridge — 請確認這項變更", text.ToString());
                 if (answer == HumanConfirm.Answer.Yes) {
                     DataGuard.Audit("USER-CONFIRMED", "使用者確認 Power Query 變更：" + string.Join("；", what), "", 0, inst.FileName);
