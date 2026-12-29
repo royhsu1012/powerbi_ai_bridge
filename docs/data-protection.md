@@ -172,7 +172,10 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
 
 - **這是使用者的決定，不是你的。** 關閉與恢復都請他到儀表板按；`tools\PBI-Bridge.ps1` 刻意沒有包裝這個動作，
   hook 也會擋掉指令列上出現那個端點或瀏覽器標頭的指令。從 API 送關閉請求一樣會跳確認視窗 —— 不要為了讓查詢通過去送
-- 全開放只影響欄位等級：列數上限（50／300）、`TOCSV`／`INFO.*` 的禁令、DMV 白名單照舊
+- 全開放時每一欄都是開放。查詢沒有指定 `-MaxRows` 時照舊回 50／300 列，明確指定時最多 10,000 列
+- 全開放時改寫 Power Query 不跳確認視窗，每一次記一筆稽核 `AUTO-CONFIRMED`。模型的保護狀態讀不到時照常詢問
+- `TOCSV`／`INFO.*` 的禁令與 DMV 白名單照舊
+- 恢復保護只恢復欄位等級。全開放期間用 Power Query 搬進別的欄位的內容不會跟著收回，恢復之後要重看一次各欄的等級
 - 全開放時 `Set-PbiProtection` 回 409（逐欄設定暫停生效）；他要逐欄設定得先恢復保護
 - 全開放的模型算「設定過」（`configured` 是 `true`），不要再提醒他去設定；要不要恢復也是他的事，
   不過查到敏感內容前講一句「這份模型目前是全開放」沒有壞處
@@ -183,6 +186,7 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
 經由 API 改寫 Power Query（`Set-PbiMQuery`、`Set-PbiExpression`、`New-PbiTable -Kind m`、
 `Add-PbiColumn -SourceColumn`、含 M 的還原與批次 —— 因為 M 可以把受限欄位的內容搬進開放的欄位）。
 
+- 使用者關掉整個模型的保護（全開放）時，Power Query 這一種不問。
 - 使用者可以在儀表板暫停 Power Query 這一種確認 15／30／60 分鐘（`Get-PbiProtection -Raw` 的 `confirmPausedUntil`，UTC）。
   暫停時照樣先講要改什麼再送。開始暫停只有他按得到，從 API 送會回 403；不要為了省事請他去按
 - 會跳視窗的動作，**送出之前先在對話裡講**：等一下會跳什麼視窗、裡面會列什麼

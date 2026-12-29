@@ -21,6 +21,16 @@ namespace PBIBridgeCSharp {
             public const int MaxApprovedRows      = 1000;
             public const int MaxApprovedCellChars = 200;
 
+            /// <summary>任何情況下一次最多回這麼多列。保護關閉時就是這個數字。</summary>
+            public const int MaxOpenRows = 10_000;
+
+            /// <summary>
+            /// 一次查詢最多回幾列。保護開著時一律收到 cap，呼叫端只能要更少。
+            /// 使用者關掉整個模型的保護時，明講要幾列就照他要的；沒有講還是收到 cap，免得一次倒出一大堆。
+            /// </summary>
+            public static int RowLimit(int maxRows, bool asked, int cap, bool allOpen) =>
+                allOpen && asked ? maxRows : Math.Min(maxRows, cap);
+
             // 共用的 ADOMD 執行邏輯（/api/query 與 /api/dmv 都用它）
             //   approvedRows         使用者剛在確認視窗同意放行這一句：不擋、不換代號，最多回傳這麼多列
             //   approvedFingerprint  他同意的那一刻，查詢與它用到的定義的指紋；執行前對不上就不算數
@@ -34,7 +44,7 @@ namespace PBIBridgeCSharp {
                 DataGuard.Derivations? errModel = null;
                 try {
                     var inst = InstanceDiscovery.Resolve(target);
-                    int maxRows = approvedRows ?? Math.Clamp(maxRowsIn ?? 1000, 1, 10000);
+                    int maxRows = approvedRows ?? Math.Clamp(maxRowsIn ?? 1000, 1, MaxOpenRows);
                     int timeout = Math.Clamp(timeoutIn ?? 60, 1, 600);
                     Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 🔎 {label} → {inst.FileName}（上限 {maxRows} 列 / {timeout} 秒）...");
                     var sw = Stopwatch.StartNew();
@@ -94,7 +104,7 @@ namespace PBIBridgeCSharp {
                             if (settings.Problem != null)
                                 return Blocked("BLOCKED-SETTINGS", settings.Problem,
                                     "請使用者到儀表板（http://localhost:5500/）的「資料保護」分頁處理。", 0);
-                            // settings.AllOpen：使用者在儀表板關閉了這個模型的保護，每一欄都當成開放（列數上限與寫法禁令照舊）
+                            // settings.AllOpen：使用者在儀表板關閉了這個模型的保護，每一欄都當成開放（寫法禁令照舊；列數見 RowLimit）
                             policy = new DataGuard.Policy(
                                 settings.Levels, derived, settings.AllOpen);
                             var expanded = DataGuard.ExpandDerivations(query, derived);
@@ -129,9 +139,10 @@ namespace PBIBridgeCSharp {
                                 //   彙總結果 → MaxAggregateRows（統計量不是資料細節）
                                 bool isAgg = DataGuard.IsAggregateQuery(expanded.Text);
                                 int  cap   = isAgg ? DataGuard.MaxAggregateRows : DataGuard.MaxDetailRows;
-                                if (maxRows > cap) {
-                                    Console.WriteLine($"   ↓ 列數上限收緊為 {cap} 列（{(isAgg ? "彙總查詢" : "逐列明細")}）");
-                                    maxRows = cap;
+                                int  limit = RowLimit(maxRows, maxRowsIn != null, cap, policy.AllOpen);
+                                if (limit < maxRows) {
+                                    Console.WriteLine($"   ↓ 列數上限收緊為 {limit} 列（{(isAgg ? "彙總查詢" : "逐列明細")}）");
+                                    maxRows = limit;
                                 }
                             }
                         }

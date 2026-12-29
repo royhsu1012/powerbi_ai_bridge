@@ -7,7 +7,69 @@ namespace PBIBridgeCSharp {
 
     partial class Program {
 
+        static string _snapshotRoot = "";
+        static readonly object _autoSnapshotLock = new();
+
+        // 每個模型有自己的快照資料夾。名稱含完整路徑的雜湊 —— 不同資料夾下的同名
+        // 檔案（例如桌面的 X.pbix 與專案裡的 X.pbip）必須分開，否則會互相污染。
+        // create=false 用於「只是查看」的情境 —— 光是列出快照就建資料夾的話，
+        // 每看過一個模型就會留下一個空資料夾。
+        static string SnapshotDirFor(PbiInstance inst, bool create = true) {
+            string key = ModelKey(inst) ?? $"unsaved_port{inst.Port}";
+            var dir = Path.Combine(_snapshotRoot, key);
+            if (create) Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        // 把整個模型定義序列化成 TMSL 存檔，作為所有破壞性操作前的安全網
+        static (FileInfo File, int Tables, int Measures) WriteSnapshot(PbiInstance inst, string suffix) {
+            using var server = new Server();
+            server.Connect($"Data Source=localhost:{inst.Port};");
+            var db = server.Databases[0];
+            var tmsl = TabularSerializer.SerializeDatabase(db, new SerializeOptions {
+                IgnoreInferredProperties = true,
+                IgnoreInferredObjects    = true,
+                IgnoreTimestamps         = true
+            });
+            string full = Path.Combine(SnapshotDirFor(inst), $"{DateTime.Now:yyyyMMdd_HHmmss}{suffix}.json");
+            File.WriteAllText(full, tmsl, new System.Text.UTF8Encoding(false));
+            AutoSnapshot.Taken(PauseKey(inst), DateTime.UtcNow);
+            return (new FileInfo(full), db.Model.Tables.Count, db.Model.Tables.Sum(t => t.Measures.Count));
+        }
+
+        /// <summary>
+        /// 改模型定義之前先留一份快照（規則見 AutoSnapshot，開關見 AutoSnapshotStore）。
+        /// 留不成就不寫入：使用者開著這個開關，就是要「改壞了一定回得去」。
+        /// </summary>
+        static IResult? SnapshotBeforeWrite(HttpContext ctx) {
+            if (!AutoSnapshotStore.Enabled) return null;
+            PbiInstance inst;
+            try { inst = ResolveInstance(ctx); }
+            catch (OpException) { return null; }        // 找不到目標：由寫入那一步回報，訊息只有一份
+            lock (_autoSnapshotLock) {
+                if (!AutoSnapshot.Due(PauseKey(inst), DateTime.UtcNow)) return null;
+                try {
+                    var saved = WriteSnapshot(inst, AutoSnapshot.Suffix);
+                    Console.WriteLine($"📸 寫入之前自動留了快照：{saved.File.Name}（{saved.File.Length / 1024} KB）");
+                } catch (Exception ex) {
+                    Console.WriteLine($"❌ 自動快照失敗，這次沒有寫入: {ex.Message}");
+                    return Results.Problem(detail: $"寫入之前要先留一份快照，但沒有成功，所以這次沒有改動模型：{ex.Message}"
+                        + "（使用者可以在儀表板的「客製」分頁關掉自動快照）", statusCode: 500);
+                }
+                // 清舊的失敗沒有關係，下次再清
+                try {
+                    var dir = SnapshotDirFor(inst);
+                    foreach (var name in AutoSnapshot.Expired(Directory.GetFiles(dir, "*.json").Select(f => Path.GetFileName(f)!)))
+                        File.Delete(Path.Combine(dir, name));
+                } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    Console.WriteLine($"⚠️ 舊的自動快照沒有清掉：{ex.Message}");
+                }
+                return null;
+            }
+        }
+
         static void MapSnapshots(WebApplication app, string snapshotPath) {
+            _snapshotRoot = snapshotPath;
 
             // =====================================================================
             // 快照 / 還原
@@ -19,46 +81,21 @@ namespace PBIBridgeCSharp {
                 return "__" + (cleaned.Length > 40 ? cleaned.Substring(0, 40) : cleaned);
             }
 
-            // 每個模型有自己的快照資料夾。名稱含完整路徑的雜湊 —— 不同資料夾下的同名
-            // 檔案（例如桌面的 X.pbix 與專案裡的 X.pbip）必須分開，否則會互相污染。
-            // create=false 用於「只是查看」的情境 —— 光是列出快照就建資料夾的話，
-            // 每看過一個模型就會留下一個空資料夾。
-            string SnapshotDirFor(PbiInstance inst, bool create = true) {
-                string key = ModelKey(inst) ?? $"unsaved_port{inst.Port}";
-                var dir = Path.Combine(snapshotPath, key);
-                if (create) Directory.CreateDirectory(dir);
-                return dir;
-            }
-
-            // 把整個模型定義序列化成 TMSL 存檔，作為所有破壞性操作前的安全網
             app.MapPost("/api/snapshot", (SnapshotRequest? req, HttpContext ctx) => {
                 try {
                     var inst = ResolveInstance(ctx);
                     Console.WriteLine($"\n[{DateTime.Now:HH:mm:ss}] 📸 建立快照：{inst.FileName}");
-                    using (var server = new Server()) {
-                        server.Connect($"Data Source=localhost:{inst.Port};");
-                        var db = server.Databases[0];
-                        var tmsl = TabularSerializer.SerializeDatabase(db, new SerializeOptions {
-                            IgnoreInferredProperties = true,
-                            IgnoreInferredObjects    = true,
-                            IgnoreTimestamps         = true
-                        });
-                        string dir      = SnapshotDirFor(inst);
-                        string fileName = $"{DateTime.Now:yyyyMMdd_HHmmss}{SanitizeLabel(req?.Label)}.json";
-                        string full     = Path.Combine(dir, fileName);
-                        File.WriteAllText(full, tmsl, new System.Text.UTF8Encoding(false));
-                        var info = new FileInfo(full);
-                        Console.WriteLine($"✅ 快照已建立：{fileName}（{info.Length / 1024} KB）");
-                        return Results.Ok(new {
-                            message  = "快照已建立",
-                            File     = fileName,
-                            Path     = full,
-                            SourceFile = inst.FilePath,
-                            SizeKB   = info.Length / 1024,
-                            Tables   = db.Model.Tables.Count,
-                            Measures = db.Model.Tables.Sum(t => t.Measures.Count)
-                        });
-                    }
+                    var saved = WriteSnapshot(inst, SanitizeLabel(req?.Label));
+                    Console.WriteLine($"✅ 快照已建立：{saved.File.Name}（{saved.File.Length / 1024} KB）");
+                    return Results.Ok(new {
+                        message  = "快照已建立",
+                        File     = saved.File.Name,
+                        Path     = saved.File.FullName,
+                        SourceFile = inst.FilePath,
+                        SizeKB   = saved.File.Length / 1024,
+                        Tables   = saved.Tables,
+                        Measures = saved.Measures
+                    });
                 } catch (OpException ex) {
                     return ex.StatusCode == 404 ? Results.NotFound(ex.Message) : Results.BadRequest(ex.Message);
                 } catch (Exception ex) {

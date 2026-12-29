@@ -908,20 +908,22 @@ function Invoke-Dax {
     #>
     param(
         [Parameter(Mandatory, Position=0)][string]$Query,
-        [int]$MaxRows = 1000,
+        # 不指定就由伺服器決定：逐列明細 50 列、彙總 300 列。指定時只能要更少；
+        # 使用者關掉了這份模型的保護（全開放）時才能要更多，一次最多 10,000 列。
+        [int]$MaxRows,
         [int]$TimeoutSeconds = 60,
         # 這句查詢被資料保護擋下時，請使用者在確認視窗決定要不要放行這一次。先向使用者說明過再用。
         [switch]$AskUser,
         # 把結果排成文字，給 AI 直接讀
         [switch]$Text
     )
-    $body    = @{ Query = $Query; MaxRows = $MaxRows; TimeoutSeconds = $TimeoutSeconds }
+    # 沒有明講要幾列就不送 MaxRows，由伺服器決定。確認視窗也會把列數寫給使用者看，
+    # 送一個沒人要求的數字會讓他以為你要那麼多。
+    $body    = @{ Query = $Query; TimeoutSeconds = $TimeoutSeconds }
+    if ($PSBoundParameters.ContainsKey('MaxRows')) { $body.MaxRows = $MaxRows }
     $timeout = $TimeoutSeconds + 30
     if ($AskUser) {
         $body.AskUser = $true
-        # 沒有明講要幾列就不送 MaxRows：放行之後帶回幾列，由伺服器照逐列明細的上限決定
-        # （確認視窗會把列數寫給使用者看，預設的 1000 會讓他以為你要一千列）
-        if (-not $PSBoundParameters.ContainsKey('MaxRows')) { $body.Remove('MaxRows') }
         # 伺服器會先跑一次（被擋下）、等使用者回答（最多 120 秒）、同意之後再跑一次
         $timeout = 2 * $TimeoutSeconds + 200
     }

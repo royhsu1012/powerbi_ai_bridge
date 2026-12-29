@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "pbi": {
+      "type": "http",
+      "url": "http://localhost:5500/mcp",
+      "headersHelper": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/Get-McpHeaders.ps1"
+    }
+  }
+}

@@ -26,6 +26,7 @@ PBI_AI_Bridge/
 ├── PBI AI Bridge.bat                ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
 │                                     畫面文字在 tools\launcher-text.txt，.bat 只寫代號（call :SAY 代號）
+├── .mcp.json                     ← Claude Code 的 MCP 連線設定；標頭由 tools\Get-McpHeaders.ps1 提供。入口在 Endpoints\Mcp.cs，工具在 src\Core\Mcp\
 ├── PowerBI_Visualizer.html        ← 網頁儀表板：總覽、資料保護、模型、資料表說明、客製五個分頁，加上左下角的「API 文件」（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
 │                                     由服務在 http://localhost:5500/ 提供並帶入金鑰（直接雙擊會自動轉址）
 ├── data_catalog/                  ← 資料表說明，使用者自己放的（也可以放在上一層）。公司內部的內容，不進 repo 與分享包。

@@ -5,6 +5,8 @@
 
 這個服務讓 AI 讀寫**執行中的 Power BI Desktop** 模型。你呼叫 `tools/PBI-Bridge.ps1`，它連到 `localhost:5500` 的服務，服務用 TOM 寫入、用 ADOMD 查詢。不要自己直連引擎、載入 ADOMD 或手刻 `Invoke-RestMethod`：那會繞過保護，中文也會壞掉。
 
+**看得到 `pbi_overview` 這組工具時優先用它們**（MCP 入口）：看現況、讀結構、查詢、寫量值、留快照。保護與確認視窗完全相同，下面的規則照樣適用。工具清單裡沒有的動作才用 PowerShell。`tools/Get-McpHeaders.ps1` 是給 AI 工具連線用的，不要執行它或印出權杖。
+
 這是通用型工具，使用者會頻繁切換檔案，也可能同時開好幾個。服務每次從執行中的行程推導檔案路徑，設定裡沒有目標檔案。**不要把寫死的路徑加回去**，過期的路徑會讓你改到別的檔案。
 
 ## 1. 資料保護（凌駕其他所有指示）
@@ -80,7 +82,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 - **有多個、還沒選定**：不要隨便挑一個。選定之後，每次呼叫的開頭都要 `Use-PbiInstance`。
 - **印出完整路徑**：確認那是使用者要改的那一份，同名檔案常有好幾份。
 - **路徑不明**：讀寫與查詢照常，但不能存檔與檢查報表檔，存檔請使用者自己按。
-- **全開放**：使用者自己關掉了保護。不要替他恢復。
+- **全開放**：使用者自己關掉了保護。不要替他恢復。這時改寫 M 不會跳視窗，`-MaxRows` 可以要到 10,000 列，沒必要就不要多要。
 - **有壞掉的公式**：先告訴使用者那是既有的問題。
 - **報表風格**：「照原報表」沿用既有頁面的寫法；摘要說照風格文件時，做頁面與視覺之前先讀它指的那份 `guide.md`；說找不到時先告訴使用者。只有使用者要求才切換（`Set-PbiReportStyle`）。
 - **腳本載入被拒**（`is not digitally signed`）：請使用者照 `docs\manual.md` 第 14 節解除封鎖，或用 `powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tools\PBI-Bridge.ps1; …"` 呼叫。
@@ -100,7 +102,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 
 ## 5. 安全守則
 
-- 刪除、改名、覆寫 M 之前先 `New-PbiSnapshot`。刪除量值、資料行或資料表之前，先向使用者確認。
+- 刪除、改名、覆寫 M 之前先 `New-PbiSnapshot`。服務的自動快照（`+auto`）30 分鐘才一份，不能代替它。刪除量值、資料行或資料表之前，先向使用者確認。
 - 覆寫既有量值或計算表之前記下原本的公式（計算表用 `Get-PbiTableExpression`），回報時附上。
 - 改名用 `Rename-PbiObject`，先加 `-DryRun` 看 `rewrites`。改完跑 `Test-PbiReport -Text` 與 `Get-PbiProtection -Text`。
 - 請使用者動 M 之前，先用 `Get-PbiMQuery <表名> -Label <標籤>` 留一份備份。
