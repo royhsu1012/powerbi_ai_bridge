@@ -2832,7 +2832,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 if (line.startsWith('# ')) { title = line.slice(2).trim(); continue; }
                 if (/^#{2,} /.test(line)) { blocks.push({ h: line.replace(/^#+ /, '') }); continue; }
                 if (line.startsWith('|')) {
-                    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                    const cells = line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
                     if (!last?.head) blocks.push({ head: cells, rows: [] });
                     else if (!cells.every(c => /^:?-+:?$/.test(c))) last.rows.push({ cells, hay: normName(cells.join(' ')) });
                     continue;

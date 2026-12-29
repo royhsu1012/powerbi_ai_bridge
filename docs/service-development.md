@@ -29,7 +29,7 @@ PBI_AI_Bridge/
 ├── PowerBI_Visualizer.html        ← 網頁儀表板：總覽、資料保護、模型、資料表說明、客製五個分頁，加上左下角的「API 文件」（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
 │                                     由服務在 http://localhost:5500/ 提供並帶入金鑰（直接雙擊會自動轉址）
 ├── data_catalog/                  ← 資料表說明，使用者自己放的（也可以放在上一層）。公司內部的內容，不進 repo 與分享包。
-│                                     tables\<分區>\<表名>.md 一張表一個檔案，由 src/Core/Packs/DataCatalog.cs 讀
+│                                     格式與更新方式見 docs/data-catalog.md，由 src/Core/Packs/DataCatalog.cs 讀
 ├── tools/
 │   ├── guard/                     ← 守門程式。policy.txt 是唯一的規則來源：hook.ps1（代理動手之前）與 guard.sh（提交與 CI）都讀它。
 │   │                                 規則的意思、被擋下時怎麼辦見 docs\plan\workflow.md。改這個資料夾要使用者同意
