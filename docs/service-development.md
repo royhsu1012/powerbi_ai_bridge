@@ -47,7 +47,7 @@ PBI_AI_Bridge/
 ├── src/Core/                      ← 不依賴 Power BI 與網頁的部分（不准引用 TOM、ADOMD、ASP.NET，測試會檢查）
 │   ├── Guard/                     ← 資料保護的判定：DataGuard.cs（等級、代號）與 .Scan／.Derivations／.Policy／.Checks、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
 │   │                                （內建 DAX 函式清單，Power BI 出新函式要補）。改這裡的 PR 需要使用者的標籤
-│   ├── Approval/                  ← 暫停確認的計時（ConfirmPause.cs）。確認視窗本身在主機的 Approval/
+│   ├── Approval/                  ← 暫停確認的計時（ConfirmPause.cs）、關閉保護認的是哪一份（ModelIdentity.cs）。確認視窗本身在主機的 Approval/
 │   └── Operations/                ← 請求的型別、連接層的介面與執行結果，以及改名時改寫 DAX 引用（DaxRename.cs）
 ├── src/Connectors/Desktop/        ← 連接執行中的 Power BI Desktop：找實例、讀寫模型、執行查詢、模型健檢，以及 Power BI 本身的重新載入與截圖（DesktopBridge.cs、ReportPages.cs、SnapshotGuard.cs）。
 │                                    模型裡多了一種放 DAX 的地方時加進 ModelDax.cs，改名與健檢都靠它

@@ -116,6 +116,7 @@ $Whitelist = @(
     'src\Connectors\Desktop\SnapshotRestore.cs'
     'src\Core\Core.csproj'
     'src\Core\Approval\ConfirmPause.cs'
+    'src\Core\Approval\ModelIdentity.cs'
     'src\Core\Guard\DataGuard.Checks.cs'
     'src\Core\Guard\DataGuard.cs'
     'src\Core\Guard\DataGuard.Derivations.cs'
