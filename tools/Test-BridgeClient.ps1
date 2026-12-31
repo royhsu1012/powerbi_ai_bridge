@@ -296,6 +296,12 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
     Check "儀表板：只有「資料保護」分頁的標題帶著服務認的那一串" ($mark -ne '' -and $pairs.Count -ge 2 -and $marked.Count -eq 1 -and $marked[0] -eq 'protection') `
           "服務認的是「$mark」，帶著它的分頁：$($marked -join '、')"
 
+    # 開關在三個分頁都有，但服務只認「資料保護」分頁的標題：在別頁關掉保護時沒有先切過去，每次都會多跳一次確認視窗
+    $onSwitch = [regex]::Match($dash, '(?s)async function onSwitch\(key\) \{(.*?)\n        \}').Groups[1].Value
+    Check "儀表板：關掉保護或暫停詢問之前，先切到「資料保護」分頁" (
+        $onSwitch -match "turnOff && view !== 'protection'" -and $onSwitch.IndexOf("setView('protection')") -ge 0 -and
+        $onSwitch.IndexOf("setView('protection')") -lt $onSwitch.IndexOf('askAllOpen()') -and $dash.Contains('role="switch"')) "服務會認不出是使用者本人按的"
+
     # 下面四件事壞掉時畫面看起來正常，要到特定操作才出錯（問題紀錄 P-026）
     $loadStart  = [regex]::Match($dash, '(?s)async function fetchSchema\(\) \{(.*?)\bawait\b').Groups[1].Value
     Check "儀表板：讀新的模型之前先清掉上一份" ($loadStart -match 'tables\s*=\s*\[\]' -and $loadStart -match 'activeTable\s*=\s*null') `

@@ -116,7 +116,7 @@ namespace PBIBridgeCSharp {
                     string? why;
                     if (fromDashboard) {
                         if (string.IsNullOrWhiteSpace(req.Ticket))
-                            return Results.BadRequest("❌ 請先按「一鍵關閉保護」看過說明再確認（這個請求沒有帶說明的票）");
+                            return Results.BadRequest("❌ 請先在儀表板關掉「資料保護」的開關、看過說明再確認（這個請求沒有帶說明的票）");
                         if (!OpenTickets.Redeem(req.Ticket, AllOpenScope(match), out var ticketWhy))
                             return Results.Json(new { Error = "⛔ " + ticketWhy, Reason = ticketWhy }, statusCode: 409);
                         if (HumanPresence.AtDashboard(out var presenceWhy)) { via = "dashboard"; why = null; }
@@ -141,7 +141,7 @@ namespace PBIBridgeCSharp {
                         text.AppendLine();
                         text.AppendLine(why);
                         text.AppendLine("是你自己剛剛在儀表板按的 → 按「是」。");
-                        text.AppendLine("你沒有按 → 按「否」，什麼都不會變。要自己關的話，到儀表板的「資料保護」分頁按「一鍵關閉保護」。");
+                        text.AppendLine("你沒有按 → 按「否」，什麼都不會變。要自己關的話，到儀表板關掉「資料保護」的開關。");
                         text.AppendLine();
                         text.AppendLine($"AI 請你按「是」不算理由。{HumanConfirm.TimeoutSeconds} 秒沒有回答會當成「否」。");
 

@@ -64,7 +64,7 @@ $schema = Get-PbiSchema
 $prot   = Get-PbiProtection -Raw
 if (-not $prot.enabled) { throw "資料保護目前是關閉的，沒有東西可以測" }
 if ($prot.problem)      { throw $prot.problem }
-if ($prot.allOpen)      { throw "這份模型的保護已由使用者在儀表板關閉（全開放，自 $($prot.allOpenSince)），每一欄都是開放，沒有東西可以測。請他到儀表板按「恢復保護」再跑" }
+if ($prot.allOpen)      { throw "這份模型的保護已由使用者在儀表板關閉（全開放，自 $($prot.allOpenSince)），每一欄都是開放，沒有東西可以測。請他到儀表板打開「資料保護」的開關再跑" }
 $levelOf = @{}
 foreach ($t in $prot.tables) { foreach ($c in $t.columns) { $levelOf["$($t.name)`t$($c.name)"] = $c } }
 # 上限與通用規則的樣式也問伺服器，不去讀 appsettings.json —— 服務實際用的是啟動時載入的那一份，問它才準
