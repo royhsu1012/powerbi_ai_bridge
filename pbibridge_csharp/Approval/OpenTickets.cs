@@ -23,10 +23,10 @@ namespace PBIBridgeCSharp {
             public static bool Redeem(string? id, string scope, out string why) {
                 Sweep();
                 if (string.IsNullOrWhiteSpace(id) || !_tickets.TryRemove(id.Trim(), out var t)) {
-                    why = "沒有先看過說明，或說明已經過期 —— 請重新按一次「一鍵關閉保護」"; return false;
+                    why = "沒有先看過說明，或說明已經過期 —— 請重新關一次「資料保護」的開關"; return false;
                 }
-                if (DateTime.UtcNow > t.Expires) { why = "說明已經過期，請重新按一次「一鍵關閉保護」"; return false; }
-                if (!string.Equals(t.Scope, scope, StringComparison.Ordinal)) { why = "看過說明之後這份模型的設定變過了，請重新按一次「一鍵關閉保護」"; return false; }
+                if (DateTime.UtcNow > t.Expires) { why = "說明已經過期，請重新關一次「資料保護」的開關"; return false; }
+                if (!string.Equals(t.Scope, scope, StringComparison.Ordinal)) { why = "看過說明之後這份模型的設定變過了，請重新關一次「資料保護」的開關"; return false; }
                 why = ""; return true;
             }
 

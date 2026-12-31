@@ -942,7 +942,7 @@ function Get-PbiProtection {
 
         level   open（開放）/ pseudonym（換成代號）/ countOnly（只能計數）/ aggregateOnly（只能彙總）
         source  explicit＝使用者在儀表板設定的、pattern＝通用規則（appsettings.json 的樣式）、default＝預設開放、
-                allOpen＝使用者在儀表板按了「一鍵關閉保護」，整個模型全開放（這時每一欄都是 open，
+                allOpen＝使用者在儀表板關掉了「資料保護」的開關，整個模型全開放（這時每一欄都是 open，
                 另有 Underlying 欄寫出恢復後會回到的等級）。關閉與恢復都是使用者在儀表板按的，不要替他做
 
       預設只列出「受限」的欄位（通常只有少數幾個）；-All 列出全部。
@@ -964,7 +964,7 @@ function Get-PbiProtection {
     if ($Raw) { return $r }
     if (-not $r.enabled) { Write-Warning "資料保護目前是關閉的（appsettings.json 的 DataProtection:Enabled），下列等級不會被強制執行。" }
     if ($r.problem)      { Write-Warning $r.problem }
-    if ($r.allOpen)      { Write-Warning "這份模型的保護已由使用者在儀表板關閉（全開放，自 $($r.allOpenSince)）：每一欄都是開放，下面不會有受限的欄位；-All 的 Underlying 欄是恢復後會回到的等級。要恢復請他到儀表板按「恢復保護」。" }
+    if ($r.allOpen)      { Write-Warning "這份模型的保護已由使用者在儀表板關閉（全開放，自 $($r.allOpenSince)）：每一欄都是開放，下面不會有受限的欄位；-All 的 Underlying 欄是恢復後會回到的等級。要恢復請他到儀表板打開「資料保護」的開關。" }
     if ($Text) {
         # 一個等級一行。物件輸出是一個欄位一行，13 個受限的欄位就要 90 行
         $levelNames = [ordered]@{ pseudonym = '換成代號'; countOnly = '只能計數'; aggregateOnly = '只能彙總' }

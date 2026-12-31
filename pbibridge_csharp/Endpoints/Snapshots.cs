@@ -54,7 +54,7 @@ namespace PBIBridgeCSharp {
                 } catch (Exception ex) {
                     Console.WriteLine($"❌ 自動快照失敗，這次沒有寫入: {ex.Message}");
                     return Results.Problem(detail: $"寫入之前要先留一份快照，但沒有成功，所以這次沒有改動模型：{ex.Message}"
-                        + "（使用者可以在儀表板的「客製」分頁關掉自動快照）", statusCode: 500);
+                        + "（使用者可以在儀表板關掉自動快照）", statusCode: 500);
                 }
                 // 清舊的失敗沒有關係，下次再清
                 try {

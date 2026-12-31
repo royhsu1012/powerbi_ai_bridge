@@ -166,7 +166,7 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
 
 ## 整個模型全開放：使用者在儀表板一鍵關閉的
 
-使用者做全新的報表、或模型裡沒有敏感資料時，可以在儀表板按「一鍵關閉保護」：這份模型每一欄都變成「開放」，
+使用者做全新的報表、或模型裡沒有敏感資料時，可以在儀表板關掉「資料保護」的開關：這份模型每一欄都變成「開放」，
 `Get-PbiOverview` 印「資料保護：🔓 全開放」，`Get-PbiProtection` 會警告並且列不出受限欄位（`-All` 多一欄 `Underlying`
 是恢復後會回到的等級；`-Raw` 的 `allOpen` / `allOpenSince`）。
 

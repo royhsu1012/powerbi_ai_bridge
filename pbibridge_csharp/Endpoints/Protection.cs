@@ -130,7 +130,7 @@ namespace PBIBridgeCSharp {
                     if (match.AllOpen && !reset)
                         return Results.Json(new {
                             Error  = "⛔ 這個模型的保護目前是關閉的（全開放），逐欄設定暫停生效",
-                            Reason = "使用者在儀表板按過「一鍵關閉保護」。要逐欄設定，請先到儀表板的「資料保護」分頁按「恢復保護」。"
+                            Reason = "使用者在儀表板關掉了「資料保護」的開關。要逐欄設定，請先到儀表板把它打開。"
                         }, statusCode: 409);
 
                     var oldEntries = problem == null ? match.Entries() : new List<ProtectionStore.Entry>();

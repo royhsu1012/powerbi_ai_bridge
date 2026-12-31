@@ -201,6 +201,29 @@
         #toast.show { opacity: 1; transform: translate(-50%, 0); }
         #toast svg.i { color: var(--rail-accent); }
 
+        /* ── 開關卡（總覽、資料保護、客製共用）── */
+        .switches { container-type: inline-size; margin-bottom: 16px; padding: 4px 20px; }
+        .swrow { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+        .swrow + .swrow { border-top: 1px solid var(--line); }
+        .swrow h2 { font-size: 14px; font-weight: 600; }
+        .swrow p { font-size: 12.5px; color: var(--muted); }
+        .swrow .pill { justify-content: center; min-width: 62px; }
+        .swrow select { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12.5px; cursor: pointer; }
+        .swrow select option { background: var(--surface); color: var(--text); }
+        .switch { position: relative; flex: none; width: 46px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: var(--danger); cursor: pointer; transition: background .15s; }
+        .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+        .switch[aria-checked="true"] { background: var(--ok); }
+        .switch[aria-checked="true"]::after { transform: translateX(20px); }
+        @container (max-width: 480px) {
+            .swrow { flex-wrap: wrap; }
+            .swrow .grow { flex: 1 1 140px; }
+            .swrow select { order: 1; flex: 1 1 100%; }
+        }
+        .switches .how { margin: 0; padding: 10px 0 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
+        .switches .how ul { margin: 8px 0 0; padding-left: 18px; }
+        .top-state { height: 36px; padding: 0 14px; border: 0; border-radius: 9px; gap: 7px; font-size: 13px; cursor: pointer; }
+        .top-state svg.i { width: 16px; height: 16px; }
+
         /* ── 總覽 ── */
         .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 28px; margin-bottom: 16px; padding: 24px 28px; border-radius: 16px; background: linear-gradient(120deg, var(--rail) 0%, var(--rail-2) 100%); color: #EAF2EF; }
         .hero .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--rail-accent); }
@@ -234,8 +257,9 @@
         .mini { margin: 12px 0 0; padding: 0; font-size: 12.5px; list-style: none; }
         .mini li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); color: var(--muted); }
         .mini b { color: var(--text); font-variant-numeric: tabular-nums; }
-        .steps { margin-bottom: 16px; padding: 4px 20px 6px; }
-        .steps > h2 { padding: 14px 0 10px; font-size: 14px; }
+        .steps { margin-bottom: 16px; padding: 0 20px; }
+        .steps[open] { padding-bottom: 6px; }
+        .steps > summary { padding: 14px 0; font-size: 14px; font-weight: 600; cursor: pointer; }
         .step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
         .step .n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--sunken); color: var(--muted); font-size: 13px; font-weight: 600; }
         .step.done .n { background: var(--ok-soft); color: var(--ok); }
@@ -261,6 +285,8 @@
 
         /* ── 客製 ── */
         .ccard { margin-bottom: 14px; }
+        .group { margin: 26px 0 12px; }
+        .group h2 { font-size: 16px; font-weight: 600; }
         .ccard-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 20px 12px; }
         .cicon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); }
         .ccard-head h2 { font-size: 15px; font-weight: 600; }
@@ -505,7 +531,7 @@
             </div>
             <nav class="nav" aria-label="切換分頁">
                 <button class="vs" type="button" title="總覽" data-view="overview"><i data-icon="home"></i><span class="lbl">總覽</span></button>
-                <button class="vs" type="button" title="資料保護" data-view="protection"><i data-icon="shield"></i><span class="lbl">資料保護</span><span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>全開放</span></button>
+                <button class="vs" type="button" title="資料保護" data-view="protection"><i data-icon="shield"></i><span class="lbl">資料保護</span><span class="vs-dot" id="protDot" hidden></span><span class="vs-badge" id="protOff" title="這份模型的保護已關閉：每一欄都是開放" hidden>已關閉</span></button>
                 <button class="vs" type="button" title="模型" data-view="model"><i data-icon="table"></i><span class="lbl">模型</span></button>
                 <button class="vs" type="button" title="資料表說明" data-view="catalog"><i data-icon="list"></i><span class="lbl">資料表說明</span></button>
                 <button class="vs" type="button" title="客製" data-view="custom"><i data-icon="sliders"></i><span class="lbl">客製</span></button>
@@ -529,6 +555,7 @@
                     <input id="searchInput" type="search" placeholder="搜尋資料表、欄位或量值" autocomplete="off" aria-label="搜尋">
                     <kbd>/</kbd>
                 </label>
+                <button id="topState" class="pill top-state" type="button" title="到「資料保護」分頁" hidden></button>
                 <button id="refreshBtn" class="btn btn-ghost" type="button"><i data-icon="refresh"></i><span>重新掃描</span></button>
             </header>
             <div class="layout">
@@ -647,7 +674,7 @@
                         <div class="badges"><span class="tag get">GET</span><span class="tag">免 Key</span><span class="tag">給人用</span></div>
                         <h3>/</h3>
                         <h4>網頁儀表板</h4>
-                        <p>四個分頁：「總覽」看現況；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「客製」列出可以改的設定。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
+                        <p>五個分頁：「總覽」看現況與三個開關；「資料保護」讓使用者逐欄設定 AI 能讀什麼（見<a href="#p10">第拾部</a>）；「模型」瀏覽資料表、欄位、DAX 量值、M 腳本與關聯；「資料表說明」查公司資料表的意思；「客製」列出可以改的設定。頁面由服務提供，<span class="hl">伺服器會把金鑰帶進頁面</span>，使用者不需要輸入。</p>
                         <span class="note"><i data-icon="key"></i><span>金鑰由服務在第一次啟動時產生，存在這台電腦的 <code>%LOCALAPPDATA%\PBI_AI_Bridge\api-key.txt</code> —— 不在工具資料夾裡，也不會印在主控台。<code>tools\PBI-Bridge.ps1</code> 會自己讀；自己寫用戶端時從那個檔案取值，放進 <code>X-API-Key</code> 標頭。</span></span>
                         <span class="note warn"><i data-icon="shield"></i><span>所有請求只接受 Host 為 <code>localhost</code>／<code>127.0.0.1</code>（擋 DNS rebinding），CORS 也不允許 <code>null</code> 來源 —— 其他網站拿不到這個頁面裡的金鑰。</span></span>
                     </div>
@@ -788,7 +815,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <h3>/api/snapshot</h3>
                         <h4>模型快照</h4>
                         <p>把整個模型定義序列化成 TMSL JSON 存檔，附時間戳與自訂標籤。刪除、改名之前都該先跑一次。</p>
-                        <p>服務在改模型定義之前也會自動留一份（檔名結尾是 <code>+auto</code>）：每 30 分鐘最多一份，每個模型保留最近 10 份。留不成就不寫入。使用者可以在「客製」分頁關掉。</p>
+                        <p>服務在改模型定義之前也會自動留一份（檔名結尾是 <code>+auto</code>）：每 30 分鐘最多一份，每個模型保留最近 10 份。留不成就不寫入。使用者可以在儀表板關掉。</p>
                         <p><strong>每個模型有自己的資料夾</strong>：<code>snapshots/&lt;檔名&gt;_&lt;路徑雜湊&gt;/</code>。
                            路徑雜湊是必要的 —— 桌面的 <code>X.pbix</code> 和專案裡的 <code>X.pbip</code> 檔名相同但是<span class="hl">完全不同的模型</span>，混在一起會互相污染。</p>
                         <span class="code">{ "Label": "before-refactor" }</span>
@@ -1053,7 +1080,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                            另有 <code>enabled</code>、<code>configured</code>（存過至少一筆逐欄設定）、<code>savedAt</code>、<code>limits</code>（列數上限）、<code>summary</code>、
                            <code>pathKnown</code>（服務知不知道檔案路徑）、<code>canSave</code>（認不認得出這份模型、設定存不存得起來）、
                            <code>inheritedFrom</code>（設定是靠內容認回來的時候，當初儲存它的檔案）、<code>stale</code>（對不到現有欄位的設定）。</p>
-                        <p><code>allOpen</code> 為 <code>true</code> 時，使用者在儀表板按過「一鍵關閉保護」：每一欄的 <code>level</code> 都是 <code>open</code>、<code>source</code> 是 <code>allOpen</code>，
+                        <p><code>allOpen</code> 為 <code>true</code> 時，使用者在儀表板關掉了「資料保護」的開關：每一欄的 <code>level</code> 都是 <code>open</code>、<code>source</code> 是 <code>allOpen</code>，
                            另有 <code>underlying</code>／<code>underlyingSource</code>／<code>underlyingRule</code>（恢復之後會回到的等級）與 <code>underlyingSummary</code>、<code>allOpenSince</code>。
                            只影響欄位等級 —— 列數上限、<code>TOCSV</code>／<code>INFO.*</code> 的禁令、DMV 白名單照舊。</p>
                         <p>等級是<span class="hl">結構資訊</span>，AI 可以放心讀 —— 先知道哪些欄位受限，才寫得出一次就過的查詢。</p>
@@ -1077,7 +1104,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag post">POST</span><span class="tag">儀表板專用</span><span class="tag">從 API 關閉要使用者確認</span></div>
                         <h3>/api/protection/all-open/preview · /api/protection/all-open</h3>
                         <h4>整個模型一鍵關閉（全開放）／恢復</h4>
-                        <p>給儀表板上的「一鍵關閉保護」與「恢復保護」用。<code>preview</code> 回會影響什麼：<code>totalColumns</code>、目前受限的 <code>restricted</code>（拆成通用規則 <code>byPattern</code>、逐欄設定 <code>explicit</code>）、前幾筆 <code>samples</code>。
+                        <p>給儀表板上「資料保護」的開關用。<code>preview</code> 回會影響什麼：<code>totalColumns</code>、目前受限的 <code>restricted</code>（拆成通用規則 <code>byPattern</code>、逐欄設定 <code>explicit</code>）、前幾筆 <code>samples</code>。
                            接著送 <code>{ "AllOpen": true, "Ticket": "…" }</code> 關閉、<code>{ "AllOpen": false }</code> 恢復。關閉後每一欄都是開放，查詢明講 <code>MaxRows</code> 時最多回 10,000 列，改寫 Power Query 不再逐次確認（每次記一筆 <code>AUTO-CONFIRMED</code>）；逐欄設定留著不動，恢復時原樣回來。
                            稽核記錄各寫一筆（<code>PROTECTION-ALLOPEN</code>／<code>PROTECTION-RESTORE</code>：幾欄、由誰決定、來源）。</p>
                         <p><strong>關閉是放寬，所以仍然要使用者本人決定 —— 差別只在「怎麼決定」：</strong></p>
@@ -1291,6 +1318,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             $('mainContent').addEventListener('toggle', onProtToggle, true);   // toggle 不會往上冒泡，要在捕獲階段接
             $('mainContent').addEventListener('toggle', onCatalogToggle, true);
             document.querySelectorAll('.vs[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+            $('topState').addEventListener('click', () => setView('protection'));
             $('saveBtn').addEventListener('click', saveProtection);
             $('discardBtn').addEventListener('click', () => { pending.clear(); protNotice = null; handleSearch(); });
             $('reviewBtn').addEventListener('click', () => { protFilter = 'changed'; tableOpen.clear(); renderProtection(); });
@@ -1403,10 +1431,16 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         }
 
         async function setAutoSnapshot(on) {
-            const r = await postApi('/api/settings/auto-snapshot', { Enabled: on });
-            showToast(r.ok ? pick(r.data, 'message', 'Message') : r.reason, 3200);
-            side.settings = null;           // 重新讀一次，畫面顯示的是服務現在的值
-            if (view === 'custom') renderCustom();
+            setSaving(true);
+            try {
+                const r = await postApi('/api/settings/auto-snapshot', { Enabled: on });
+                showToast(r.ok ? pick(r.data, 'message', 'Message') : r.reason, 3200);
+                side.settings = null;       // 重新讀一次，畫面顯示的是服務現在的值
+                await lazy('settings', '/api/settings', () => {});
+            } finally {
+                setSaving(false);
+                switchDone('snap');
+            }
         }
 
         function setLoading(on) {
@@ -1637,9 +1671,11 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             if (other) { switchInstance(other.dataset.pick); return; }
             const styleBtn = e.target.closest('[data-style]');
             if (styleBtn) { if (styleBtn.getAttribute('aria-checked') !== 'true') setReportStyle(styleBtn.dataset.style); return; }
+            const sw = e.target.closest('[data-switch]');
+            if (sw) { onSwitch(sw.dataset.switch); return; }
             if (view === 'protection') { onProtClick(e); return; }
-            const autoSnap = e.target.closest('[data-autosnap]');
-            if (autoSnap) { autoSnap.disabled = true; setAutoSnapshot(autoSnap.dataset.autosnap === 'on'); return; }
+            const steps = e.target.closest('.steps > summary');
+            if (steps) { stepsOpen = !steps.parentElement.open; return; }
             const area = e.target.closest('[data-area]');
             if (area) { catArea = area.dataset.area; renderCatalog(); return; }
             const tab = e.target.closest('[data-tab]');
@@ -1713,7 +1749,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             // 暫停確認到期時重畫，畫面才不會一直寫著「已暫停」。正在儲存的話不用管，存完本來就會重畫
             clearTimeout(pauseTimer);
             if (p.pausedUntil > Date.now()) pauseTimer = setTimeout(() => {
-                if (prot && !saving && view === 'protection') renderProtection();
+                if (prot && !saving) switchDone();
             }, p.pausedUntil - Date.now() + 500);
         }
         // 確認視窗裡每一行的寫法（和伺服器的一模一樣，使用者才能逐行對照）
@@ -1840,6 +1876,103 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             }
             dot.hidden = !why;
             dot.title = why;
+
+            // 每一頁右上角都看得到現在有沒有保護
+            const top = $('topState');
+            top.hidden = !prot;
+            if (!prot) return;
+            const [tone, icon, text] = prot.problem ? ['bad', 'alert', '查詢全部擋下']
+                : !prot.enabled || prot.allOpen ? ['bad', 'unlock', '保護已關閉']
+                : prot.pausedUntil > Date.now() ? ['warn', 'unlock', `${hourMinute(prot.pausedUntil)} 前不詢問`]
+                : !prot.configured && !local.reviewed ? ['warn', 'shield', '還沒設定保護']
+                : ['ok', 'shield', '保護中'];
+            top.className = `pill top-state ${tone}`;
+            top.innerHTML = svg(icon) + esc(text);
+        }
+
+        // ── 開關：資料保護、改 Power Query 前先問、自動快照 ───────────────────
+        // 三個分頁共用同一張卡，現在是開還是關直接寫出來。
+        const hourMinute = ms => new Date(ms).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+        const autoSnapshot = () => (side.settings?.data && field(side.settings.data, 'autoSnapshot')) || null;      // 舊版服務沒有這一項
+        let pauseChoice = 15;
+
+        // on 是 null 表示現在不能切換，只顯示狀態
+        function switchRows() {
+            const rows = [];
+            if (prot && prot.enabled && prot.canSave && !prot.problem) {
+                const n = levelCounts();
+                rows.push({ key: 'protect', title: '資料保護', on: !prot.allOpen, text: prot.allOpen
+                    ? `AI 讀得到每一欄的內容（${prot.allOpenSince.slice(5, 16)} 關閉）。恢復後 ${fmt(restoredCount())} 欄受限`
+                    : `AI 只能照欄位的等級讀內容：受限 ${fmt(n.total - n.open)} 欄，開放 ${fmt(n.open)} 欄` });
+            } else {
+                const st = protState();
+                rows.push({ key: 'protect', title: '資料保護', on: null, tone: st.tone, label: st.label, text: st.text });
+            }
+            if (prot && prot.enabled && prot.pauseMinutes.length) {
+                const paused = prot.pausedUntil > Date.now();
+                rows.push(prot.allOpen
+                    ? { key: 'ask', title: '改 Power Query 前先問我', on: null, tone: 'bad', label: '不詢問', text: '保護關閉的時候直接執行' }
+                    : { key: 'ask', title: '改 Power Query 前先問我', on: !paused, offLabel: '暫停中',
+                        text: paused ? `${hourMinute(prot.pausedUntil)} 自動恢復。這段時間 AI 的變更直接執行` : '每次都跳出確認視窗',
+                        extra: paused ? '' : `<select data-pause-minutes aria-label="關掉之後暫停多久">${prot.pauseMinutes.map(m =>
+                            `<option value="${Number(m)}"${Number(m) === pauseChoice ? ' selected' : ''}>關掉 ${Number(m)} 分鐘</option>`).join('')}</select>` });
+            }
+            const auto = autoSnapshot();
+            if (auto) {
+                const on = !!field(auto, 'enabled');
+                rows.push({ key: 'snap', title: '修改前自動留快照', on, text: on
+                    ? `每 ${fmt(field(auto, 'minutes'))} 分鐘最多一份，保留最近 ${fmt(field(auto, 'keep'))} 份`
+                    : 'AI 改壞的時候，沒有自動快照可以還原' });
+            } else if (!side.settings || side.settings.loading) rows.push({ key: 'snap', title: '修改前自動留快照', on: null, tone: '', label: '讀取中…', text: '' });
+            return rows;
+        }
+
+        const SWITCH_HELP = {
+            protect: '<li><b>資料保護</b>：關掉之後 AI 讀得到這份報表的所有內容，改 Power Query 也不會問你。只適合沒有敏感資料的報表。各欄的等級會保留，打開就恢復。</li>',
+            ask: '<li><b>改 Power Query 前先問我</b>：請 AI 連續修改時可以關掉一段時間，時間到自動恢復。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候關。放寬等級、放行查詢與截圖照樣會問你。</li>',
+            snap: '<li><b>修改前自動留快照</b>：對所有報表生效。你或 AI 自己命名的快照不會被自動清掉。</li>',
+        };
+        function switchCard(only) {
+            const rows = switchRows().filter(r => !only || r.key === only);
+            if (!rows.length) return '';
+            return `<section class="card switches" aria-label="開關">${rows.map(r => `
+                <div class="swrow">
+                    <div class="grow"><h2 id="sw-${r.key}">${r.title}</h2><p>${esc(r.text)}</p></div>
+                    ${r.extra || ''}
+                    ${r.on === null ? pillHtml(r.tone, r.label) : pillHtml(r.on ? 'ok' : 'bad', r.on ? '開啟' : r.offLabel || '已關閉')
+                        + `<button class="switch" type="button" role="switch" aria-checked="${r.on}" aria-labelledby="sw-${r.key}" data-switch="${r.key}"></button>`}
+                </div>`).join('')}
+                <details class="how"><summary>關掉會怎樣？</summary><ul>${rows.map(r => SWITCH_HELP[r.key]).join('')}</ul></details>
+            </section>`;
+        }
+
+        async function onSwitch(key) {
+            if (saving) return;
+            if (key === 'snap') { const auto = autoSnapshot(); if (auto) setAutoSnapshot(!field(auto, 'enabled')); return; }
+            if (!prot) return;
+            const choice = document.querySelector('[data-pause-minutes]');
+            if (choice) pauseChoice = Number(choice.value);
+            const turnOff = key === 'protect' ? !prot.allOpen : prot.pausedUntil <= Date.now();
+            // 關閉保護與暫停詢問一律在「資料保護」分頁完成：服務靠那一頁的視窗標題，認出是你本人在這裡按的。
+            // 換標題到 Windows 看得到要一點時間，太快送出會多跳一次確認視窗
+            if (turnOff && view !== 'protection') {
+                setView('protection');
+                await new Promise(done => setTimeout(done, 400));
+                if (view !== 'protection' || saving || !prot) return;
+            }
+            if (key === 'ask') setConfirmPause(turnOff ? pauseChoice : 0);
+            else if (turnOff) askAllOpen(); else restoreProtection();
+        }
+
+        // 切換之後：重畫目前的分頁，焦點放回剛才那個開關。「資料保護」以外的分頁沒有訊息列，沒成功的原因用提示顯示
+        function switchDone(key) {
+            updateProtDot();
+            if (view === 'protection') { if (prot) renderProtection(); }
+            else {
+                if (protNotice) { showToast(protNotice.text, 5000); protNotice = null; }
+                if (view === 'overview' || view === 'custom') showView();
+            }
+            if (key) setTimeout(() => document.querySelector(`[data-switch="${key}"]`)?.focus({ preventScroll: true }));
         }
 
         // 設定檔讀不出來時要先重設，報表還沒存檔時沒有地方記 —— 這兩種狀況都不能改。
@@ -1951,14 +2084,8 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
 
             const notices = [];
             if (protNotice) notices.push(banner(protNotice.tone, protNotice.tone === 'warn' ? 'alert' : 'check', esc(protNotice.text)));
-            // 保護被整個關掉了：放最前面，而且是紅的 —— 這是這一頁現在最重要的事實
-            if (canToggleAll() && prot.allOpen) {
-                const u = prot.underlyingSummary || { pseudonym: 0, countOnly: 0, aggregateOnly: 0 };
-                notices.push(banner('warn', 'unlock',
-                    `<b>這份模型的保護已關閉（全開放，自 ${esc(prot.allOpenSince.slice(0, 16))}）。</b>AI 讀得到每一欄的內容，改寫 Power Query 也不會問你。下面的逐欄等級暫停生效（灰字是恢復後會回到的等級），要改之前先恢復。`
-                    + `<br>按「恢復保護」立刻回到原本的設定：<b>${restoredCount()}</b> 欄受限（換成代號 ${u.pseudonym}、只能計數 ${u.countOnly}、只能彙總 ${u.aggregateOnly}）。恢復是收緊，不用再確認。`,
-                    '<button class="btn btn-primary btn-sm" type="button" data-restore>恢復保護</button>'));
-            }
+            if (canToggleAll() && prot.allOpen) notices.push(banner('warn', 'unlock',
+                '保護關閉的時候，下面的等級不生效，也不能改。灰字是恢復後會回到的等級。'));
             if (prot.problem) notices.push(banner('warn', 'alert',
                 '這份模型的保護設定檔讀不出來。為了安全，AI 的查詢現在全部被擋下。按「重設」清掉重來（會跳出確認視窗）。',
                 '<button class="btn btn-ghost btn-sm" type="button" data-reset>重設</button>'));
@@ -1972,32 +2099,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 `有 ${prot.stale.length} 筆設定對不到現在的欄位（可能改名或刪除了）。受限的設定仍會套用到同名的欄位。`,
                 '<button class="btn btn-ghost btn-sm" type="button" data-clear-stale>清除這些設定</button>'));
             if (canEdit() && prot.enabled && !prot.configured && !local.reviewed) notices.push(banner('', 'shield',
-                '<b>這份模型還沒設定過。</b>現在只有通用規則在擋，而通用規則只認得英文欄名（customer、amount…）—— 中文欄位幾乎都是開放的。看一遍下面的欄位，把不該讓 AI 看內容的設成受限。',
+                '<b>這份模型還沒設定過。</b>通用規則只認得英文欄名，中文欄位幾乎都是開放的。看一遍下面的欄位，把不該讓 AI 看內容的設成受限。',
                 '<button class="btn btn-ghost btn-sm" type="button" data-reviewed title="這份模型不需要調整：不再顯示這則提醒">看過了，不用改</button>'));
             if (canEdit()) notices.push(banner('', 'shield',
                 `有 <b id="sugCount">${n.suggested}</b> 個開放中的欄位，名稱看起來像人或公司、備註、金額。建議只會收緊，不會放寬；套用後還要按「儲存」才生效。`,
                 '<button class="btn btn-ghost btn-sm" type="button" data-filter="suggested">先看一下</button>'
                 + '<button class="btn btn-primary btn-sm" type="button" data-apply-suggestions>套用全部建議</button>',
                 ` id="sugNotice"${n.suggested ? '' : ' hidden'}`));
-            // 暫停確認：只管改寫 Power Query 的那種視窗
-            if (prot.enabled && !prot.allOpen && prot.pauseMinutes.length) {
-                if (prot.pausedUntil > Date.now()) notices.push(banner('warn', 'unlock',
-                    `<b>改寫 Power Query 的確認已暫停，${esc(new Date(prot.pausedUntil).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }))} 自動恢復。</b>這段時間 AI 的變更會直接執行，每一次都記在稽核記錄。`,
-                    '<button class="btn btn-primary btn-sm" type="button" data-pause="0">立刻恢復確認</button>'));
-                else notices.push(banner('', 'unlock',
-                    '<b>要請 AI 連續改 Power Query？</b>可以暫停確認一段時間，變更直接執行，不再每次跳視窗，時間到自動恢復。'
-                    + '放寬等級、放行查詢與截圖照樣會問你。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候用。'
-                    // 三個按鈕放在文字下面一行：放旁邊會把文字擠成一條
-                    + '<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">'
-                    + prot.pauseMinutes.map(m => `<button class="btn btn-ghost btn-sm" type="button" data-pause="${Number(m)}">暫停 ${Number(m)} 分鐘</button>`).join('') + '</span>'));
-            }
-            // 整個模型一次關掉：放在提醒的最後面。按鈕是紅框 —— 它讓 AI 看到更多，不該長得像「儲存」
-            if (canToggleAll() && !prot.allOpen) notices.push(banner('', 'unlock',
-                '<b>整個模型都不需要保護？</b>做一份全新的報表、或這份模型沒有敏感資料時，可以一次把每一欄都設成「開放」。'
-                + '按下去會先列出會影響幾欄、哪些是通用規則抓到的，你確認後立刻生效 —— 這是你自己在這裡按的，不會再跳 Windows 確認視窗。'
-                + '逐欄設定會保留，隨時可以一鍵恢復。',
-                '<button class="btn btn-danger btn-sm" type="button" data-all-open>一鍵關閉保護</button>'));
-
             const visibleOf = new Map(prot.tables.map(t => [t.name, t.columns.filter(c => rowVisible(t, c, q)).length]));
             let shown = 0;
             visibleOf.forEach(v => { shown += v; });
@@ -2037,12 +2145,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                     <div class="page-head">
                         <div>
                             <h1>資料保護</h1>
-                            <p>AI 在雲端，它讀到的內容都會離開這台電腦。欄位名稱 AI 一定看得到；這裡決定的是每個欄位「裡面的內容」它能看到多少。</p>
+                            <p>AI 讀到的內容會離開這台電腦。欄位名稱它一定看得到，這裡決定的是欄位「裡面的內容」。</p>
                         </div>
-                        <div class="sync"><span class="dot${prot.allOpen ? ' off' : ''}"></span>${esc(prot.file)}${prot.pathKnown ? '' : '（路徑不明）'} · ${
-                            prot.allOpen ? `<span class="off">保護已關閉（全開放）</span>自 ${esc(prot.allOpenSince.slice(0, 16))}`
-                                         : prot.savedAt ? '上次儲存 ' + esc(prot.savedAt.slice(0, 16)) : '尚未設定'}</div>
+                        <div class="sync">${esc(prot.file)}${prot.pathKnown ? '' : '（還沒存檔，或是從 Power BI 裡面開的）'} · ${
+                            prot.savedAt ? '上次儲存 ' + esc(prot.savedAt.slice(0, 16)) : '尚未設定'}</div>
                     </div>
+                    ${switchCard()}
                     ${notices.join('')}
                     <details class="guide"${(guideOpen ?? !prot.configured) ? ' open' : ''}>
                         <summary>四種等級是什麼？怎麼設定？</summary>
@@ -2070,7 +2178,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                             <li>按「儲存」。收緊馬上生效；放寬會跳出 Windows 確認視窗，你按「是」才算數。</li>
                         </ol>
                         <p class="fine">為什麼放寬要多按一次：AI 和這個頁面用的是同一把鑰匙，少了你親手按的那一下，AI 可以自己把保護關掉。確認視窗是服務自己跳出來的，只有坐在電腦前的人按得到 —— 所以你沒有按儲存卻跳出視窗時，請按「否」。<br>
-                        整個模型都不需要保護（全新的報表、沒有敏感資料）？用這一頁的「一鍵關閉保護」：在這個頁面按、看過說明再確認，就不用再跳視窗；同樣的請求從 API 送來（AI、腳本）照樣會跳視窗。<br>
+                        整個模型都不需要保護（全新的報表、沒有敏感資料）？把上面「資料保護」的開關關掉：在這個頁面按、看過說明再確認，就不用再跳視窗；同樣的請求從 API 送來（AI、腳本）照樣會跳視窗。<br>
                         做不到的事：「只能計數」擋的是列出與分組，AI 仍然可以問「有沒有叫某某的客戶」這種答案是數字的問題。</p>
                     </details>
                     <div class="prot-toolbar">${chipsHtml(n)}</div>
@@ -2081,6 +2189,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             main.scrollTop = keepScroll;
             autoOpened = new WeakSet(main.querySelectorAll('details[open]'));
             updateSaveBar();
+            lazy('settings', '/api/settings', () => { if (view === 'protection' && prot && !saving) renderProtection(); });
         }
 
         function pendingSplit() {
@@ -2289,10 +2398,6 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 runWholeChange({ Changes: prot.stale.map(s => ({ Table: s.table, Column: s.column, Level: 'default' })) });
                 return;
             }
-            const pause = e.target.closest('[data-pause]');
-            if (pause) { setConfirmPause(Number(pause.dataset.pause)); return; }
-            if (e.target.closest('[data-all-open]')) { askAllOpen(); return; }
-            if (e.target.closest('[data-restore]')) { restoreProtection(); return; }
             if (e.target.closest('[data-reset]')) runWholeChange({ Reset: true });
         }
 
@@ -2511,7 +2616,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <li>AI 讀得到這份模型每一欄的內容${openRows ? `，一次最多可以要 ${fmt(openRows)} 列` : ''}。</li>
                         <li>AI 改寫 Power Query 不再每次問你，直接執行。</li>
                     </ul>
-                    <p>逐欄設定會保留，按「恢復保護」就回來。已經改過的 Power Query 不會跟著復原。</p>
+                    <p>逐欄設定會保留，打開開關就回來。已經改過的 Power Query 不會跟著復原。</p>
                     <p class="fine">這是你自己在這裡按的，所以不會再跳 Windows 確認視窗。同樣的請求從 API 送來（AI、腳本），服務照樣會跳視窗要你按「是」。</p>`;
                 const ok = await showConfirm({ title: '要關閉這份模型的保護嗎？', html, okLabel: '關閉保護', danger: true });
                 if (!ok) return;
@@ -2529,7 +2634,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             } finally {
                 hideWaiting();
                 setSaving(false);
-                if (prot && view === 'protection') renderProtection();
+                switchDone('protect');
             }
         }
 
@@ -2545,7 +2650,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 showToast(pick(r.data, 'message', 'Message') || '已恢復保護', 3200);
             } finally {
                 setSaving(false);
-                if (prot && view === 'protection') renderProtection();
+                switchDone('protect');
             }
         }
 
@@ -2569,7 +2674,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             } finally {
                 hideWaiting();
                 setSaving(false);
-                if (prot && view === 'protection') renderProtection();
+                switchDone('ask');
             }
         }
 
@@ -2722,9 +2827,10 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const latest = list.map(x => String(field(x, 'created') || '')).sort().pop();
             return scard('camera', '快照', pillHtml(list.length ? 'ok' : '', `${fmt(list.length)} 份`),
                 `<div class="sub">${list.length ? `最近一份：<b>${esc(formatTime(latest))}</b>` : '這份模型還沒有快照。'}</div>
-                 <div class="sub">AI 改模型之前會先留一份，出錯時可以還原。開關在「客製」分頁。</div>`);
+                 <div class="sub">AI 改模型出錯時可以還原。</div>`);
         }
 
+        let stepsOpen = null;            // 「開始使用」：使用者手動開關過就照他的，否則設定完就收起來
         function renderOverview() {
             const inst = currentInstance();
             const cols = tables.reduce((a, t) => a + columnsOf(t).length, 0);
@@ -2745,12 +2851,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 </section>` : '';
             $('mainContent').innerHTML = `
                 <div class="page">
+                    ${switchCard()}
                     <section class="hero">
                         <div>
                             <div class="eyebrow">目前連上的檔案</div>
                             <h2>${esc(inst?.fileName || '（未命名）')}${inst ? `<span class="tag">${esc(kindOf(inst))}</span>` : ''}</h2>
                             <div class="path">${inst?.filePath ? esc(inst.filePath)
-                                : '服務不知道這個檔案的路徑：讀寫與查詢照常，存檔要你自己按 Ctrl+S。雙擊檔案來開 Power BI，服務才拿得到路徑。'}</div>
+                                : '還沒存檔，或是從 Power BI 裡面開的：存檔要你自己按 Ctrl+S。'}</div>
                         </div>
                         <div class="hero-stats">
                             <div class="stat"><b>${fmt(tables.length)}</b><span>資料表</span></div>
@@ -2759,20 +2866,21 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         </div>
                     </section>
                     <div class="cards3">${protCard()}${healthCard()}${snapCard()}</div>
-                    <section class="card steps">
-                        <h2>開始使用</h2>
+                    <details class="card steps"${(stepsOpen ?? !protDone) ? ' open' : ''}>
+                        <summary>開始使用</summary>
                         ${step(1, true, '開啟 Power BI 檔案', `<p>已經連上${inst?.fileName ? ` ${esc(inst.fileName)}` : ''}。之後換檔案不用重開服務，按右上角的「重新掃描」。</p>`)}
                         ${step(2, protDone, '設定 AI 能讀哪些欄位', '<p>欄位名稱 AI 一定看得到，這裡決定的是內容。第一次大約一分鐘。</p>',
                             `<button class="btn btn-ghost btn-sm" type="button" data-go="protection">${protDone ? '再看一次' : '去設定'}</button>`)}
                         ${step(3, false, '在工具資料夾開啟你的 AI 代理，貼上第一句話',
                             `<p>Claude Code、Codex、GitHub Copilot CLI 都可以，它們會自己讀工作規範。</p>
                              <div class="prompt"><span>${esc(FIRST_PROMPT)}</span><button class="btn btn-ghost btn-sm" type="button" data-copy="${esc(FIRST_PROMPT)}" data-copy-label="第一句話">${svg('copy')}複製</button></div>`)}
-                    </section>
+                    </details>
                     ${others}
                 </div>`;
             const again = () => { if (view === 'overview' && !modelProblem && tables.length) renderOverview(); else if (view === 'custom') renderCustom(); };
             lazy('health', '/api/validate', again);
             lazy('snaps', '/api/snapshots', again);
+            lazy('settings', '/api/settings', again);
         }
 
         // ── 模型：關聯 ──────────────────────────────────────────────────
@@ -2807,10 +2915,9 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         }
 
         // ── 客製 ────────────────────────────────────────────────────────
-        // 每一項可以改的東西：現在是什麼、存在哪裡、怎麼改。這一頁能直接改的只有報表風格。
+        // 每一項可以改的東西：現在是什麼、怎麼改。分成兩區：在這一頁直接改的，和要改檔案的。
         // 設定檔由使用者自己改 —— 服務沒有寫設定檔的端點，所以 AI 也改不了。
-        const TAG_HERE = ['here', '在這一頁點'], TAG_NOW = ['here', '立刻生效'], TAG_FILE = ['', '改設定檔'], TAG_RESTART = ['restart', '要重新啟動'],
-              TAG_ELSEWHERE = ['', '到資料保護分頁改'], TAG_SAVED = ['', '儲存後生效'];
+        const TAG_RESTART = ['restart', '改完要重新啟動'];
         function ccard({ icon, title, sub, tags, body }) {
             return `<section class="card ccard">
                         <div class="ccard-head">
@@ -2983,11 +3090,10 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const n = levelCounts();
 
             const cardLevels = ccard({
-                icon: 'shield', title: '每個欄位 AI 能不能讀', sub: '這一份模型。逐欄設定優先於通用規則。', tags: [TAG_ELSEWHERE, TAG_SAVED],
+                icon: 'shield', title: '每個欄位 AI 能不能讀', sub: '這一份模型。逐欄設定優先於通用規則。', tags: [],
                 body: prot ? `
                     <dl class="kv">
                         <dt>目前</dt><dd>開放 ${fmt(n.open)}　換成代號 ${fmt(n.pseudonym)}　只能計數 ${fmt(n.countOnly)}　只能彙總 ${fmt(n.aggregateOnly)}</dd>
-                        <dt>存在</dt><dd>這台電腦的使用者資料夾，跟著模型走。檔案搬家或改名之後仍然認得。</dd>
                     </dl>
                     <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-go="protection">到資料保護${svg('arrow')}</button></div>`
                     : `<p class="fine">${protError ? '讀不到這份模型的保護設定：' + esc(protError) : tables.length ? '讀取中…' : '先開啟一份 Power BI 檔案。'}</p>`,
@@ -3000,7 +3106,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const restricting = cfg ? [...(field(cfg, 'denyColumns') || []), ...(field(cfg, 'aggregateOnlyColumns') || [])] : [];
             const onlyAscii = restricting.length > 0 && !restricting.some(p => /[^\x00-\x7f]/.test(p));
             const cardRules = ccard({
-                icon: 'lock', title: '通用規則：依欄名自動套用等級', sub: '這台電腦上的所有模型。沒有逐欄設定的欄位，照這裡的樣式決定等級。', tags: [TAG_FILE, TAG_RESTART],
+                icon: 'lock', title: '通用規則：依欄名自動套用等級', sub: '這台電腦上的所有模型。沒有逐欄設定的欄位，照這裡的樣式決定等級。', tags: [TAG_RESTART],
                 body: (cfg ? `
                     ${onlyAscii ? `<div class="notice warn">${svg('alert')}<span class="grow">目前的樣式只有英文。欄名是中文的模型，這些規則幾乎不會中。請加上中文樣式，例如 <code>*客戶*</code>、<code>*金額*</code>。</span></div>` : ''}
                     <dl class="kv">
@@ -3018,7 +3124,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const lim = prot?.limits && Object.keys(prot.limits).length ? prot.limits : (cfg || {});
             const limitBox = (k, label) => `<div class="limit"><b>${esc(field(lim, k) ?? '—')}</b><span>${label}</span><code>${k[0].toUpperCase() + k.slice(1)}</code></div>`;
             const cardLimits = ccard({
-                icon: 'gauge', title: '一次查詢最多回傳幾列', sub: '所有模型。由服務執行。調高會讓 AI 一次看到更多資料，也多花 token。', tags: [TAG_FILE, TAG_RESTART],
+                icon: 'gauge', title: '一次查詢最多回傳幾列', sub: '所有模型。由服務執行。調高會讓 AI 一次看到更多資料，也多花 token。', tags: [TAG_RESTART],
                 body: `
                     <div class="limits">${limitBox('maxDetailRows', '逐列明細')}${limitBox('maxAggregateRows', '彙總過的查詢')}${limitBox('maxRowsWithMoney', '金額分組的組數')}</div>
                     <details class="how"><summary>怎麼改</summary>${howFile(file)}<p>改 <code>DataProtection</code> 裡同名的三個數字。</p></details>`,
@@ -3035,7 +3141,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const styleBtn = (mode, label, title) => `<button type="button" role="radio" aria-checked="${reportStyle === mode}" data-style="${esc(mode)}"`
                 + `${title ? ` title="${esc(title)}"` : ''} class="${reportStyle === mode ? 'active' : ''}"${reportStyle == null ? ' disabled' : ''}>${esc(label)}</button>`;
             const cardStyle = ccard({
-                icon: 'palette', title: 'AI 做報表時照哪一份風格文件', sub: '這一份報表。切換不會改動報表，只影響 AI 之後怎麼做頁面與視覺。', tags: [TAG_HERE, TAG_NOW],
+                icon: 'palette', title: 'AI 做報表時照哪一份風格文件', sub: '這一份報表。切換不會改動報表，只影響 AI 之後怎麼做頁面與視覺。', tags: [],
                 body: `
                     <div class="pick" role="radiogroup" aria-label="報表風格">${styleBtn('default', '照原報表')}${
                         styles.map(s => styleBtn(field(s, 'id'), field(s, 'name') || field(s, 'id'), field(s, 'description'))).join('')}${
@@ -3048,13 +3154,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                             : styles.length ? `<ul class="styles">${styles.map(s => `<li><b>${esc(field(s, 'name') || field(s, 'id'))}</b><code>${esc(field(s, 'id'))}</code>`
                                 + `<span>${esc(field(s, 'description') || '')}</span><span class="fine">${esc(leaf(field(s, 'folder')))}　guide.md ${fmt(field(s, 'guideCharacters'))} 字元</span></li>`).join('')}</ul>`
                             : '<span class="fine">還沒有。照下面的步驟做一份。</span>'}</dd>
-                        <dt>放在</dt><dd>${pathHtml(packsFolder, '路徑')}</dd>
                     </dl>
                     ${styleProblems.length ? `<div class="notice warn">${svg('alert')}<span class="grow">有 ${fmt(styleProblems.length)} 個資料夾不能用：`
                         + `<ul>${styleProblems.map(p => `<li><code>${esc(leaf(field(p, 'folder')))}</code>　${esc(field(p, 'reason') || '')}</li>`).join('')}</ul></span></div>` : ''}
                     <details class="how"><summary>怎麼做自己的</summary>
                         <ol>
-                            <li>到上面那個資料夾，複製 <code>style.neutral</code> 整個資料夾，改名成 <code>style.你取的名字</code>。</li>
+                            <li>打開 ${pathHtml(packsFolder, '路徑')}，複製 <code>style.neutral</code> 整個資料夾，改名成 <code>style.你取的名字</code>。</li>
                             <li>用記事本打開裡面的 <code>pack.yaml</code>，改 <code>id</code> 和 <code>name</code>。<code>id</code> 只能有小寫英數字、點、底線與連字號，不能和別份重複。</li>
                             <li>把 <code>guide.md</code> 改成你的規格：頁面怎麼排、用什麼顏色、選哪種圖。這一份是寫給 AI 看的，要寫得具體。</li>
                             <li>有 Power BI 主題檔的話，換掉 <code>theme.json</code>。主題檔要你自己在 Power BI 匯入一次。</li>
@@ -3067,14 +3172,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
 
             const agents = (st?.data && field(st.data, 'agentsFile')) || {};
             const cardAgents = ccard({
-                icon: 'chat', title: '給 AI 的工作規範', sub: '所有 AI 代理共用，每次對話都會整份載入。', tags: [['', '改檔案'], ['here', '下一次對話生效']],
+                icon: 'chat', title: '給 AI 的工作規範', sub: '所有 AI 代理共用，每次對話都會整份載入。', tags: [['here', '下一次對話生效']],
                 body: `
-                    <dl class="kv">
-                        <dt>檔案</dt><dd>${pathHtml(field(agents, 'path') || 'AGENTS.md', '路徑')}</dd>
-                        ${field(agents, 'characters') != null ? `<dt>長度</dt><dd>${fmt(field(agents, 'characters'))} 個字元。愈短愈好，每次對話都要花這些 token。</dd>` : ''}
-                    </dl>
+                    ${field(agents, 'characters') != null ? `<p>現在 ${fmt(field(agents, 'characters'))} 個字元。愈短愈好，每次對話都要花這些 token。</p>` : ''}
                     <details class="how"><summary>怎麼改</summary>
                         <ol>
+                            <li>用記事本打開 ${pathHtml(field(agents, 'path') || 'AGENTS.md', '路徑')}。</li>
                             <li>想加自己的規則（例如量值的命名方式、固定的顯示資料夾），加在檔案最後面。</li>
                             <li>升級工具時這個檔案會被新版蓋掉，自己加的內容請另外留一份。</li>
                             <li>不要刪掉原本的安全規則，那些是服務沒辦法替你擋的部分。</li>
@@ -3084,16 +3187,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             });
 
             const snapPath = (st?.data && field(st.data, 'snapshotPath')) || (side.snaps?.data && field(side.snaps.data, 'snapshotPath')) || '';
-            const auto = st?.data && field(st.data, 'autoSnapshot');      // 舊版服務沒有這一項
-            const autoOn = !!(auto && field(auto, 'enabled'));
             const cardSnap = ccard({
-                icon: 'camera', title: '快照', sub: '所有模型。每個模型各有一個子資料夾。', tags: [TAG_HERE, TAG_NOW],
+                icon: 'camera', title: '快照存在哪裡', sub: '所有模型。每個模型各有一個子資料夾。', tags: [TAG_RESTART],
                 body: `
-                    ${auto ? `<p>AI 改模型之前自動留一份：<b>${autoOn ? '開啟' : '關閉'}</b>
-                        <button class="btn btn-ghost btn-sm" type="button" data-autosnap="${autoOn ? 'off' : 'on'}">${autoOn ? '關閉' : '開啟'}</button></p>
-                    <p class="fine">每 ${fmt(field(auto, 'minutes'))} 分鐘最多一份，每個模型保留最近 ${fmt(field(auto, 'keep'))} 份，更舊的自動清掉。你或 AI 自己命名的快照不會被清掉。</p>` : ''}
-                    <dl class="kv"><dt>存在</dt><dd>${snapPath ? pathHtml(snapPath, '路徑') : `<span class="fine">${waiting}</span>`}</dd></dl>
-                    <details class="how"><summary>怎麼換位置</summary>${howFile(file)}<p>改 <code>PowerBI</code> 裡的 <code>SnapshotPath</code>，改完重新啟動服務。留空就是工具資料夾的 <code>snapshots</code>。</p></details>`,
+                    <details class="how"><summary>位置與怎麼換</summary>
+                        <p>現在：${snapPath ? pathHtml(snapPath, '路徑') : `<span class="fine">${waiting}</span>`}</p>
+                        ${howFile(file)}<p>改 <code>PowerBI</code> 裡的 <code>SnapshotPath</code>。留空就是工具資料夾的 <code>snapshots</code>。</p></details>`,
             });
 
             $('mainContent').innerHTML = `
@@ -3101,11 +3200,14 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                     <div class="page-head">
                         <div>
                             <h1>客製</h1>
-                            <p>可以改的東西都在這裡：現在是什麼、存在哪裡、怎麼改。在這一頁點的立刻生效；改設定檔的要重新啟動服務。完整的說明在 <code>docs\\manual.md</code> 第 9 節。</p>
+                            <p>完整的說明在 <code>docs\\manual.md</code> 第 9 節。</p>
                         </div>
                     </div>
                     ${st?.missing ? `<div class="notice warn">${svg('alert')}<span class="grow">執行中的服務是舊版，讀不到目前的設定值。關掉黑窗，重新雙擊「PBI AI Bridge.bat」。</span></div>` : ''}
-                    ${cardLevels}${cardRules}${cardLimits}${cardStyle}${cardAgents}${cardSnap}
+                    <div class="group"><h2>在這裡直接改</h2><p class="fine">按下去立刻生效。</p></div>
+                    ${switchCard('snap')}${cardStyle}${cardLevels}
+                    <div class="group"><h2>要改檔案</h2><p class="fine">展開「怎麼改」照著做。</p></div>
+                    ${cardRules}${cardLimits}${cardAgents}${cardSnap}
                     <section class="card ccard later"><div class="ccard-body">
                         <h2>還不能改的</h2>
                         <ul><li>依風格文件自動檢查報表有沒有照做。</li><li>檢查模型與報表的規則。</li><li>把逐欄設定套用到另一份模型。</li></ul>
