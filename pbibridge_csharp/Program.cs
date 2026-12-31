@@ -210,11 +210,13 @@ namespace PBIBridgeCSharp {
             MapRead(app);
             MapProtection(app);
             MapAllOpen(app);
+            MapConfirmPause(app);
             MapQuery(app);
             MapReportStyle(app, packsRoot);
             MapSaveAndRefresh(app);
             MapSnapshots(app, snapshotPath);
             MapSettings(app, projectRoot, snapshotPath, packsRoot);
+            MapCatalog(app, projectRoot);
             MapWrites(app);
             MapBatch(app);
             MapDesktop(app);

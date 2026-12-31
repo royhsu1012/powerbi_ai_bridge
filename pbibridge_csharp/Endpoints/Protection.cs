@@ -79,6 +79,9 @@ namespace PBIBridgeCSharp {
                     ModelId    = match.Key,                        // 儀表板用它記「這份模型我看過了」之類只屬於這個瀏覽器的狀態
                     MaxLoosenPerConfirm,
                     ConfirmTimeoutSeconds = HumanConfirm.TimeoutSeconds,
+                    // 使用者按過「暫停確認」：到這個時間（UTC）之前，改寫 Power Query 不跳確認視窗
+                    ConfirmPausedUntil  = ConfirmPause.Until(PauseKey(inst), DateTime.UtcNow),
+                    ConfirmPauseMinutes = ConfirmPause.Minutes,
                     Problem    = problem,
                     Summary = new {
                         Open = counts[DataGuard.Level.Open], Pseudonym = counts[DataGuard.Level.Pseudonym],

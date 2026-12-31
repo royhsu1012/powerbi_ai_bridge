@@ -183,6 +183,8 @@ Set-PbiProtection -Table Customers -Column phone, address -Level countOnly    # 
 經由 API 改寫 Power Query（`Set-PbiMQuery`、`Set-PbiExpression`、`New-PbiTable -Kind m`、
 `Add-PbiColumn -SourceColumn`、含 M 的還原與批次 —— 因為 M 可以把受限欄位的內容搬進開放的欄位）。
 
+- 使用者可以在儀表板暫停 Power Query 這一種確認 15／30／60 分鐘（`Get-PbiProtection -Raw` 的 `confirmPausedUntil`，UTC）。
+  暫停時照樣先講要改什麼再送。開始暫停只有他按得到，從 API 送會回 403；不要為了省事請他去按
 - 會跳視窗的動作，**送出之前先在對話裡講**：等一下會跳什麼視窗、裡面會列什麼
 - 你的呼叫會等到使用者回答為止（最多 120 秒；`tools/PBI-Bridge.ps1` 裡會跳視窗的指令，用戶端都多等一段，
   所以你拿到的會是伺服器的回應而不是連線逾時）。回 403 時看 `answer`：

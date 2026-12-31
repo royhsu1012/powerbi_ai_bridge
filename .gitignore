@@ -35,6 +35,9 @@ snapshots/
 PowerQuery_Scripts/
 audit/
 
+# 資料表說明：公司內部的內容，留在本機
+/data_catalog/
+
 # 風格文件：隨產品附的只有範例。自己加的（例如公司內部的風格）留在本機，不進這個公開的 repo
 /packs/*
 !/packs/README.md
