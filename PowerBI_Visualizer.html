@@ -213,8 +213,11 @@
         .switch { position: relative; flex: none; width: 46px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: var(--danger); cursor: pointer; transition: background .15s; }
         .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
         .switch[aria-checked="true"] { background: var(--ok); }
+        /* 這一種打開是放寬：關著是平常的樣子，打開才顯眼 */
+        .switch.loose { background: var(--line-strong); }
+        .switch.loose[aria-checked="true"] { background: var(--warn); }
         .switch[aria-checked="true"]::after { transform: translateX(20px); }
-        @container (max-width: 480px) {
+        @container (max-width: 560px) {
             .swrow { flex-wrap: wrap; }
             .swrow .grow { flex: 1 1 140px; }
             .swrow select { order: 1; flex: 1 1 100%; }
@@ -1120,7 +1123,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag post">POST</span><span class="tag">儀表板專用</span></div>
                         <h3>/api/protection/confirm-pause</h3>
                         <h4>暫停改寫 Power Query 的確認</h4>
-                        <p><code>{ "Minutes": 15 }</code>（15、30 或 60）開始，<code>{ "Minutes": 0 }</code> 立刻恢復。暫停期間改寫 Power Query 直接執行，每一次記一筆稽核 <code>AUTO-CONFIRMED</code>；其他三種確認不受影響。只對開著的那一份 Power BI 有效，時間到、服務重啟或關掉 Power BI 就失效。目前狀態看 <code>GET /api/protection</code> 的 <code>confirmPausedUntil</code>（UTC）。</p>
+                        <p><code>{ "Minutes": 15 }</code>（15、30、60，或 -1 沒有時限）開始，<code>{ "Minutes": 0 }</code> 立刻恢復。暫停期間改寫 Power Query 直接執行，每一次記一筆稽核 <code>AUTO-CONFIRMED</code>；其他三種確認不受影響。只對開著的那一份 Power BI 有效，時間到（不會自動續）、服務重啟或關掉 Power BI 就失效。目前狀態看 <code>GET /api/protection</code> 的 <code>confirmPausedUntil</code>（UTC；沒有時限時是 9999 年）。</p>
                         <span class="note warn"><i data-icon="alert"></i><span>給 AI 代理：開始只能由使用者在儀表板上按，從 API 送一律回 <strong>403</strong>，也不會跳視窗。恢復誰送都可以。</span></span>
                     </div>
                     <div class="api-card wide">
@@ -1315,6 +1318,10 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 searchTimer = setTimeout(handleSearch, view === 'protection' || view === 'catalog' ? 150 : 0);
             });
             $('mainContent').addEventListener('click', onMainClick);
+            // 選好就記住：健檢這類晚到的資料會讓整頁重畫，不記的話選單會跳回預設值
+            $('mainContent').addEventListener('change', e => {
+                if (e.target.matches('[data-pause-minutes]')) pauseChoice = Number(e.target.value);
+            });
             $('mainContent').addEventListener('toggle', onProtToggle, true);   // toggle 不會往上冒泡，要在捕獲階段接
             $('mainContent').addEventListener('toggle', onCatalogToggle, true);
             document.querySelectorAll('.vs[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
@@ -1744,11 +1751,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             try { localStorage.setItem(localKey(), JSON.stringify({ reviewed: local.reviewed, dismissed: [...local.dismissed] })); } catch (e) { }
         }
         let pauseTimer = 0;
+        const noEnd = p => p.pausedUntil - Date.now() > 864e5;       // 沒有時限：服務給的是 9999 年
         function setProt(p) {
             prot = p; loadLocal();
-            // 暫停確認到期時重畫，畫面才不會一直寫著「已暫停」。正在儲存的話不用管，存完本來就會重畫
+            // 到期時重畫，畫面才不會一直寫著「不問我」。正在儲存的話不用管，存完本來就會重畫。
+            // 沒有時限的不用等，而且瀏覽器的計時器裝不下那麼久，會立刻觸發
             clearTimeout(pauseTimer);
-            if (p.pausedUntil > Date.now()) pauseTimer = setTimeout(() => {
+            if (p.pausedUntil > Date.now() && !noEnd(p)) pauseTimer = setTimeout(() => {
                 if (prot && !saving) switchDone();
             }, p.pausedUntil - Date.now() + 500);
         }
@@ -1801,7 +1810,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 limits: g(d, 'limits') || {},
                 // 使用者按過「一鍵關閉保護」：每一欄都是開放，underlying 是恢復後會回到的等級
                 allOpen: !!g(d, 'allOpen'), allOpenSince: g(d, 'allOpenSince') || '',
-                // 「暫停確認」：可以選的分鐘數（舊版服務沒有，就不顯示按鈕）與暫停到什麼時候（毫秒，0＝沒有暫停）
+                // 「讓 AI 直接改 Power Query」：可以選的分鐘數（-1＝沒有時限）與開到什麼時候（毫秒，0＝沒有打開）
                 pauseMinutes: g(d, 'confirmPauseMinutes') || [], pausedUntil: Date.parse(g(d, 'confirmPausedUntil') || '') || 0,
                 underlyingSummary: (us => us ? {
                     open: Number(g(us, 'open')) || 0, pseudonym: Number(g(us, 'pseudonym')) || 0,
@@ -1883,20 +1892,20 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             if (!prot) return;
             const [tone, icon, text] = prot.problem ? ['bad', 'alert', '查詢全部擋下']
                 : !prot.enabled || prot.allOpen ? ['bad', 'unlock', '保護已關閉']
-                : prot.pausedUntil > Date.now() ? ['warn', 'unlock', `${hourMinute(prot.pausedUntil)} 前不詢問`]
+                : prot.pausedUntil > Date.now() ? ['warn', 'unlock', noEnd(prot) ? '改 Power Query 不問我' : `${hourMinute(prot.pausedUntil)} 前不問我`]
                 : !prot.configured && !local.reviewed ? ['warn', 'shield', '還沒設定保護']
                 : ['ok', 'shield', '保護中'];
             top.className = `pill top-state ${tone}`;
             top.innerHTML = svg(icon) + esc(text);
         }
 
-        // ── 開關：資料保護、改 Power Query 前先問、自動快照 ───────────────────
+        // ── 開關：資料保護、讓 AI 直接改 Power Query、自動快照 ───────────────────
         // 三個分頁共用同一張卡，現在是開還是關直接寫出來。
         const hourMinute = ms => new Date(ms).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
         const autoSnapshot = () => (side.settings?.data && field(side.settings.data, 'autoSnapshot')) || null;      // 舊版服務沒有這一項
-        let pauseChoice = 15;
+        let pauseChoice = 60;
 
-        // on 是 null 表示現在不能切換，只顯示狀態
+        // on 是 null 表示現在不能切換，只顯示狀態。loose 是打開等於放寬的那一種，顏色反過來
         function switchRows() {
             const rows = [];
             if (prot && prot.enabled && prot.canSave && !prot.problem) {
@@ -1911,11 +1920,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             if (prot && prot.enabled && prot.pauseMinutes.length) {
                 const paused = prot.pausedUntil > Date.now();
                 rows.push(prot.allOpen
-                    ? { key: 'ask', title: '改 Power Query 前先問我', on: null, tone: 'bad', label: '不詢問', text: '保護關閉的時候直接執行' }
-                    : { key: 'ask', title: '改 Power Query 前先問我', on: !paused, offLabel: '暫停中',
-                        text: paused ? `${hourMinute(prot.pausedUntil)} 自動恢復。這段時間 AI 的變更直接執行` : '每次都跳出確認視窗',
-                        extra: paused ? '' : `<select data-pause-minutes aria-label="關掉之後暫停多久">${prot.pauseMinutes.map(m =>
-                            `<option value="${Number(m)}"${Number(m) === pauseChoice ? ' selected' : ''}>關掉 ${Number(m)} 分鐘</option>`).join('')}</select>` });
+                    ? { key: 'ask', title: '讓 AI 直接改 Power Query', on: null, tone: 'bad', label: '不問我', text: '保護關閉的時候一律直接執行' }
+                    : { key: 'ask', title: '讓 AI 直接改 Power Query', on: paused, loose: true, label: paused ? '不問我' : '每次都問',
+                        text: !paused ? '現在每次都會跳出確認視窗問你'
+                            : noEnd(prot) ? '直接執行，不問你。一直開著，直到你關掉' : `直接執行，不問你。${hourMinute(prot.pausedUntil)} 自動關掉`,
+                        extra: paused ? '' : `<select data-pause-minutes aria-label="打開之後要開多久">${prot.pauseMinutes.map(Number).map(m =>
+                            `<option value="${m}"${m === pauseChoice ? ' selected' : ''}>${m < 0 ? '一直開著，直到我關掉' : `開 ${m} 分鐘`}</option>`).join('')}</select>` });
             }
             const auto = autoSnapshot();
             if (auto) {
@@ -1929,7 +1939,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
 
         const SWITCH_HELP = {
             protect: '<li><b>資料保護</b>：關掉之後 AI 讀得到這份報表的所有內容，改 Power Query 也不會問你。只適合沒有敏感資料的報表。各欄的等級會保留，打開就恢復。</li>',
-            ask: '<li><b>改 Power Query 前先問我</b>：請 AI 連續修改時可以關掉一段時間，時間到自動恢復。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候關。放寬等級、放行查詢與截圖照樣會問你。</li>',
+            ask: '<li><b>讓 AI 直接改 Power Query</b>：請 AI 連續修改時打開，就不會每次問你。選了時間的，到了就關掉，不會自動續；選「一直開著」的，直到你關掉為止。關閉 Power BI 或重新啟動服務也會關掉。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候開。放寬等級、放行查詢與截圖照樣會問你。</li>',
             snap: '<li><b>修改前自動留快照</b>：對所有報表生效。你或 AI 自己命名的快照不會被自動清掉。</li>',
         };
         function switchCard(only) {
@@ -1939,10 +1949,10 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 <div class="swrow">
                     <div class="grow"><h2 id="sw-${r.key}">${r.title}</h2><p>${esc(r.text)}</p></div>
                     ${r.extra || ''}
-                    ${r.on === null ? pillHtml(r.tone, r.label) : pillHtml(r.on ? 'ok' : 'bad', r.on ? '開啟' : r.offLabel || '已關閉')
-                        + `<button class="switch" type="button" role="switch" aria-checked="${r.on}" aria-labelledby="sw-${r.key}" data-switch="${r.key}"></button>`}
+                    ${r.on === null ? pillHtml(r.tone, r.label) : (r.loose ? pillHtml(r.on ? 'warn' : 'ok', r.label) : pillHtml(r.on ? 'ok' : 'bad', r.on ? '開啟' : '已關閉'))
+                        + `<button class="switch${r.loose ? ' loose' : ''}" type="button" role="switch" aria-checked="${r.on}" aria-labelledby="sw-${r.key}" data-switch="${r.key}"></button>`}
                 </div>`).join('')}
-                <details class="how"><summary>關掉會怎樣？</summary><ul>${rows.map(r => SWITCH_HELP[r.key]).join('')}</ul></details>
+                <details class="how"><summary>這些開關是什麼？</summary><ul>${rows.map(r => SWITCH_HELP[r.key]).join('')}</ul></details>
             </section>`;
         }
 
@@ -1950,18 +1960,16 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             if (saving) return;
             if (key === 'snap') { const auto = autoSnapshot(); if (auto) setAutoSnapshot(!field(auto, 'enabled')); return; }
             if (!prot) return;
-            const choice = document.querySelector('[data-pause-minutes]');
-            if (choice) pauseChoice = Number(choice.value);
-            const turnOff = key === 'protect' ? !prot.allOpen : prot.pausedUntil <= Date.now();
-            // 關閉保護與暫停詢問一律在「資料保護」分頁完成：服務靠那一頁的視窗標題，認出是你本人在這裡按的。
+            const loosen = key === 'protect' ? !prot.allOpen : prot.pausedUntil <= Date.now();
+            // 放寬的那一下（關閉保護、讓 AI 直接改）一律在「資料保護」分頁完成：服務靠那一頁的視窗標題，認出是你本人在這裡按的。
             // 換標題到 Windows 看得到要一點時間，太快送出會多跳一次確認視窗
-            if (turnOff && view !== 'protection') {
+            if (loosen && view !== 'protection') {
                 setView('protection');
                 await new Promise(done => setTimeout(done, 400));
                 if (view !== 'protection' || saving || !prot) return;
             }
-            if (key === 'ask') setConfirmPause(turnOff ? pauseChoice : 0);
-            else if (turnOff) askAllOpen(); else restoreProtection();
+            if (key === 'ask') setConfirmPause(loosen ? pauseChoice : 0);
+            else if (loosen) askAllOpen(); else restoreProtection();
         }
 
         // 切換之後：重畫目前的分頁，焦點放回剛才那個開關。「資料保護」以外的分頁沒有訊息列，沒成功的原因用提示顯示
@@ -2654,7 +2662,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             }
         }
 
-        // 暫停確認幾分鐘，0 是立刻恢復。只重讀設定，不動還沒儲存的欄位
+        // 讓 AI 直接改 Power Query 幾分鐘，-1 沒有時限，0 是立刻關掉。只重讀設定，不動還沒儲存的欄位
         async function setConfirmPause(minutes) {
             if (!prot || saving) return;
             setSaving(true);

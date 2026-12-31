@@ -79,7 +79,7 @@ namespace PBIBridgeCSharp {
                     ModelId    = match.Key,                        // 儀表板用它記「這份模型我看過了」之類只屬於這個瀏覽器的狀態
                     MaxLoosenPerConfirm,
                     ConfirmTimeoutSeconds = HumanConfirm.TimeoutSeconds,
-                    // 使用者按過「暫停確認」：到這個時間（UTC）之前，改寫 Power Query 不跳確認視窗
+                    // 使用者按過「暫停確認」：到這個時間（UTC）之前，改寫 Power Query 不跳確認視窗。沒有時限時是 9999 年
                     ConfirmPausedUntil  = ConfirmPause.Until(PauseKey(inst), DateTime.UtcNow),
                     ConfirmPauseMinutes = ConfirmPause.Minutes,
                     Problem    = problem,

@@ -30,8 +30,26 @@ public class ConfirmPauseTests {
         Assert.False(ConfirmPause.Stop("stopped", Now));
     }
 
+    /// <summary>沒有時限的不會自己結束，但關掉立刻生效。</summary>
+    [Fact]
+    public void NoLimitLastsUntilStopped() {
+        ConfirmPause.Start("no limit", ConfirmPause.NoLimit, Now);
+        Assert.Equal(ConfirmPause.NoEnd, ConfirmPause.Until("no limit", Now.AddYears(1)));
+        Assert.Equal("沒有時限", ConfirmPause.Describe(ConfirmPause.NoEnd));
+        Assert.True(ConfirmPause.Stop("no limit", Now.AddYears(1)));
+        Assert.Null(ConfirmPause.Until("no limit", Now.AddYears(1)));
+    }
+
+    /// <summary>有時限的到了就結束，不會自動續。</summary>
+    [Fact]
+    public void AnHourIsNotRenewed() {
+        ConfirmPause.Start("hour", 60, Now);
+        Assert.Null(ConfirmPause.Until("hour", Now.AddMinutes(60)));
+    }
+
     [Theory]
     [InlineData(0)]
+    [InlineData(-2)]
     [InlineData(-15)]
     [InlineData(61)]
     [InlineData(1440)]

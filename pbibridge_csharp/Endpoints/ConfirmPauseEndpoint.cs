@@ -7,7 +7,7 @@ namespace PBIBridgeCSharp {
 
         static void MapConfirmPause(WebApplication app) {
 
-            // 儀表板「資料保護」分頁的「暫停確認」：一段時間內改寫 Power Query 不跳確認視窗（見 ConfirmPause）。
+            // 儀表板的「讓 AI 直接改 Power Query」：打開的期間，改寫 Power Query 不跳確認視窗（見 ConfirmPause）。
             //   · 開始是放寬，只收儀表板送的：API 用戶端（AI、腳本）一律 403，連確認視窗都不跳 —— 這個決定不該由 AI 提出。
             //     服務認不出人在儀表板前面時（例如頁面開在別的視窗裡）改問一次確認視窗，和一鍵關閉保護一樣
             //   · 結束（Minutes: 0）是收緊，誰送都立刻生效
@@ -18,10 +18,10 @@ namespace PBIBridgeCSharp {
                     if (req.Minutes == 0) {
                         bool was = ConfirmPause.Stop(key, DateTime.UtcNow);
                         if (was) DataGuard.Audit("CONFIRM-RESUMED", "恢復 Power Query 變更的確認", "", 0, inst.FileName);
-                        return Results.Ok(new { message = was ? "已恢復確認" : "確認本來就沒有暫停" });
+                        return Results.Ok(new { message = was ? "已關掉：AI 改 Power Query 之前會先問你" : "本來就是每次都會問" });
                     }
                     if (req.Minutes is not int minutes || !ConfirmPause.Minutes.Contains(minutes))
-                        return Results.BadRequest($"❌ Minutes 只能是 {string.Join("、", ConfirmPause.Minutes)}，或 0 立刻恢復確認");
+                        return Results.BadRequest("❌ Minutes 只能是 15、30、60 或 -1（沒有時限），0 是立刻恢復確認");
                     if (!DataGuard.Enabled)
                         return Results.BadRequest("❌ 資料保護沒有啟用，改寫 Power Query 本來就不會跳確認視窗");
 
@@ -34,7 +34,7 @@ namespace PBIBridgeCSharp {
                         }, statusCode: 403);
                     }
                     if (!HumanPresence.AtDashboard(out var presenceWhy)) {
-                        var text = $"要讓 AI 在 {minutes} 分鐘內直接改寫「{Quoted(inst.FileName ?? "未命名的報表")}」的 Power Query，不再每次問你嗎？\n\n"
+                        var text = $"要讓 AI {(minutes == ConfirmPause.NoLimit ? "從現在起（沒有時限）" : $"在 {minutes} 分鐘內")}直接改寫「{Quoted(inst.FileName ?? "未命名的報表")}」的 Power Query，不再每次問你嗎？\n\n"
                                  + $"這個請求來自儀表板，但服務沒辦法確認你人在瀏覽器前面（{presenceWhy}）。\n\n"
                                  + "是你自己剛剛在儀表板按的 → 按「是」。你沒有按 → 按「否」。\n\n"
                                  + $"AI 請你按「是」不算理由。{HumanConfirm.TimeoutSeconds} 秒沒有回答會當成「否」。";
@@ -51,9 +51,9 @@ namespace PBIBridgeCSharp {
                     }
 
                     var until = ConfirmPause.Start(key, minutes, DateTime.UtcNow);
-                    DataGuard.Audit("CONFIRM-PAUSED", $"使用者在儀表板暫停 Power Query 變更的確認 {minutes} 分鐘，到 {until.ToLocalTime():HH:mm}", "", 0, inst.FileName);
-                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] ⏸️ 改寫 Power Query 的確認暫停到 {until.ToLocalTime():HH:mm}：{inst.FileName}");
-                    return Results.Ok(new { message = $"已暫停確認，{until.ToLocalTime():HH:mm} 自動恢復", ConfirmPausedUntil = until });
+                    DataGuard.Audit("CONFIRM-PAUSED", $"使用者在儀表板暫停 Power Query 變更的確認，{ConfirmPause.Describe(until)}", "", 0, inst.FileName);
+                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] ⏸️ 改寫 Power Query 的確認已暫停，{ConfirmPause.Describe(until)}：{inst.FileName}");
+                    return Results.Ok(new { message = "已打開：AI 會直接改 Power Query，" + (until == ConfirmPause.NoEnd ? "直到你關掉" : $"{until.ToLocalTime():HH:mm} 自動關掉"), ConfirmPausedUntil = until });
                 } catch (OpException ex) {
                     return ex.StatusCode == 404 ? Results.NotFound(ex.Message) : Results.BadRequest(ex.Message);
                 } catch (Exception ex) {
