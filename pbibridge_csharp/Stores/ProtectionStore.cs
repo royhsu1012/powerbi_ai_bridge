@@ -54,7 +54,7 @@ namespace PBIBridgeCSharp {
                 public Loaded? File;            // null＝這份模型沒有設定過
                 public string  Key = "";        // 要讀寫的檔名（不含副檔名）；空字串＝沒有任何東西可以認這份模型，存不了
                 public bool    Exact;           // 照完整路徑（或在沒有固定代號可比時照名稱）對上的；false＝靠內容認出來的
-                public string  Identity = "";   // 這次打開的這份模型的身分：有路徑就是路徑的代號，沒有就是「名稱＋資料行代號」
+                public string  Identity = "";   // 這次打開的這份模型的身分（規則見 ModelIdentity）
                 public string? Problem => File?.Problem;
                 /// <summary>使用者把這個模型的保護整個關掉了，而且是對「現在這一份」關的。</summary>
                 public bool AllOpen => File != null && File.Problem == null && Identity.Length > 0
@@ -153,16 +153,13 @@ namespace PBIBridgeCSharp {
                         model != null && model.CatalogLoaded ? model.TagToColumn.Keys : Enumerable.Empty<string>(),
                         StringComparer.OrdinalIgnoreCase);
 
-                    // 沒設定過的話，新的設定檔要叫什麼。這個字串同時是這份模型「這次打開」的身分（Match.Identity）：
-                    // 同一條路徑、或同一個名稱＋同一批資料行代號，才是同一個身分
-                    string newKey = pathKey
-                        ?? (name.Length == 0 && mine.Count == 0 ? ""
-                            : (name.Length > 0 ? name : "untitled") + "_"
-                              + (mine.Count > 0 ? "m" + Hash8(mine.Min(StringComparer.OrdinalIgnoreCase)!) : "nopath"));
+                    // newKey：沒設定過的話，新的設定檔要叫什麼。identity：這份模型「這次打開」的身分（規則見 ModelIdentity）
+                    var (newKey, identity) = ModelIdentity.Of(pathKey, name,
+                        mine.Count > 0 ? Hash8(mine.Min(StringComparer.OrdinalIgnoreCase)!) : null, PauseKey(inst));
 
                     // ① 完整路徑對得上的那一份
                     if (pathKey != null && _files.TryGetValue(pathKey, out var byPath))
-                        return new Match { File = byPath, Key = byPath.Key, Exact = true, Identity = newKey };
+                        return new Match { File = byPath, Key = byPath.Key, Exact = true, Identity = identity };
 
                     // ② 靠內容認
                     Loaded? best = null;
@@ -171,7 +168,7 @@ namespace PBIBridgeCSharp {
                         bool sameName = name.Length > 0 && f.Key.StartsWith(name + "_", StringComparison.OrdinalIgnoreCase);
                         // 讀不出來的檔案看不到內容，只能照檔名認。寧可多擋：同名的報表在重設之前都查不了
                         if (f.Problem != null) {
-                            if (sameName) return new Match { File = f, Key = f.Key, Identity = newKey };
+                            if (sameName) return new Match { File = f, Key = f.Key, Identity = identity };
                             continue;
                         }
                         bool hit, exact = false;
@@ -184,7 +181,7 @@ namespace PBIBridgeCSharp {
                         if (!hit) continue;
                         if (best == null || string.CompareOrdinal(f.SavedAt ?? "", best.SavedAt ?? "") > 0) { best = f; bestExact = exact; }
                     }
-                    return new Match { File = best, Key = best?.Key ?? newKey, Exact = bestExact, Identity = newKey };
+                    return new Match { File = best, Key = best?.Key ?? newKey, Exact = bestExact, Identity = identity };
                 }
             }
 

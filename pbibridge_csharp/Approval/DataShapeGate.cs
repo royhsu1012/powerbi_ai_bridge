@@ -18,6 +18,11 @@ namespace PBIBridgeCSharp {
                     Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] ⏸️ 暫停確認中，直接執行：{OneLine(string.Join("；", what), 200)}");
                     return null;
                 }
+                // 整個模型的保護已經由使用者關掉：每一欄都是開放的，沒有受限的內容可以被搬走，逐次確認就沒有意義了
+                if (ProtectionIsOff(inst)) {
+                    DataGuard.Audit("AUTO-CONFIRMED", "保護關閉中（全開放），直接執行 Power Query 變更：" + string.Join("；", what), "", 0, inst.FileName);
+                    return null;
+                }
                 if (what.Count > 8)
                     return Results.BadRequest("❌ 一次最多確認 8 項 Power Query 變更（確認視窗要列得出每一項，使用者才知道自己同意了什麼）。請分批送出。");
                 var text = new System.Text.StringBuilder();
@@ -45,6 +50,18 @@ namespace PBIBridgeCSharp {
                     Hint   = "改寫 Power Query 會改變欄位裡的內容。資料保護啟用時，要使用者在電腦上跳出的確認視窗按「是」才會執行。"
                            + "請先向使用者說明要改什麼、為什麼，再重送。AI 無法代替使用者按下確認。"
                 }, statusCode: 403);
+            }
+
+            /// <summary>使用者是不是關掉了這份模型的保護。讀不到就當成沒有關：照常詢問。</summary>
+            static bool ProtectionIsOff(PbiInstance inst) {
+                try {
+                    using var server = new Microsoft.AnalysisServices.Tabular.Server();
+                    server.Connect($"Data Source=localhost:{inst.Port};");
+                    return ProtectionStore.Find(inst, DerivationLoader.FromModel(server.Databases[0].Model)).AllOpen;
+                } catch (Exception ex) {
+                    Console.WriteLine($"⚠️ 讀不到這份模型的保護狀態，照常詢問：{ex.Message}");
+                    return false;
+                }
             }
 
             static async Task<IResult?> GateDataShape(HttpContext ctx, IReadOnlyList<string> what) {

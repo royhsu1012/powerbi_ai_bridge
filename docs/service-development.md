@@ -26,6 +26,7 @@ PBI_AI_Bridge/
 ├── PBI AI Bridge.bat                ← 唯一的啟動檔（自動偵測階段：已在跑就開儀表板 → 缺 SDK／套件時詢問並安裝 → 程式有改才編譯 → 起服務）
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
 │                                     畫面文字在 tools\launcher-text.txt，.bat 只寫代號（call :SAY 代號）
+├── .mcp.json                     ← Claude Code 的 MCP 連線設定；標頭由 tools\Get-McpHeaders.ps1 提供。入口在 Endpoints\Mcp.cs，工具在 src\Core\Mcp\
 ├── PowerBI_Visualizer.html        ← 網頁儀表板：總覽、資料保護、模型、資料表說明、客製五個分頁，加上左下角的「API 文件」（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
 │                                     由服務在 http://localhost:5500/ 提供並帶入金鑰（直接雙擊會自動轉址）
 ├── data_catalog/                  ← 資料表說明，使用者自己放的（也可以放在上一層）。公司內部的內容，不進 repo 與分享包。
@@ -46,7 +47,7 @@ PBI_AI_Bridge/
 ├── src/Core/                      ← 不依賴 Power BI 與網頁的部分（不准引用 TOM、ADOMD、ASP.NET，測試會檢查）
 │   ├── Guard/                     ← 資料保護的判定：DataGuard.cs（等級、代號）與 .Scan／.Derivations／.Policy／.Checks、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
 │   │                                （內建 DAX 函式清單，Power BI 出新函式要補）。改這裡的 PR 需要使用者的標籤
-│   ├── Approval/                  ← 暫停確認的計時（ConfirmPause.cs）。確認視窗本身在主機的 Approval/
+│   ├── Approval/                  ← 暫停確認的計時（ConfirmPause.cs）、關閉保護認的是哪一份（ModelIdentity.cs）。確認視窗本身在主機的 Approval/
 │   └── Operations/                ← 請求的型別、連接層的介面與執行結果，以及改名時改寫 DAX 引用（DaxRename.cs）
 ├── src/Connectors/Desktop/        ← 連接執行中的 Power BI Desktop：找實例、讀寫模型、執行查詢、模型健檢，以及 Power BI 本身的重新載入與截圖（DesktopBridge.cs、ReportPages.cs、SnapshotGuard.cs）。
 │                                    模型裡多了一種放 DAX 的地方時加進 ModelDax.cs，改名與健檢都靠它

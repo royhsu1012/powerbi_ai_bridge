@@ -582,7 +582,7 @@
                 </div>
             </div>
             <div class="facts">
-                <span class="fact"><i data-icon="list"></i>48 個 API 端點</span>
+                <span class="fact"><i data-icon="list"></i>49 個 API 端點</span>
                 <span class="fact"><i data-icon="window"></i>支援同時操作多個 Power BI</span>
                 <span class="fact"><i data-icon="key"></i>所有 <code>/api/*</code> 需 <code>X-API-Key</code></span>
                 <span class="fact"><i data-icon="shield"></i>只接受 localhost:5500 連線</span>
@@ -788,6 +788,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <h3>/api/snapshot</h3>
                         <h4>模型快照</h4>
                         <p>把整個模型定義序列化成 TMSL JSON 存檔，附時間戳與自訂標籤。刪除、改名之前都該先跑一次。</p>
+                        <p>服務在改模型定義之前也會自動留一份（檔名結尾是 <code>+auto</code>）：每 30 分鐘最多一份，每個模型保留最近 10 份。留不成就不寫入。使用者可以在「客製」分頁關掉。</p>
                         <p><strong>每個模型有自己的資料夾</strong>：<code>snapshots/&lt;檔名&gt;_&lt;路徑雜湊&gt;/</code>。
                            路徑雜湊是必要的 —— 桌面的 <code>X.pbix</code> 和專案裡的 <code>X.pbip</code> 檔名相同但是<span class="hl">完全不同的模型</span>，混在一起會互相污染。</p>
                         <span class="code">{ "Label": "before-refactor" }</span>
@@ -1077,7 +1078,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <h3>/api/protection/all-open/preview · /api/protection/all-open</h3>
                         <h4>整個模型一鍵關閉（全開放）／恢復</h4>
                         <p>給儀表板上的「一鍵關閉保護」與「恢復保護」用。<code>preview</code> 回會影響什麼：<code>totalColumns</code>、目前受限的 <code>restricted</code>（拆成通用規則 <code>byPattern</code>、逐欄設定 <code>explicit</code>）、前幾筆 <code>samples</code>。
-                           接著送 <code>{ "AllOpen": true, "Ticket": "…" }</code> 關閉、<code>{ "AllOpen": false }</code> 恢復。關閉後每一欄都是開放；逐欄設定留著不動，恢復時原樣回來。
+                           接著送 <code>{ "AllOpen": true, "Ticket": "…" }</code> 關閉、<code>{ "AllOpen": false }</code> 恢復。關閉後每一欄都是開放，查詢明講 <code>MaxRows</code> 時最多回 10,000 列，改寫 Power Query 不再逐次確認（每次記一筆 <code>AUTO-CONFIRMED</code>）；逐欄設定留著不動，恢復時原樣回來。
                            稽核記錄各寫一筆（<code>PROTECTION-ALLOPEN</code>／<code>PROTECTION-RESTORE</code>：幾欄、由誰決定、來源）。</p>
                         <p><strong>關閉是放寬，所以仍然要使用者本人決定 —— 差別只在「怎麼決定」：</strong></p>
                         <ul>
@@ -1147,9 +1148,9 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                         <div class="badges"><span class="tag get">GET</span></div>
                         <h3>/api/settings</h3>
                         <h4>目前生效的通用規則、筆數上限與檔案位置</h4>
-                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>agentsFile</code>，以及 <code>stylePacks</code>（風格文件的資料夾、清單與不能用的資料夾；只有這一項是每次請求現讀）。
+                        <p>回傳服務啟動時讀進來的值：<code>dataProtection</code>（是否開啟、三張欄名樣式清單、三個筆數上限）、<code>settingsFile</code>、<code>snapshotPath</code>、<code>autoSnapshot</code>（有沒有開、幾分鐘一份、保留幾份）、<code>agentsFile</code>，以及 <code>stylePacks</code>（風格文件的資料夾、清單與不能用的資料夾；只有這一項是每次請求現讀）。
                            不需要指定 Power BI。不含金鑰，也不含任何模型的逐欄設定。</p>
-                        <span class="note"><i data-icon="info"></i><span>沒有對應的寫入端點。設定檔由使用者自己修改，改完要重新啟動服務。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
+                        <span class="note"><i data-icon="info"></i><span>設定檔沒有對應的寫入端點，由使用者自己修改，改完要重新啟動服務。唯一能寫的是自動快照的開關：<code>POST /api/settings/auto-snapshot</code>，<code>{ "Enabled": true }</code> 誰送都可以，<code>false</code> 只收儀表板送的。儀表板的「客製」分頁用這個端點顯示目前的值。</span></span>
                     </div>
                     <div class="api-card">
                         <div class="badges"><span class="tag get">GET</span></div>
@@ -1401,6 +1402,13 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             }
         }
 
+        async function setAutoSnapshot(on) {
+            const r = await postApi('/api/settings/auto-snapshot', { Enabled: on });
+            showToast(r.ok ? pick(r.data, 'message', 'Message') : r.reason, 3200);
+            side.settings = null;           // 重新讀一次，畫面顯示的是服務現在的值
+            if (view === 'custom') renderCustom();
+        }
+
         function setLoading(on) {
             loading = on;
             $('refreshBtn').disabled = on;
@@ -1630,6 +1638,8 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const styleBtn = e.target.closest('[data-style]');
             if (styleBtn) { if (styleBtn.getAttribute('aria-checked') !== 'true') setReportStyle(styleBtn.dataset.style); return; }
             if (view === 'protection') { onProtClick(e); return; }
+            const autoSnap = e.target.closest('[data-autosnap]');
+            if (autoSnap) { autoSnap.disabled = true; setAutoSnapshot(autoSnap.dataset.autosnap === 'on'); return; }
             const area = e.target.closest('[data-area]');
             if (area) { catArea = area.dataset.area; renderCatalog(); return; }
             const tab = e.target.closest('[data-tab]');
@@ -1945,7 +1955,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             if (canToggleAll() && prot.allOpen) {
                 const u = prot.underlyingSummary || { pseudonym: 0, countOnly: 0, aggregateOnly: 0 };
                 notices.push(banner('warn', 'unlock',
-                    `<b>這份模型的保護已關閉（全開放，自 ${esc(prot.allOpenSince.slice(0, 16))}）。</b>AI 讀得到每一欄的內容。下面的逐欄等級暫停生效（灰字是恢復後會回到的等級），要改之前先恢復。`
+                    `<b>這份模型的保護已關閉（全開放，自 ${esc(prot.allOpenSince.slice(0, 16))}）。</b>AI 讀得到每一欄的內容，改寫 Power Query 也不會問你。下面的逐欄等級暫停生效（灰字是恢復後會回到的等級），要改之前先恢復。`
                     + `<br>按「恢復保護」立刻回到原本的設定：<b>${restoredCount()}</b> 欄受限（換成代號 ${u.pseudonym}、只能計數 ${u.countOnly}、只能彙總 ${u.aggregateOnly}）。恢復是收緊，不用再確認。`,
                     '<button class="btn btn-primary btn-sm" type="button" data-restore>恢復保護</button>'));
             }
@@ -1970,7 +1980,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 + '<button class="btn btn-primary btn-sm" type="button" data-apply-suggestions>套用全部建議</button>',
                 ` id="sugNotice"${n.suggested ? '' : ' hidden'}`));
             // 暫停確認：只管改寫 Power Query 的那種視窗
-            if (prot.enabled && prot.pauseMinutes.length) {
+            if (prot.enabled && !prot.allOpen && prot.pauseMinutes.length) {
                 if (prot.pausedUntil > Date.now()) notices.push(banner('warn', 'unlock',
                     `<b>改寫 Power Query 的確認已暫停，${esc(new Date(prot.pausedUntil).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }))} 自動恢復。</b>這段時間 AI 的變更會直接執行，每一次都記在稽核記錄。`,
                     '<button class="btn btn-primary btn-sm" type="button" data-pause="0">立刻恢復確認</button>'));
@@ -2489,14 +2499,19 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                     protNotice = { tone: 'warn', text: '服務沒有把這個請求當成儀表板送出的（頁面不是從 http://localhost:5500/ 開的，或瀏覽器沒有帶同源標頭）。請在瀏覽器網址列輸入 http://localhost:5500/ 重新開啟儀表板，再按一次。' };
                     return;
                 }
-                const lim = k => esc(pick(prot.limits, k, k[0].toUpperCase() + k.slice(1)) ?? '');
+                const openRows = Number(field(field(d, 'limits'), 'maxOpenRows')) || 0;
                 const html = `
                     <p>檔案：<b>${esc(prot.file)}</b></p>
                     <p>會把全部 <b>${total}</b> 欄設成「開放」。${restricted
                         ? `其中 <b>${restricted}</b> 欄目前受限：通用規則抓到的 <b>${byPattern}</b> 欄、你逐欄設定的 <b>${explicit}</b> 欄。`
                         : '目前沒有任何欄位受限，關閉前後 AI 讀得到的一樣多；差別是之後新增的欄位也不會被通用規則擋。'}</p>
                     ${samples.length ? `<ul class="wlist">${samples.map(l => `<li>${esc(l)}</li>`).join('')}${restricted > samples.length ? `<li>…另有 ${restricted - samples.length} 個</li>` : ''}</ul>` : ''}
-                    <p>關閉之後 AI 讀得到這份模型每一欄的內容（逐列每次最多 ${lim('maxDetailRows')} 列、彙總 ${lim('maxAggregateRows')} 列，多問幾次就讀得完）。逐欄設定會保留，按「恢復保護」就回來。</p>
+                    <p>關閉之後：</p>
+                    <ul>
+                        <li>AI 讀得到這份模型每一欄的內容${openRows ? `，一次最多可以要 ${fmt(openRows)} 列` : ''}。</li>
+                        <li>AI 改寫 Power Query 不再每次問你，直接執行。</li>
+                    </ul>
+                    <p>逐欄設定會保留，按「恢復保護」就回來。已經改過的 Power Query 不會跟著復原。</p>
                     <p class="fine">這是你自己在這裡按的，所以不會再跳 Windows 確認視窗。同樣的請求從 API 送來（AI、腳本），服務照樣會跳視窗要你按「是」。</p>`;
                 const ok = await showConfirm({ title: '要關閉這份模型的保護嗎？', html, okLabel: '關閉保護', danger: true });
                 if (!ok) return;
@@ -2707,7 +2722,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             const latest = list.map(x => String(field(x, 'created') || '')).sort().pop();
             return scard('camera', '快照', pillHtml(list.length ? 'ok' : '', `${fmt(list.length)} 份`),
                 `<div class="sub">${list.length ? `最近一份：<b>${esc(formatTime(latest))}</b>` : '這份模型還沒有快照。'}</div>
-                 <div class="sub">AI 在刪除、改名、改寫 Power Query 之前會先留一份，出錯時可以還原。</div>`);
+                 <div class="sub">AI 改模型之前會先留一份，出錯時可以還原。開關在「客製」分頁。</div>`);
         }
 
         function renderOverview() {
@@ -3069,11 +3084,16 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             });
 
             const snapPath = (st?.data && field(st.data, 'snapshotPath')) || (side.snaps?.data && field(side.snaps.data, 'snapshotPath')) || '';
+            const auto = st?.data && field(st.data, 'autoSnapshot');      // 舊版服務沒有這一項
+            const autoOn = !!(auto && field(auto, 'enabled'));
             const cardSnap = ccard({
-                icon: 'camera', title: '快照存在哪裡', sub: '所有模型。每個模型各有一個子資料夾。', tags: [TAG_FILE, TAG_RESTART],
+                icon: 'camera', title: '快照', sub: '所有模型。每個模型各有一個子資料夾。', tags: [TAG_HERE, TAG_NOW],
                 body: `
-                    <dl class="kv"><dt>目前</dt><dd>${snapPath ? pathHtml(snapPath, '路徑') : `<span class="fine">${waiting}</span>`}</dd></dl>
-                    <details class="how"><summary>怎麼改</summary>${howFile(file)}<p>改 <code>PowerBI</code> 裡的 <code>SnapshotPath</code>。留空就是工具資料夾的 <code>snapshots</code>。</p></details>`,
+                    ${auto ? `<p>AI 改模型之前自動留一份：<b>${autoOn ? '開啟' : '關閉'}</b>
+                        <button class="btn btn-ghost btn-sm" type="button" data-autosnap="${autoOn ? 'off' : 'on'}">${autoOn ? '關閉' : '開啟'}</button></p>
+                    <p class="fine">每 ${fmt(field(auto, 'minutes'))} 分鐘最多一份，每個模型保留最近 ${fmt(field(auto, 'keep'))} 份，更舊的自動清掉。你或 AI 自己命名的快照不會被清掉。</p>` : ''}
+                    <dl class="kv"><dt>存在</dt><dd>${snapPath ? pathHtml(snapPath, '路徑') : `<span class="fine">${waiting}</span>`}</dd></dl>
+                    <details class="how"><summary>怎麼換位置</summary>${howFile(file)}<p>改 <code>PowerBI</code> 裡的 <code>SnapshotPath</code>，改完重新啟動服務。留空就是工具資料夾的 <code>snapshots</code>。</p></details>`,
             });
 
             $('mainContent').innerHTML = `

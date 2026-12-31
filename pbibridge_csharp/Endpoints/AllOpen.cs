@@ -58,7 +58,7 @@ namespace PBIBridgeCSharp {
                         TotalColumns = catalog.Catalog.Sum(t => t.Value.Count),
                         Restricted = impact.Restricted, ByPattern = impact.ByPattern, Explicit = impact.Explicit,
                         Samples = impact.Lines.Take(12).ToList(),
-                        Limits = new { DataGuard.MaxDetailRows, DataGuard.MaxAggregateRows },
+                        Limits = new { DataGuard.MaxDetailRows, DataGuard.MaxAggregateRows, QueryRunner.MaxOpenRows },
                         FromDashboard = fromDashboard,
                         Ticket = fromDashboard && !match.AllOpen ? OpenTickets.Issue(AllOpenScope(match)) : null,
                         TicketSeconds = OpenTickets.LifetimeSeconds
@@ -131,7 +131,8 @@ namespace PBIBridgeCSharp {
                         var text = new System.Text.StringBuilder();
                         text.AppendLine($"要關閉「{fileShown}」整個模型的資料保護嗎？");
                         text.AppendLine();
-                        text.AppendLine($"關閉之後每一欄都是「開放」：AI 讀得到這份模型任何欄位的內容（逐列最多 {DataGuard.MaxDetailRows} 列、彙總 {DataGuard.MaxAggregateRows} 列）。");
+                        text.AppendLine($"關閉之後每一欄都是「開放」：AI 讀得到這份模型任何欄位的內容，一次最多可以要 {QueryRunner.MaxOpenRows:N0} 列。");
+                        text.AppendLine("改寫 Power Query 也不再每次問你。");
                         text.AppendLine(impact.Restricted == 0
                             ? "目前沒有任何欄位受限，關閉前後 AI 讀得到的一樣多。"
                             : $"目前有 {impact.Restricted} 個欄位受限（通用規則 {impact.ByPattern}、逐欄設定 {impact.Explicit}），例如：");

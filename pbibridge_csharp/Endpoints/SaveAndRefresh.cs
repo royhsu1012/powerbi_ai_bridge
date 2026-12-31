@@ -160,7 +160,8 @@ namespace PBIBridgeCSharp {
                 }, save: true,
                 // 以前在 SaveChanges 之前就把回應寫成「已排入」，但呼叫端收到回應時其實已經跑完了 ——
                 // 讀到「已排入」的人會以為還在跑，去等或重送一次。
-                afterSave: (_, ms) => new { message = label + " 已完成", ElapsedMs = ms });
+                afterSave: (_, ms) => new { message = label + " 已完成", ElapsedMs = ms },
+                changesDefinition: false);
             });
 
         }

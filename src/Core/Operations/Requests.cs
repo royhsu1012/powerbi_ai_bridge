@@ -37,6 +37,8 @@ namespace PBIBridgeCSharp {
 
     // 快照 / 還原
     public record SnapshotRequest(string Label);
+    // 「寫入之前自動留快照」的開關（儀表板的「客製」分頁）
+    public record AutoSnapshotRequest(bool? Enabled);
     public record RestoreRequest(string File, bool? DryRun, string[] Scope);
 
     // 關聯線

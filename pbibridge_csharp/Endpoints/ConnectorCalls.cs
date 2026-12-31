@@ -17,9 +17,11 @@ namespace PBIBridgeCSharp {
             _                     => Results.Problem(detail: (string)r.Body!, statusCode: r.StatusCode)
         };
 
+        /// <summary>changesDefinition：false 給只動資料、不改模型定義的寫入（重新整理），不用先留快照。</summary>
         static IResult RunModel(HttpContext ctx, string label, Func<Model, PbiInstance, object> action, bool save,
-                                Func<object, long, object>? afterSave = null, bool? exclusive = null) =>
-            ToHttp(ModelSession.RunModel(TargetOf(ctx), label, action, save, afterSave, exclusive));
+                                Func<object, long, object>? afterSave = null, bool? exclusive = null, bool changesDefinition = true) =>
+            ((exclusive ?? save) && changesDefinition ? SnapshotBeforeWrite(ctx) : null)
+            ?? ToHttp(ModelSession.RunModel(TargetOf(ctx), label, action, save, afterSave, exclusive));
 
         static IResult RunAdomd(HttpContext ctx, string query, int? maxRowsIn, int? timeoutIn, string label,
                                 bool isDax = false, int? approvedRows = null, string? approvedFingerprint = null,

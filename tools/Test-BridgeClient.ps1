@@ -660,7 +660,7 @@ $null = Use-PbiInstance 6>$null
 # 呼叫端沒有任何「自己放行」的開關：欄位能不能讀、能不能用代號分組，由使用者替那一欄設的等級決定；
 # 單一句查詢要例外放行，是伺服器在使用者的螢幕跳確認視窗（-AskUser 只是請伺服器去問）
 Expect-Call Invoke-Dax '一般查詢（不帶任何放寬用的旗標）' { Invoke-Dax 'EVALUATE ROW("結果", [銷售總額])' } '/api/query' `
-    -Has @{ Query = 'EVALUATE ROW("結果", [銷售總額])'; MaxRows = 1000; TimeoutSeconds = 60 } -Lacks Pseudonymize, AskUser
+    -Has @{ Query = 'EVALUATE ROW("結果", [銷售總額])'; TimeoutSeconds = 60 } -Lacks Pseudonymize, AskUser, MaxRows
 foreach ($gone in 'Pseudonymize', 'DetailToken') {
     Check "Invoke-Dax：沒有 -$gone 參數" (-not (Get-Command Invoke-Dax).Parameters.ContainsKey($gone)) `
           "這種開關或代碼等於讓呼叫端自己決定看不看得到；放行改由使用者在確認視窗決定"
@@ -668,6 +668,8 @@ foreach ($gone in 'Pseudonymize', 'DetailToken') {
 $script:Covered['Invoke-Dax'] = $true
 Expect-Call Invoke-Dax '整表查詢原樣送給伺服器判斷（本機不再另外擋一層）' { Invoke-Dax "EVALUATE 'Sales'" } '/api/query' `
     -Has @{ Query = "EVALUATE 'Sales'" } -Lacks AskUser
+Expect-Call Invoke-Dax '明確的 -MaxRows：照送' { Invoke-Dax "EVALUATE 'Sales'" -MaxRows 5000 } '/api/query' `
+    -Has @{ MaxRows = 5000 } -Lacks AskUser
 Expect-Call Invoke-Dax '-AskUser：請伺服器去問使用者；沒指定列數就不送 MaxRows' { Invoke-Dax "EVALUATE 'Sales'" -AskUser } '/api/query' `
     -Has @{ Query = "EVALUATE 'Sales'"; AskUser = $true } -Lacks MaxRows
 Expect-Call Invoke-Dax '-AskUser 加上明確的 -MaxRows：照送' { Invoke-Dax "EVALUATE 'Sales'" -AskUser -MaxRows 20 } '/api/query' `

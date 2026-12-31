@@ -16,17 +16,26 @@ namespace PBIBridgeCSharp {
         /// 新版第一次啟動就換一把，舊的那把從此無效。代價是「換成代號」的代號會全部換一批（代號由金鑰衍生）。
         /// </summary>
         static class ApiKeyStore {
-            public static string FilePath => Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PBI_AI_Bridge", "api-key.txt");
+            static string InFolder(string name) => Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PBI_AI_Bridge", name);
+            public static string FilePath => InFolder("api-key.txt");
+
+            /// <summary>
+            /// MCP 入口的連線權杖，和 API 金鑰分開：它會交給 AI 工具保管，所以只開得了 /mcp，開不了 /api，
+            /// 換掉它也不影響「換成代號」的代號。刪掉檔案再重啟服務就會換一把。
+            /// </summary>
+            public static string LoadOrCreateMcpToken() => LoadOrCreate(InFolder("mcp-token.txt"), "MCP 連線權杖檔", out _);
 
             static bool LooksValid(string k) => k.Length >= 32 && k.Length <= 128 && k.All(char.IsAsciiLetterOrDigit);
 
             /// <summary>讀出金鑰；沒有（或內容不像金鑰）就產生一把新的。created＝這次是不是新產生的。</summary>
-            public static string LoadOrCreate(out bool created) {
+            public static string LoadOrCreate(out bool created) => LoadOrCreate(FilePath, "API 金鑰檔", out created);
+
+            static string LoadOrCreate(string path, string what, out bool created) {
                 created = false;
                 try {
-                    if (File.Exists(FilePath)) {
-                        string existing = File.ReadAllText(FilePath).Trim();
+                    if (File.Exists(path)) {
+                        string existing = File.ReadAllText(path).Trim();
                         if (LooksValid(existing)) return existing;
                     }
                 } catch (IOException) { /* 讀不到就往下重新產生；寫不進去的話下面會講清楚 */ }
@@ -34,15 +43,15 @@ namespace PBIBridgeCSharp {
 
                 try {
                     string key = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-                    Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     // 先寫到旁邊再換過去：寫到一半斷掉不會留下半把金鑰
-                    string tmp = FilePath + ".tmp";
+                    string tmp = path + ".tmp";
                     File.WriteAllText(tmp, key, new System.Text.UTF8Encoding(false));
-                    File.Move(tmp, FilePath, overwrite: true);
+                    File.Move(tmp, path, overwrite: true);
                     created = true;
                     return key;
                 } catch (Exception ex) {
-                    throw new Exception($"❌ 無法建立 API 金鑰檔（{FilePath}）：{ex.Message}");
+                    throw new Exception($"❌ 無法建立{what}（{path}）：{ex.Message}");
                 }
             }
         }

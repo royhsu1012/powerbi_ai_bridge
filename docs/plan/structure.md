@@ -25,7 +25,7 @@
 | 連接 Power BI Desktop | `src/Connectors/Desktop/` | 不變 | 0，完成 |
 | Power BI Desktop 本身：狀態、重新載入、截圖 | `src/Connectors/Desktop/DesktopBridge.cs`（微軟的 Desktop Bridge）、`DesktopWindow.cs`（截圖前還原視窗、放到最上面）、`ReportPages.cs`（頁面用到的欄位）、`SnapshotGuard.cs`（截圖前的檢查）、`pbibridge_csharp/Endpoints/Desktop.cs` | `src/Connectors/DesktopBridge/` | 3，提前做（見 `docs/decisions/plan-change-requests.md`） |
 | HTTP 端點 | `pbibridge_csharp/Endpoints/` | `src/Surfaces/Http/` | 4 |
-| 給 AI 的 MCP 工具 | 無 | `src/Surfaces/Mcp/` | 1 |
+| 給 AI 的 MCP 工具 | `src/Core/Mcp/`（協定、工具、文字輸出）、`pbibridge_csharp/Endpoints/Mcp.cs`（HTTP 與權杖）。先做五個工具 | `src/Surfaces/Mcp/` | 1，進行中 |
 | PowerShell 指令 | `tools/PBI-Bridge.ps1` | `src/Surfaces/PowerShell/`，只維持相容 | 1 之後凍結，4 搬 |
 | 等級解析與通用規則 | `pbibridge_csharp/Stores/ProtectionStore.cs`、`appsettings.json` | `src/Core/Policy/`，規則內容移到政策包 | 2 |
 | 確認的規則 | `pbibridge_csharp/Approval/` | 規則在 `src/Core/Approval/`，視窗在 `src/Host/` | 2 |
@@ -62,7 +62,7 @@
 | `Microsoft.Identity.Client`（自動帶入） | 4.83.3 | 換套件之後跟著升上來。原本的 4.56.0 有已知的低風險弱點 GHSA-x674-v45j-fwxw，新版還有沒有，沒查過 | 查一次 | 間接 |
 | `System.Management` | 10.0.16 | 跟著 .NET 的主版本 | | Desktop 連接器 |
 | `xunit`、`Microsoft.NET.Test.Sdk` | 2.9.2、17.11.1 | xunit 2 已淘汰 | `xunit.v3` | 只有測試 |
-| `ModelContextProtocol` | 未使用 | 官方 C# SDK，2.4.1 | 階段 1 加入 | `src/Surfaces/Mcp/` |
+| `ModelContextProtocol` | 未使用 | 官方 C# SDK，2.4.1。只做工具時自己寫約 150 行就夠，暫時不加 | 需要工具以外的功能時再評估 | `src/Surfaces/Mcp/` |
 
 核心專案沒有任何套件，這一點要維持。版本與支援期限是 2026-12-18 從官方頁面與 `dotnet list package` 讀到的，連結在 [upstream-sources.md](upstream-sources.md)。
 
