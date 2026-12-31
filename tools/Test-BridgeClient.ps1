@@ -192,6 +192,10 @@ if ($textOk -and $bats.Count -ge 1) {
         Check "啟動檔文字：步驟行與提問行都是一行、沒有雙引號、開頭不是半形空白" ($oneLine.Count -eq 0) `
               "$($oneLine -join '、') —— 提問行要縮排請用全形空白「　」"
 
+        # 編譯的時候畫面不會動。只說「大約 30 秒」，超過了使用者就以為當機（問題紀錄 P-050）
+        $buildText = @($entries['R_BUILD']) -join ' '
+        Check "啟動檔文字：編譯那一行講明可能要幾分鐘、不要關掉視窗" ($buildText -match '分鐘' -and $buildText -match '不要關掉') "現在寫的是：$buildText"
+
         # 中文字在主控台佔兩格。保守起見 U+1100 以上一律算兩格
         $tooWide = @(foreach ($k in $entries.Keys) {
             foreach ($v in $entries[$k]) {
