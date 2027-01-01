@@ -29,7 +29,7 @@ esac
 # From phase0-baseline.md. Later steps add checks, so the number may only grow.
 BASELINE_CLIENT_CHECKS=138
 
-HOST_PROJECT=pbibridge_csharp/pbibridge_csharp.csproj
+HOST_PROJECT=src/Host/pbibridge_csharp.csproj
 TEST_PROJECT=tests/Core.Tests/Core.Tests.csproj
 CORE_PROJECT=src/Core/Core.csproj
 VERDICTS=tests/Core.Tests/verdicts.txt
@@ -71,7 +71,7 @@ run_ps() {
 
 # The solution once it exists; before that the test project, which references the host project.
 dotnet_target() {
-  for _t in PbiBridge.sln "$TEST_PROJECT" "$HOST_PROJECT"; do
+  for _t in src/PbiBridge.sln "$TEST_PROJECT" "$HOST_PROJECT"; do
     [ -f "$_t" ] && { echo "$_t"; return 0; }
   done
 }
@@ -128,7 +128,7 @@ core_has_no_references() {
 }
 
 program_is_short() {
-  _lines=$(wc -l < pbibridge_csharp/Program.cs | tr -d ' ')
+  _lines=$(wc -l < src/Host/Program.cs | tr -d ' ')
   [ "$_lines" -lt 300 ] && return 0
   WHY="Program.cs has $_lines lines, the limit is 299"; return 1
 }

@@ -23,25 +23,25 @@
 | 資料保護引擎 | `src/Core/Guard/` | 不變 | 0，完成 |
 | 請求與回應的型別 | `src/Core/Operations/` | 不變，加上操作目錄 | 1 |
 | 連接 Power BI Desktop | `src/Connectors/Desktop/` | 不變 | 0，完成 |
-| Power BI Desktop 本身：狀態、重新載入、截圖 | `src/Connectors/Desktop/DesktopBridge.cs`（微軟的 Desktop Bridge）、`DesktopWindow.cs`（截圖前還原視窗、放到最上面）、`ReportPages.cs`（頁面用到的欄位）、`SnapshotGuard.cs`（截圖前的檢查）、`pbibridge_csharp/Endpoints/Desktop.cs` | `src/Connectors/DesktopBridge/` | 3，提前做（見 `docs/decisions/plan-change-requests.md`） |
-| HTTP 端點 | `pbibridge_csharp/Endpoints/` | `src/Surfaces/Http/` | 4 |
-| 給 AI 的 MCP 工具 | `src/Core/Mcp/`（協定、工具、文字輸出）、`pbibridge_csharp/Endpoints/Mcp.cs`（HTTP 與權杖）。先做五個工具 | `src/Surfaces/Mcp/` | 1，進行中 |
+| Power BI Desktop 本身：狀態、重新載入、截圖 | `src/Connectors/Desktop/DesktopBridge.cs`（微軟的 Desktop Bridge）、`DesktopWindow.cs`（截圖前還原視窗、放到最上面）、`ReportPages.cs`（頁面用到的欄位）、`SnapshotGuard.cs`（截圖前的檢查）、`src/Host/Endpoints/Desktop.cs` | `src/Connectors/DesktopBridge/` | 3，提前做（見 `docs/decisions/plan-change-requests.md`） |
+| HTTP 端點 | `src/Host/Endpoints/` | `src/Surfaces/Http/` | 4 |
+| 給 AI 的 MCP 工具 | `src/Core/Mcp/`（協定、工具、文字輸出）、`src/Host/Endpoints/Mcp.cs`（HTTP 與權杖）。先做五個工具 | `src/Surfaces/Mcp/` | 1，進行中 |
 | PowerShell 指令 | `tools/PBI-Bridge.ps1` | `src/Surfaces/PowerShell/`，只維持相容 | 1 之後凍結，4 搬 |
-| 等級解析與通用規則 | `pbibridge_csharp/Stores/ProtectionStore.cs`、`appsettings.json` | `src/Core/Policy/`，規則內容移到政策包 | 2 |
-| 確認的規則 | `pbibridge_csharp/Approval/` | 規則在 `src/Core/Approval/`，視窗在 `src/Host/` | 2 |
-| 報表風格 | `src/Core/Packs/StylePacks.cs`（讀取與檢查）、`src/Core/Packs/StyleChoiceFile.cs`（每份報表的選擇）、`pbibridge_csharp/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包。第一步已完成：`packs/` 裡一個資料夾一份 | 2 |
+| 等級解析與通用規則 | `src/Host/Stores/ProtectionStore.cs`、`appsettings.json` | `src/Core/Policy/`，規則內容移到政策包 | 2 |
+| 確認的規則 | `src/Host/Approval/` | 規則在 `src/Core/Approval/`，視窗在 `src/Host/` | 2 |
+| 報表風格 | `src/Core/Packs/StylePacks.cs`（讀取與檢查）、`src/Core/Packs/StyleChoiceFile.cs`（每份報表的選擇）、`src/Host/Stores/ReportStyleStore.cs`、`Endpoints/ReportStyle.cs` | 風格包。第一步已完成：`packs/` 裡一個資料夾一份 | 2 |
 | 模型健檢 | `src/Connectors/Desktop/ModelValidation.cs` | 檢查項目移到規則包 | 2 |
-| 報表健檢 | `pbibridge_csharp/ReportValidation/` | `src/Connectors/Pbip/` 與規則包 | 2、3 |
+| 報表健檢 | `src/Host/ReportValidation/` | `src/Connectors/Pbip/` 與規則包 | 2、3 |
 | 快照、稽核 | `Endpoints/Snapshots.cs`、`DataGuard.Audit` | `src/Core/Snapshot/`、`src/Core/Audit/` | 1 |
-| 存檔 | `pbibridge_csharp/Save/` | `src/Host/`，接上 Desktop Bridge 之後只當退路 | 3 |
-| 啟動與組裝 | `pbibridge_csharp/Program.cs` | `src/Host/` | 4 |
-| 儀表板 | `PowerBI_Visualizer.html` | `src/Console/` | 4 |
-| API 說明 | `PowerBI_Visualizer.html` 的「API 文件」分頁（`<template id="apiDoc">`），手寫 | 由操作目錄產生 | 1 |
+| 存檔 | `src/Host/Save/` | `src/Host/`，接上 Desktop Bridge 之後只當退路 | 3 |
+| 啟動與組裝 | `src/Host/Program.cs` | 不變 | 完成 |
+| 儀表板 | `src/Console/PowerBI_Visualizer.html` | 不變 | 完成 |
+| API 說明 | `src/Console/PowerBI_Visualizer.html` 的「API 文件」分頁（`<template id="apiDoc">`），手寫 | 由操作目錄產生 | 1 |
 | 啟動檔 | `PBI AI Bridge.bat`、`tools/launcher-text.txt` | `installer/` | 4 |
 | 離線測試 | `tests/Core.Tests/`，寫入、改名與模型健檢的測試在 `Desktop/` | 不變，另加內容包的測試 | 2 |
 | 實機測試 | `tools/Test-DataGuard.ps1` | `tests/live/` | 4 |
 
-主機專案留在 `pbibridge_csharp/` 到階段 4，因為啟動檔與打包腳本依賴這個路徑，和安裝程式一起換只需要改一次。
+主機專案與儀表板原本排在階段 4 搬，2027-01-01 提前（見 `docs/decisions/plan-change-requests.md`）。專案檔與執行檔還叫 `pbibridge_csharp`，等階段 4 統一改名。`tests/` 留在最外層：CI 用 `main` 上的規則比對 `tests/Core.Tests/verdicts.txt`，換位置會被當成案例被刪除。
 
 ## 內容包
 
@@ -76,7 +76,7 @@
 | 查詢結果與模型結構太長 | PowerShell 端已完成：`Get-PbiMap` 與 `-Text` | MCP 轉接層沿用同一種格式，HTTP 格式不變 | 1 |
 | API 說明手寫 | 一個 HTML 檔，要人工保持一致 | 由操作目錄產生 | 1 |
 | 單檔太長（上限 400 行） | C# 已完成：`DataGuard.cs` 拆成 5 個檔案，`ModelOperations.cs` 拆成 7 個，逐行比對沒有改動。剩下 `tools/PBI-Bridge.ps1`（約 1,600 行） | 階段 1 之後凍結，不拆 | 完成 |
-| 儀表板是單一檔案 | `PowerBI_Visualizer.html` 約 2,900 行 | 拆成樣式、程式與文字資源 | 4 |
+| 儀表板是單一檔案 | `src/Console/PowerBI_Visualizer.html` 約 2,900 行 | 拆成樣式、程式與文字資源 | 4 |
 | 內部名稱不一致 | 命名空間 `PBIBridgeCSharp`，組件 `PbiBridge.*` | 產品名稱定案後一次改完 | 4 |
 | 兩支 hook 檢查同一組規則 | `.claude/hooks/guard-data-access.ps1` 的 5 條樣式都已在 `tools/guard/policy.txt` | 由使用者決定要不要移除舊的那支。移除後每個指令少啟動一次 PowerShell | 使用者 |
 | 沒有授權檔 | repo 是公開的，但沒有 `LICENSE` | 由使用者決定授權方式 | 使用者 |

@@ -88,8 +88,8 @@ run_quiet() {
 }
 
 build_target() {
-  if [ -f PbiBridge.sln ]; then echo PbiBridge.sln
-  elif [ -f pbibridge_csharp/pbibridge_csharp.csproj ]; then echo pbibridge_csharp/pbibridge_csharp.csproj
+  if [ -f src/PbiBridge.sln ]; then echo src/PbiBridge.sln
+  elif [ -f src/Host/pbibridge_csharp.csproj ]; then echo src/Host/pbibridge_csharp.csproj
   fi
 }
 
@@ -103,12 +103,12 @@ do_build() {
 # Tests always run in CI. Locally they run only after the owner has opted in,
 # because running freshly built test assemblies has to be cleared with the antivirus first.
 do_tests() {
-  [ -f PbiBridge.sln ] || return 0
+  [ -f src/PbiBridge.sln ] || return 0
   if [ -z "${GITHUB_ACTIONS:-}" ] && [ "$(git config --bool pbi.localTests 2>/dev/null || true)" != true ]; then
     say "guard: skip  dotnet test (runs in CI; the owner can enable it here with: git config pbi.localTests true)"
     return 0
   fi
-  run_quiet "dotnet test ($CONFIG)" dotnet test PbiBridge.sln -c "$CONFIG" --nologo -v q
+  run_quiet "dotnet test ($CONFIG)" dotnet test src/PbiBridge.sln -c "$CONFIG" --nologo -v q
 }
 
 ps_exe() {

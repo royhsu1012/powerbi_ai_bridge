@@ -8,7 +8,7 @@
 #   .\tools\Build-ShareBundle.ps1 -Version 1.2        # 自訂版本字串
 #   .\tools\Build-ShareBundle.ps1 -SelfTest           # 只測外洩掃描本身有沒有效，不打包
 #
-# 為什麼要這支：專案資料夾裡有你操作過的模型產物 —— pbi\、snapshots\（模型結構）、PowerQuery_Scripts\
+# 為什麼要這支：專案資料夾裡有你操作過的模型產物 —— pbi\、my-data\ 的 snapshots\（模型結構）、PowerQuery_Scripts\
 # （M 腳本，含連線字串與伺服器位址）、audit\（查詢紀錄）。.gitignore 擋得住 GitHub，擋不住「直接壓縮資料夾」。
 #
 # 設計：
@@ -48,7 +48,7 @@ $Whitelist = @(
     '.gitignore'
     '.mcp.json'
     '.gitattributes'
-    'PowerBI_Visualizer.html'
+    'src\Console\PowerBI_Visualizer.html'
     'packs\README.md'
     'tools\PBI-Bridge.ps1'
     'tools\Get-McpHeaders.ps1'
@@ -56,38 +56,38 @@ $Whitelist = @(
     'tools\Test-BridgeClient.ps1'
     'tools\Build-ShareBundle.ps1'
     'tools\launcher-text.txt'
-    'pbibridge_csharp\Approval\DashboardRequest.cs'
-    'pbibridge_csharp\Approval\DataShapeGate.cs'
-    'pbibridge_csharp\Approval\HumanConfirm.cs'
-    'pbibridge_csharp\Approval\HumanPresence.cs'
-    'pbibridge_csharp\Approval\OpenTickets.cs'
-    'pbibridge_csharp\ConsoleSymbolWriter.cs'
-    'pbibridge_csharp\Endpoints\AllOpen.cs'
-    'pbibridge_csharp\Endpoints\Batch.cs'
-    'pbibridge_csharp\Endpoints\Catalog.cs'
-    'pbibridge_csharp\Endpoints\ConfirmPauseEndpoint.cs'
-    'pbibridge_csharp\Endpoints\ConnectorCalls.cs'
-    'pbibridge_csharp\Endpoints\Desktop.cs'
-    'pbibridge_csharp\Endpoints\Mcp.cs'
-    'pbibridge_csharp\Endpoints\Protection.cs'
-    'pbibridge_csharp\Endpoints\Query.cs'
-    'pbibridge_csharp\Endpoints\Read.cs'
-    'pbibridge_csharp\Endpoints\ReportStyle.cs'
-    'pbibridge_csharp\Endpoints\SaveAndRefresh.cs'
-    'pbibridge_csharp\Endpoints\Settings.cs'
-    'pbibridge_csharp\Endpoints\Snapshots.cs'
-    'pbibridge_csharp\Endpoints\Writes.cs'
-    'pbibridge_csharp\pbibridge_csharp.csproj'
-    'pbibridge_csharp\Program.cs'
-    'pbibridge_csharp\ReportValidation\ReportValidator.cs'
-    'pbibridge_csharp\Save\SaveScope.cs'
-    'pbibridge_csharp\Save\SendSave.cs'
-    'pbibridge_csharp\Stores\ApiKeyStore.cs'
-    'pbibridge_csharp\Stores\ModelKey.cs'
-    'pbibridge_csharp\Stores\ProtectionStore.cs'
-    'pbibridge_csharp\Stores\AutoSnapshotStore.cs'
-    'pbibridge_csharp\Stores\ReportStyleStore.cs'
-    'pbibridge_csharp\TextHelpers.cs'
+    'src\Host\Approval\DashboardRequest.cs'
+    'src\Host\Approval\DataShapeGate.cs'
+    'src\Host\Approval\HumanConfirm.cs'
+    'src\Host\Approval\HumanPresence.cs'
+    'src\Host\Approval\OpenTickets.cs'
+    'src\Host\ConsoleSymbolWriter.cs'
+    'src\Host\Endpoints\AllOpen.cs'
+    'src\Host\Endpoints\Batch.cs'
+    'src\Host\Endpoints\Catalog.cs'
+    'src\Host\Endpoints\ConfirmPauseEndpoint.cs'
+    'src\Host\Endpoints\ConnectorCalls.cs'
+    'src\Host\Endpoints\Desktop.cs'
+    'src\Host\Endpoints\Mcp.cs'
+    'src\Host\Endpoints\Protection.cs'
+    'src\Host\Endpoints\Query.cs'
+    'src\Host\Endpoints\Read.cs'
+    'src\Host\Endpoints\ReportStyle.cs'
+    'src\Host\Endpoints\SaveAndRefresh.cs'
+    'src\Host\Endpoints\Settings.cs'
+    'src\Host\Endpoints\Snapshots.cs'
+    'src\Host\Endpoints\Writes.cs'
+    'src\Host\pbibridge_csharp.csproj'
+    'src\Host\Program.cs'
+    'src\Host\ReportValidation\ReportValidator.cs'
+    'src\Host\Save\SaveScope.cs'
+    'src\Host\Save\SendSave.cs'
+    'src\Host\Stores\ApiKeyStore.cs'
+    'src\Host\Stores\ModelKey.cs'
+    'src\Host\Stores\ProtectionStore.cs'
+    'src\Host\Stores\AutoSnapshotStore.cs'
+    'src\Host\Stores\ReportStyleStore.cs'
+    'src\Host\TextHelpers.cs'
     'src\Connectors\Desktop\BatchRunner.cs'
     'src\Connectors\Desktop\DerivationLoader.cs'
     'src\Connectors\Desktop\Desktop.csproj'
@@ -138,7 +138,7 @@ $Whitelist = @(
     'src\Core\Packs\DataCatalog.cs'
     'src\Core\Packs\StyleChoiceFile.cs'
     'src\Core\Packs\StylePacks.cs'
-    'pbibridge_csharp\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
+    'src\Host\appsettings.template.json'    # 不是 appsettings.json —— 那份是這台電腦的設定
     '.claude\settings.json'
     '.claude\hooks\guard-data-access.ps1'
     'tools\guard\hook.ps1'                          # .claude\settings.json 會呼叫它；少了它每個動作都會報錯
@@ -329,7 +329,7 @@ if ($SelfTest) {
     if ($hits.Count) { $fail++; $hits | ForEach-Object { Write-Host "      $_" } }
 
     # 會被編譯的原始檔都要在白名單裡，少一個，拿到分享版的人就編譯不過
-    $compiled = @(foreach ($top in 'pbibridge_csharp', 'src') {
+    $compiled = @(foreach ($top in 'src') {
         Get-ChildItem -LiteralPath (Join-Path $ProjectRoot $top) -Recurse -File |
             Where-Object { $_.Extension -in '.cs', '.csproj' } |
             ForEach-Object { $_.FullName.Substring($ProjectRoot.Length).TrimStart('\') } |
@@ -363,7 +363,7 @@ try {
     $known = @($Whitelist | ForEach-Object { $_.ToLowerInvariant() })
     $skipNames = @('appsettings.json')
     $missed = @()
-    foreach ($sub in @('', 'tools', 'pbibridge_csharp', '.claude', '.claude\hooks')) {
+    foreach ($sub in @('', 'tools', 'src', 'src\Host', 'src\Console', '.claude', '.claude\hooks')) {
         $d = if ($sub) { Join-Path $ProjectRoot $sub } else { $ProjectRoot }
         if (-not (Test-Path -LiteralPath $d)) { continue }
         foreach ($f in @(Get-ChildItem -LiteralPath $d -File -Force)) {

@@ -11,7 +11,7 @@
     <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\src\Connectors\Desktop\Desktop.csproj" />
+    <ProjectReference Include="..\Connectors\Desktop\Desktop.csproj" />
   </ItemGroup>
 
   

@@ -196,7 +196,7 @@ TOM 的 `SaveChanges()` 只改 Power BI Desktop **記憶體中**的模型。畫�
 
 ### 快照是每個模型各自獨立的
 
-`snapshots/<檔名>_<路徑雜湊>/<時間戳>__標籤.json`
+`my-data/snapshots/<檔名>_<路徑雜湊>/<時間戳>__標籤.json`
 
 路徑雜湊是必要的：桌面的 `X.pbix` 和專案裡的 `X.pbip` 檔名相同但是**完全不同的模型**，
 混在一起會互相污染。`Get-PbiSnapshots` 只列出目前選定實例的快照，

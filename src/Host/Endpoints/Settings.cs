@@ -16,7 +16,7 @@ namespace PBIBridgeCSharp {
                 int? agentsLength = null;
                 try { if (File.Exists(agents)) agentsLength = File.ReadAllText(agents).Length; } catch { }
                 return Results.Ok(new {
-                    SettingsFile   = Path.Combine(projectRoot, "pbibridge_csharp", "appsettings.json"),
+                    SettingsFile   = Path.Combine(projectRoot, "src", "Host", "appsettings.json"),
                     DataProtection = new {
                         Enabled              = DataGuard.Enabled,
                         DenyColumns          = DataGuard.DenyColumns,

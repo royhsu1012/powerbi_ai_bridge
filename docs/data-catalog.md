@@ -88,6 +88,6 @@ data_catalog/
 | 改什麼 | 在哪裡 |
 |---|---|
 | 資料夾位置、讀哪些檔案 | `src/Core/Packs/DataCatalog.cs` 與 `tests/Core.Tests/Packs/DataCatalogTests.cs` |
-| 標題、摘要、表格與停用標記的解析 | `PowerBI_Visualizer.html` 的 `parsePage` |
-| 「這份模型用到的」怎麼比對 | `PowerBI_Visualizer.html` 的 `catalogOfModel` |
+| 標題、摘要、表格與停用標記的解析 | `src/Console/PowerBI_Visualizer.html` 的 `parsePage` |
+| 「這份模型用到的」怎麼比對 | `src/Console/PowerBI_Visualizer.html` 的 `catalogOfModel` |
 | 從 wiki 產生檔案 | 自己的 `data_catalog\build_catalog.py` |

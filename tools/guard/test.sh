@@ -40,10 +40,10 @@ setup_commit() { commit "$1" > /dev/null 2>&1 || { echo "selftest: setup commit 
 # A fresh throwaway repository with the guard installed and one commit on main.
 new_box() {
   rm -rf "$WORK"
-  mkdir -p "$BOX/tools/guard" "$BOX/.githooks" "$BOX/pbibridge_csharp" "$BOX/docs/plan" "$BOX/docs/decisions" "$STUBS"
+  mkdir -p "$BOX/tools/guard" "$BOX/.githooks" "$BOX/src/Host" "$BOX/docs/plan" "$BOX/docs/decisions" "$STUBS"
   cp "$REAL_ROOT/tools/guard/guard.sh" "$REAL_ROOT/tools/guard/policy.txt" "$REAL_ROOT/tools/guard/test.sh" "$BOX/tools/guard/"
   cp "$REAL_ROOT/.githooks/pre-commit" "$BOX/.githooks/"
-  printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <PackageReference Include="A" Version="1" />\n  </ItemGroup>\n</Project>\n' > "$BOX/pbibridge_csharp/pbibridge_csharp.csproj"
+  printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <PackageReference Include="A" Version="1" />\n  </ItemGroup>\n</Project>\n' > "$BOX/src/Host/pbibridge_csharp.csproj"
   echo "plan" > "$BOX/docs/plan/productization-plan.md"
   echo "readme" > "$BOX/README.md"
   # Stand-ins for dotnet and PowerShell: they succeed unless a "fail" marker file exists.
@@ -132,13 +132,13 @@ expect_fail "renaming a guard file away is refused without the label" env PBI_GU
 
 new_box
 branch pkg
-sed 's|  </ItemGroup>|    <PackageReference Include="B" Version="2" />\n  </ItemGroup>|' "$BOX/pbibridge_csharp/pbibridge_csharp.csproj" > "$BOX/p.new"; mv "$BOX/p.new" "$BOX/pbibridge_csharp/pbibridge_csharp.csproj"
+sed 's|  </ItemGroup>|    <PackageReference Include="B" Version="2" />\n  </ItemGroup>|' "$BOX/src/Host/pbibridge_csharp.csproj" > "$BOX/p.new"; mv "$BOX/p.new" "$BOX/src/Host/pbibridge_csharp.csproj"
 g add -A; setup_commit "add a package"
 expect_fail "adding a package reference is refused without the label" env PBI_GUARD_BASE=main sh -c "cd '$BOX' && sh tools/guard/guard.sh ci"
 
 new_box
 branch csproj
-sed 's|<Project Sdk="Microsoft.NET.Sdk">|<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><Nullable>enable</Nullable></PropertyGroup>|' "$BOX/pbibridge_csharp/pbibridge_csharp.csproj" > "$BOX/p.new"; mv "$BOX/p.new" "$BOX/pbibridge_csharp/pbibridge_csharp.csproj"
+sed 's|<Project Sdk="Microsoft.NET.Sdk">|<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><Nullable>enable</Nullable></PropertyGroup>|' "$BOX/src/Host/pbibridge_csharp.csproj" > "$BOX/p.new"; mv "$BOX/p.new" "$BOX/src/Host/pbibridge_csharp.csproj"
 g add -A; setup_commit "other project change"
 expect_ok "a project change that adds no package needs no label" env PBI_GUARD_BASE=main sh -c "cd '$BOX' && sh tools/guard/guard.sh ci"
 
