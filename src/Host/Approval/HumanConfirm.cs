@@ -61,7 +61,7 @@ namespace PBIBridgeCSharp {
             /// <summary>為什麼沒有獲得同意。只講原因；「所以什麼沒有發生」由呼叫端接在後面。</summary>
             public static string Explain(Answer a) => a switch {
                 Answer.No          => "你在確認視窗選了「否」。",
-                Answer.Timeout     => $"確認視窗 {TimeoutSeconds} 秒內沒有人回答，當成「否」。視窗可能在另一個螢幕，或沒有跳到最前面 —— 再試一次，並按 Alt+Tab 找它。",
+                Answer.Timeout     => $"確認視窗 {TimeoutSeconds} 秒內沒有人回答，當成「否」。視窗可能在另一個螢幕，或沒有跳到最前面，下次可以按 Alt+Tab 找。先告訴使用者，他說可以之前不要再送。",
                 Answer.Busy        => "已經有另一個確認視窗開著，請先回答那一個。",
                 Answer.CoolingDown => $"剛剛才按過「否」或逾時，{CooldownSeconds} 秒內不會再跳出確認視窗。",
                 _                  => "這台電腦現在跳不出確認視窗（服務可能不是在你的桌面工作階段裡執行的）。"

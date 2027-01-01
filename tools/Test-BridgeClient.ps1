@@ -315,6 +315,11 @@ if ((Test-Path -LiteralPath $opsFile) -and $page) {
     }
 }
 
+# 沒有人回答時，AI 讀到的那句話不能叫它再試一次（P-054）。使用者在頁面上看到的是另一句，寫在 refusalText。
+$confirm = [System.IO.File]::ReadAllText((Join-Path $root 'src\Host\Approval\HumanConfirm.cs'))
+$timeout = [regex]::Match($confirm, 'Answer\.Timeout\s*=>\s*\$"([^\r\n]*)"').Groups[1].Value
+Check "確認視窗沒有人回答：請 AI 先告訴使用者，不叫它重送" ($timeout -match '他說可以之前不要再送' -and $timeout -notmatch '再試一次') $timeout
+
 # 儀表板（PowerBI_Visualizer.html）。這三件事壞掉的時候沒有任何錯誤訊息：頁面連到外面去（這是管資料外流的工具）、
 # 呼叫了服務沒有的端點、「資料保護」分頁的標題和服務認的那一串對不上
 # （服務靠視窗標題判斷「一鍵關閉保護」是不是使用者本人在那一頁按的）。
