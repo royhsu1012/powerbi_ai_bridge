@@ -91,6 +91,7 @@ $oldName = '🚀|終極'
 $shown   = @(Get-ChildItem -LiteralPath $root -File | Where-Object { $_.Extension -in '.md', '.html' }) +
            @(Get-ChildItem -LiteralPath (Join-Path $root 'docs') -Filter *.md) +
            @(Get-ChildItem -LiteralPath (Join-Path $root 'tools') -File | Where-Object { $_.Extension -in '.ps1', '.txt' })
+$shown  += @(Get-ChildItem -LiteralPath (Join-Path $root 'src\Console') -Filter *.html)
 $stale   = @($shown | Where-Object { $_.Name -ne 'Test-BridgeClient.ps1' -and
                                      [regex]::IsMatch([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8), $oldName) })
 Check "文件與畫面：沒有舊的啟動檔名稱" ($stale.Count -eq 0) "還在用舊名稱：$($stale.Name -join '、')"
@@ -113,13 +114,13 @@ $misjudged = @()
 if ($compare.Success) {
     $decide  = [scriptblock]::Create(($compare.Groups[1].Value -replace '\bexit (\d)', 'return $1'))
     $box     = Join-Path ([System.IO.Path]::GetTempPath()) "pbi-launcher-$PID\bin\app"     # 上層有 bin 也不能影響判斷
-    $stamp   = 'pbibridge_csharp\bin\Release\build.stamp'
-    $sources = 'pbibridge_csharp\Program.cs', 'pbibridge_csharp\pbibridge_csharp.csproj', 'pbibridge_csharp\Endpoints\A.cs',
+    $stamp   = 'src\Host\bin\Release\build.stamp'
+    $sources = 'src\Host\Program.cs', 'src\Host\pbibridge_csharp.csproj', 'src\Host\Endpoints\A.cs',
                'src\Core\Core.csproj', 'src\Core\Guard\A.cs', 'src\Connectors\Desktop\A.cs'
-    $others  = 'pbibridge_csharp\obj\A.cs', 'src\Core\obj\A.cs', 'src\Core\bin\A.cs', 'pbibridge_csharp\appsettings.json'
+    $others  = 'src\Host\obj\A.cs', 'src\Core\obj\A.cs', 'src\Core\bin\A.cs', 'src\Host\appsettings.json'
     $oldEnv  = $env:ROOT, $env:PROJECT, $env:STAMP
     try {
-        $env:ROOT = "$box\"; $env:PROJECT = "$box\pbibridge_csharp"; $env:STAMP = "$box\$stamp"
+        $env:ROOT = "$box\"; $env:PROJECT = "$box\src\Host"; $env:STAMP = "$box\$stamp"
         $built = [DateTime]::SpecifyKind([DateTime]'2026-01-01', 'Utc')
         foreach ($f in @($sources) + $others + $stamp) {
             $path = Join-Path $box $f
@@ -141,6 +142,39 @@ if ($compare.Success) {
 }
 Check "啟動檔 .bat：比對範圍涵蓋所有 .cs 與 .csproj" ($compare.Success -and $misjudged.Count -eq 0) `
       $(if ($compare.Success) { "改了這些檔案時判斷錯誤：$($misjudged -join '、')" } else { "找不到比對修改時間的那一行" })
+
+# 換過資料夾之後，啟動檔要把舊位置的設定與記錄帶過去。設定裡有保護的通用規則：沒帶到的話，
+# 下一步會從範本建一份新的，使用者自己加的規則就不見了，畫面上也看不出來。一樣把那一行拿出來對著假的資料夾跑。
+$moveOld  = [regex]::Match($batText, '(?m)^powershell -NoProfile -Command "(\$r=\$env:ROOT;[^"\r\n]*)"')
+$moveBad  = @()
+if ($moveOld.Success) {
+    $carry  = [scriptblock]::Create(($moveOld.Groups[1].Value -replace '\bexit (\$n|\d+)', 'return $1'))
+    $top    = Join-Path ([System.IO.Path]::GetTempPath()) "pbi-move-$PID"
+    $put    = { param($rel, $text) $p = Join-Path $top $rel; [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $p)); [System.IO.File]::WriteAllText($p, $text) }
+    $has    = { param($rel, $text) $p = Join-Path $top $rel; (Test-Path -LiteralPath $p) -and [System.IO.File]::ReadAllText($p) -eq $text }
+    $pairs  = @(@('pbibridge_csharp\appsettings.json', 'src\Host\appsettings.json'), @('audit\a.tsv', 'my-data\audit\a.tsv'),
+                @('snapshots\m\s.json', 'my-data\snapshots\m\s.json'), @('PowerQuery_Scripts\m\q.pq', 'my-data\PowerQuery_Scripts\m\q.pq'))
+    $oldEnv = $env:ROOT
+    try {
+        $env:ROOT = "$top\"
+        foreach ($p in $pairs) { & $put $p[0] 'old' }
+        # 搬不動要停下來，不能當成沒事繼續往下做
+        $lock = [System.IO.File]::Open((Join-Path $top $pairs[0][0]), 'Open', 'Read', 'None')
+        try { if ((& $carry) -in 0, 10) { $moveBad += '檔案被開著時沒有回報失敗' } } finally { $lock.Dispose() }
+        if (-not (& $has $pairs[0][0] 'old')) { $moveBad += '搬不動時舊的設定不見了' }
+        if ((& $carry) -ne 10) { $moveBad += '沒有回報搬過' }
+        foreach ($p in $pairs) { if (-not (& $has $p[1] 'old')) { $moveBad += "沒有搬到：$($p[1])" } }
+        if ((& $carry) -ne 0) { $moveBad += '已經搬完還說搬過' }
+        & $put $pairs[0][0] 'older'
+        if ((& $carry) -ne 0 -or -not (& $has $pairs[0][1] 'old')) { $moveBad += '蓋掉了新位置的設定' }
+    } catch { $moveBad += $_.Exception.Message } finally {
+        $env:ROOT = $oldEnv
+        if (Test-Path -LiteralPath $top) { [System.IO.Directory]::Delete($top, $true) }
+    }
+}
+Check "啟動檔 .bat：舊位置的設定與記錄會搬到新的位置，不會蓋掉新的" ($moveOld.Success -and $moveBad.Count -eq 0) `
+      $(if ($moveOld.Success) { $moveBad -join '、' } else { '找不到負責搬的那一行' })
+Check "啟動檔 .bat：先搬舊的設定，才從範本建立新的" ($moveOld.Success -and $moveOld.Index -lt $batText.IndexOf('copy /y "%TEMPLATE%"')) "順序反了，舊的保護規則會被範本取代"
 
 # 啟動檔畫面上的中文放在 tools\launcher-text.txt（.bat 只能有 ASCII），.bat 依代號印出。
 # 代號對不上時 .bat 什麼都不印、也不報錯；提問行對不上更糟 —— choice 沒有執行，
@@ -211,7 +245,7 @@ if ($textOk -and $bats.Count -ge 1) {
 
 # 金鑰不在專案資料夾裡：範本如果又長出金鑰欄位，啟動檔會把它原樣複製成 appsettings.json，
 # 使用者就會以為要自己填一把（而服務根本不讀它）
-$template = Join-Path $root 'pbibridge_csharp\appsettings.template.json'
+$template = Join-Path $root 'src\Host\appsettings.template.json'
 if (Test-Path -LiteralPath $template) {
     $cfg = $null
     try { $cfg = Get-Content -LiteralPath $template -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
@@ -236,9 +270,9 @@ if (Test-Path -LiteralPath $desktopProj) {
 }
 
 # API 說明要列出程式裡的每一個端點，文件提到的指令都要存在。改名或新增時最容易漏掉這兩件。
-$apiSources = @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints') -Filter *.cs -ErrorAction SilentlyContinue) +
-              @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp') -Filter *.cs -ErrorAction SilentlyContinue)
-$apiPage = Join-Path $root 'PowerBI_Visualizer.html'        # API 文件是儀表板的一個分頁，內容在 <template id="apiDoc"> 裡
+$apiSources = @(Get-ChildItem -LiteralPath (Join-Path $root 'src\Host\Endpoints') -Filter *.cs -ErrorAction SilentlyContinue) +
+              @(Get-ChildItem -LiteralPath (Join-Path $root 'src\Host') -Filter *.cs -ErrorAction SilentlyContinue)
+$apiPage = Join-Path $root 'src\Console\PowerBI_Visualizer.html'        # API 文件是儀表板的一個分頁，內容在 <template id="apiDoc"> 裡
 if ($apiSources.Count -gt 0 -and (Test-Path -LiteralPath $apiPage)) {
     $inCode = @($apiSources | ForEach-Object { [regex]::Matches([System.IO.File]::ReadAllText($_.FullName), '\.Map(?:Get|Post|Put|Delete)\("(/api/[^"]+)"') } |
         ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
@@ -254,7 +288,7 @@ if ($apiSources.Count -gt 0 -and (Test-Path -LiteralPath $apiPage)) {
 $clientText = [System.IO.File]::ReadAllText((Join-Path $root 'tools\PBI-Bridge.ps1'))
 $commands   = @([regex]::Matches($clientText, '(?m)^function ([\w-]+)') | ForEach-Object { $_.Groups[1].Value })
 # 規範、手冊、儀表板頁面（含教學）、開發文件與風格範例。docs\decisions 是紀錄，會提到已經移除的指令，不查；計畫檔只在擁有者的電腦上。
-$guides     = @('AGENTS.md', 'README.md', 'PowerBI_Visualizer.html' | ForEach-Object { Join-Path $root $_ }) +
+$guides     = @('AGENTS.md', 'README.md', 'src\Console\PowerBI_Visualizer.html' | ForEach-Object { Join-Path $root $_ }) +
               @('docs', 'docs\plan', 'packs\style.neutral' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $root $_) -Filter *.md -ErrorAction SilentlyContinue } |
                   Where-Object { $_.Name -ne 'productization-plan.md' } | ForEach-Object { $_.FullName })
 $unknown    = @($guides | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
@@ -284,7 +318,7 @@ if ((Test-Path -LiteralPath $opsFile) -and $page) {
 # 儀表板（PowerBI_Visualizer.html）。這三件事壞掉的時候沒有任何錯誤訊息：頁面連到外面去（這是管資料外流的工具）、
 # 呼叫了服務沒有的端點、「資料保護」分頁的標題和服務認的那一串對不上
 # （服務靠視窗標題判斷「一鍵關閉保護」是不是使用者本人在那一頁按的）。
-$dashFile = Join-Path $root 'PowerBI_Visualizer.html'
+$dashFile = Join-Path $root 'src\Console\PowerBI_Visualizer.html'
 if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
     $dash     = [System.IO.File]::ReadAllText($dashFile)
     $outside  = @([regex]::Matches($dash, '(?i)(?:src|href)\s*=\s*["'']\s*(?:https?:)?//(?!localhost[:/])[^"'']+|@import|url\(\s*["'']?https?:') | ForEach-Object { $_.Value })
@@ -292,7 +326,7 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
     $called   = @([regex]::Matches($dash, '[''"`](/api/[a-z][a-z/-]*[a-z])') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     $missing  = @($called | Where-Object { $inCode -notcontains $_ })
     Check "儀表板：呼叫的端點服務都有（$($called.Count) 個）" ($called.Count -gt 0 -and $missing.Count -eq 0) "服務沒有：$($missing -join '、')"
-    $presence = [System.IO.File]::ReadAllText((Join-Path $root 'pbibridge_csharp\Approval\HumanPresence.cs'))
+    $presence = [System.IO.File]::ReadAllText((Join-Path $root 'src\Host\Approval\HumanPresence.cs'))
     $mark     = [regex]::Match($presence, 'DashboardTitleMark\s*=\s*"([^"]+)"').Groups[1].Value
     $titles   = [regex]::Match($dash, '(?s)const PAGE_TITLE = \{(.*?)\};').Groups[1].Value
     $pairs    = @([regex]::Matches($titles, "(\w+):\s*'([^']*)'") | ForEach-Object { [pscustomobject]@{ View = $_.Groups[1].Value; Title = $_.Groups[2].Value } })
@@ -330,15 +364,15 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
 
 # 報表風格是「風格文件」，不綁任何一家公司（2026-12-17 的決定）。程式、頁面與給 AI 的規範裡不該再出現公司名稱；
 # 說明書裡交代舊版模式怎麼接續的那幾句不在這裡檢查。
-$neutralFiles = @('PowerBI_Visualizer.html', 'AGENTS.md', 'tools\PBI-Bridge.ps1', 'tools\Build-ShareBundle.ps1',
+$neutralFiles = @('src\Console\PowerBI_Visualizer.html', 'AGENTS.md', 'tools\PBI-Bridge.ps1', 'tools\Build-ShareBundle.ps1',
                   'packs\README.md', 'packs\style.neutral\pack.yaml', 'packs\style.neutral\guide.md', 'packs\style.neutral\theme.json', 'packs\style.neutral\README.md') +
-                 @(Get-ChildItem -LiteralPath (Join-Path $root 'pbibridge_csharp\Endpoints'), (Join-Path $root 'pbibridge_csharp\Stores'), (Join-Path $root 'src\Core\Packs') -Filter *.cs |
+                 @(Get-ChildItem -LiteralPath (Join-Path $root 'src\Host\Endpoints'), (Join-Path $root 'src\Host\Stores'), (Join-Path $root 'src\Core\Packs') -Filter *.cs |
                    ForEach-Object { $_.FullName.Substring($root.Length).TrimStart('\') })
 $named = @($neutralFiles | Where-Object { $p = Join-Path $root $_; (Test-Path -LiteralPath $p) -and [System.IO.File]::ReadAllText($p) -match '(?i)moxa' })
 Check "報表風格：程式、頁面與規範不出現公司名稱（$($neutralFiles.Count) 個檔案）" ($neutralFiles.Count -gt 12 -and $named.Count -eq 0) "出現在：$($named -join '、')"
 
 # .NET 的版本也寫在好幾個地方。啟動檔的輸出路徑沒跟著改，會一直跑舊版的服務而沒有任何錯誤訊息。
-$projects = @('pbibridge_csharp\pbibridge_csharp.csproj', 'src\Core\Core.csproj', 'src\Connectors\Desktop\Desktop.csproj', 'tests\Core.Tests\Core.Tests.csproj' |
+$projects = @('src\Host\pbibridge_csharp.csproj', 'src\Core\Core.csproj', 'src\Connectors\Desktop\Desktop.csproj', 'tests\Core.Tests\Core.Tests.csproj' |
     ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
 if ($projects.Count -gt 0) {
     $tfms  = @($projects | ForEach-Object { [regex]::Match((Get-Content -LiteralPath $_ -Raw -Encoding UTF8), '<TargetFramework>net(\d+)\.0<').Groups[1].Value } | Sort-Object -Unique)
@@ -1165,7 +1199,7 @@ foreach ($m in [regex]::Matches([IO.File]::ReadAllText((Join-Path $root 'src\Cor
     $recordFields[$m.Groups[1].Value] = @([regex]::Matches($m.Groups[2].Value, '(\w+)\s*(?:=[^,]*)?(?:,|$)') | ForEach-Object { $_.Groups[1].Value })
 }
 $routeRecord = @{}
-foreach ($f in Get-ChildItem (Join-Path $root 'pbibridge_csharp\Endpoints') -Filter *.cs) {
+foreach ($f in Get-ChildItem (Join-Path $root 'src\Host\Endpoints') -Filter *.cs) {
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), 'MapPost\("(/api/[a-z-]+)",\s*(?:async\s*)?\((\w+)\??\s+\w+')) {
         $routeRecord[$m.Groups[1].Value] = $m.Groups[2].Value
     }
@@ -1215,7 +1249,7 @@ $notOffline = @{
     'Get-PbiApiKey'   = '讀真的金鑰檔；自我檢查不碰金鑰'
     'Invoke-PbiApi'   = '已在 ②-a 用真的函式測過'
     'Test-PbiBridge'  = '直接連服務的 /ping，需要服務在跑'
-    'Get-PbiMQuery'   = '會把 M 腳本寫進 PowerQuery_Scripts\，自我檢查不產生檔案'
+    'Get-PbiMQuery'   = '會把 M 腳本寫進 my-data\PowerQuery_Scripts\，自我檢查不產生檔案'
     'Get-PbiHelp'     = '只印指令清單'
 }
 $tokens = $null; $errors = $null

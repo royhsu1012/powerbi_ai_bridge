@@ -10,14 +10,14 @@ namespace PBIBridgeCSharp {
         // =====================================================================
 
         /// <summary>
-        /// 從執行檔位置往上找專案根 —— 判斷依據是「這一層底下有 pbibridge_csharp 資料夾」。
+        /// 從執行檔位置往上找專案根 —— 判斷依據是「這一層底下有 src\Host 資料夾」。
         /// 用途是讓快照落在專案根，而不是 bin\Release\net10.0（那裡會被 dotnet clean 清掉）。
         /// 找不到就回 null，呼叫端自行退回 BaseDirectory。
         /// </summary>
         static string? FindProjectRoot() {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            for (int i = 0; i < 6 && dir != null; i++, dir = dir.Parent) {
-                if (Directory.Exists(Path.Combine(dir.FullName, "pbibridge_csharp")))
+            for (int i = 0; i < 8 && dir != null; i++, dir = dir.Parent) {
+                if (Directory.Exists(Path.Combine(dir.FullName, "src", "Host")))
                     return dir.FullName;
             }
             return null;
@@ -59,13 +59,13 @@ namespace PBIBridgeCSharp {
             //    所有路徑都從執行中的 PBIDesktop 行程推導（見 DiscoverInstances）。
 
             // 快照資料夾。留空是常態（複製給別人時 template 就是留空）——
-            // 此時落在專案根的 snapshots\，不是 AppContext.BaseDirectory。
+            // 此時落在專案根的 my-data\snapshots\，不是 AppContext.BaseDirectory。
             // 後者是 bin\Release\net10.0，dotnet clean 或手動刪 bin 會把所有退路一起清掉。
             // 設定裡若給相對路徑，也一律相對專案根解析，理由相同。
             var projectRoot  = FindProjectRoot() ?? AppContext.BaseDirectory;
             var snapshotPath = config["PowerBI:SnapshotPath"];
             snapshotPath = string.IsNullOrWhiteSpace(snapshotPath)
-                ? Path.Combine(projectRoot, "snapshots")
+                ? Path.Combine(projectRoot, "my-data", "snapshots")
                 : Path.GetFullPath(snapshotPath, projectRoot);
             Directory.CreateDirectory(snapshotPath);
 
@@ -83,7 +83,7 @@ namespace PBIBridgeCSharp {
             DataGuard.MaxAggregateRows = config.GetValue<int?>("DataProtection:MaxAggregateRows") ?? 300;
             DataGuard.InitPseudonymKey(apiKey);
 
-            var auditDir = Path.Combine(projectRoot, "audit");
+            var auditDir = Path.Combine(projectRoot, "my-data", "audit");
             // 風格文件：一個資料夾一份，每次請求現讀（見 StylePacks）
             var packsRoot = Path.Combine(projectRoot, "packs");
             Directory.CreateDirectory(auditDir);
@@ -193,8 +193,8 @@ namespace PBIBridgeCSharp {
             // 所以把金鑰放進「只有本機拿得到」的頁面，不會降低安全性。
             // 每次請求都重新讀檔：改 HTML 不必重新編譯。
             IResult ServePage(HttpContext ctx, string fileName, bool injectKey) {
-                var path = Path.Combine(projectRoot, fileName);
-                if (!File.Exists(path)) return Results.NotFound($"找不到 {fileName}（應位於 {projectRoot}）");
+                var path = Path.Combine(projectRoot, "src", "Console", fileName);
+                if (!File.Exists(path)) return Results.NotFound($"找不到 {fileName}（應位於 {Path.GetDirectoryName(path)}）");
                 var html = File.ReadAllText(path, System.Text.Encoding.UTF8);
                 if (injectKey) {
                     var script = $"<script>window.PBI_API_KEY = {System.Text.Json.JsonSerializer.Serialize(apiKey)};</script>";

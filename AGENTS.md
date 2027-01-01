@@ -113,7 +113,7 @@ Get-PbiOverview                 # 開了多個 Power BI：Get-PbiOverview <檔�
 
 - `tools\*.ps1` 與 `.claude\hooks\*.ps1` 要保留 UTF-8 BOM。`PBI AI Bridge.bat` 只能有 ASCII 字元、行尾是 CRLF，畫面文字改 `tools\launcher-text.txt`。改完跑 `tools\Test-BridgeClient.ps1`。
 - 分享一律用 `tools\Build-ShareBundle.ps1`，不要直接複製或壓縮資料夾。新增要分享的檔案時，加進那支腳本的白名單。
-- `snapshots\`、`PowerQuery_Scripts\`、`audit\` 有模型結構、M 腳本與查詢紀錄：不要整份讀進 context，也不要提交。不要在這裡放特定模型的產物，需要時取得當下的真實狀態。不相干的專案請放到外面。
+- `my-data\`（`snapshots`、`PowerQuery_Scripts`、`audit`）有模型結構、M 腳本與查詢紀錄：不要整份讀進 context，也不要提交。不要在這裡放特定模型的產物，需要時取得當下的真實狀態。不相干的專案請放到外面。
 - 有些代理在動手之前有 hook 檢查，有些沒有。hook 只看文字與路徑，**沒被擋到不代表可以做**。
 
 ## 7. 用到才讀

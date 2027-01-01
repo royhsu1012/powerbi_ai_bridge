@@ -2108,7 +2108,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                 '這份模型的保護設定檔讀不出來。為了安全，AI 的查詢現在全部被擋下。按「重設」清掉重來（會跳出確認視窗）。',
                 '<button class="btn btn-ghost btn-sm" type="button" data-reset>重設</button>'));
             if (!prot.enabled) notices.push(banner('warn', 'alert',
-                '<b>資料保護目前是關閉的</b>：AI 可以讀到任何欄位的內容，這一頁的設定不會生效。要開啟，把 pbibridge_csharp\\appsettings.json 裡 DataProtection 的 Enabled 改成 true，關掉黑窗，再重新雙擊啟動檔。'));
+                '<b>資料保護目前是關閉的</b>：AI 可以讀到任何欄位的內容，這一頁的設定不會生效。要開啟，把 src\\Host\\appsettings.json 裡 DataProtection 的 Enabled 改成 true，關掉黑窗，再重新雙擊啟動檔。'));
             if (!prot.canSave) notices.push(banner('', 'alert',
                 '服務認不出這份報表（沒有檔名，模型裡也還沒有可以辨識的欄位），設定沒有地方記。先在 Power BI 按 Ctrl+S 存檔，再回來按「重新掃描」。'));
             if (prot.inheritedFrom) notices.push(banner('', 'check',
@@ -3103,7 +3103,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         function renderCustom() {
             const st = side.settings;
             const cfg = st?.data ? (field(st.data, 'dataProtection') || {}) : null;
-            const file = (st?.data && field(st.data, 'settingsFile')) || 'pbibridge_csharp\\appsettings.json';
+            const file = (st?.data && field(st.data, 'settingsFile')) || 'src\\Host\\appsettings.json';
             const waiting = st?.missing ? '重新啟動服務之後，這裡會列出目前的值。' : st?.error ? `讀不到設定：${esc(st.error)}` : '讀取中…';
             const n = levelCounts();
 

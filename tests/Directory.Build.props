@@ -1,0 +1,4 @@
+<Project>
+  <!-- 測試專案不在 src\ 底下，MSBuild 不會自己找到那一份。沒有這一行，測試用的套件就不會檢查已知弱點 -->
+  <Import Project="..\src\Directory.Build.props" />
+</Project>

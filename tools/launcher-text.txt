@@ -54,6 +54,8 @@ R_PROBLEM|有問題
 R_CREATED|第一次使用，已從範本建立
 R_FIRST|需要下載
 R_CACHED|這台電腦已經有了，直接沿用
+R_MOVED|OK，舊的設定與記錄已經搬到新的位置
+R_MOVED|      快照、Power Query 備份與查詢記錄現在都在 my-data 資料夾。
 R_UPTODATE|已是最新
 R_BUILD|需要編譯，通常 30 秒
 R_BUILD|      有時要 2 到 3 分鐘，畫面不會動。請不要關掉這個視窗。
@@ -61,7 +63,7 @@ R_BUILD|      有時要 2 到 3 分鐘，畫面不會動。請不要關掉這個
 # ── [1/5] 檔案 ───────────────────────────────────────────────────────────────
 INCOMPLETE|
 INCOMPLETE|      [錯誤] 這個資料夾少了一些檔案。
-INCOMPLETE|      應該要有 pbibridge_csharp\Program.cs 與 appsettings.template.json。
+INCOMPLETE|      應該要有 src\Host\Program.cs 與 appsettings.template.json。
 INCOMPLETE|
 INCOMPLETE|      你拿到的副本不完整。請重新取得整個資料夾，並且先解壓縮 ——
 INCOMPLETE|      不要直接在壓縮檔裡面執行。
@@ -147,10 +149,16 @@ PROTECTION|      英文欄名受到保護 —— 中文欄名幾乎全部是開�
 PROTECTION|      ------------------------------------------------------------
 PROTECTION|
 
+MOVE_FAIL|
+MOVE_FAIL|      [錯誤] 舊的設定或記錄搬不到新的位置。
+MOVE_FAIL|
+MOVE_FAIL|      多半是有程式開著裡面的檔案。請關掉它，再重新雙擊這個啟動檔。
+MOVE_FAIL|      舊的檔案還在原地，沒有遺失。
+MOVE_FAIL|
 CONFIG_FAIL|
-CONFIG_FAIL|      [錯誤] 無法建立 pbibridge_csharp\appsettings.json。
+CONFIG_FAIL|      [錯誤] 無法建立 src\Host\appsettings.json。
 CONFIG_FAIL|
-CONFIG_FAIL|      請手動處理：在 pbibridge_csharp 資料夾裡，把 appsettings.template.json
+CONFIG_FAIL|      請手動處理：在 src\Host 資料夾裡，把 appsettings.template.json
 CONFIG_FAIL|      複製一份、改名成 appsettings.json，然後重新雙擊這個啟動檔。
 CONFIG_FAIL|
 

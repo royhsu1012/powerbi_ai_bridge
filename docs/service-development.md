@@ -1,6 +1,6 @@
 # 修改服務本身：專案結構、建置與重啟
 
-> 這是 [AGENTS.md](../AGENTS.md) 的延伸，用到才讀：要改服務的程式（`pbibridge_csharp\`、`src\`）、設定檔、啟動檔、hook 或 `tools\*.ps1` 之前，先把這一份讀完。
+> 這是 [AGENTS.md](../AGENTS.md) 的延伸，用到才讀：要改服務的程式（`src\`）、設定檔、啟動檔、hook 或 `tools\*.ps1` 之前，先把這一份讀完。
 > 資料保護、防毒相容與確認視窗的規矩一律以 AGENTS.md 為準。
 
 ## 專案結構
@@ -27,7 +27,7 @@ PBI_AI_Bridge/
 │                                     ⚠️ 只能有 ASCII 字元、行尾必須 CRLF（cmd 以位元組定位，否則 goto 會錯位）。
 │                                     畫面文字在 tools\launcher-text.txt，.bat 只寫代號（call :SAY 代號）
 ├── .mcp.json                     ← Claude Code 的 MCP 連線設定；標頭由 tools\Get-McpHeaders.ps1 提供。入口在 Endpoints\Mcp.cs，工具在 src\Core\Mcp\
-├── PowerBI_Visualizer.html        ← 網頁儀表板：總覽、資料保護、模型、資料表說明、客製五個分頁，加上左下角的「API 文件」（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
+├── src/Console/PowerBI_Visualizer.html ← 網頁儀表板：總覽、資料保護、模型、資料表說明、客製五個分頁，加上左下角的「API 文件」（使用者在「資料保護」逐欄設定 AI 能讀什麼）。
 │                                     由服務在 http://localhost:5500/ 提供並帶入金鑰（直接雙擊會自動轉址）
 ├── data_catalog/                  ← 資料表說明，使用者自己放的（也可以放在上一層）。公司內部的內容，不進 repo 與分享包。
 │                                     格式與更新方式見 docs/data-catalog.md，由 src/Core/Packs/DataCatalog.cs 讀
@@ -43,7 +43,7 @@ PBI_AI_Bridge/
 │   └── launcher-text.txt          ← 啟動檔畫面上的所有中文（UTF-8，「代號|文字」一行一行）。
 │                                     視窗切到 65001 讀它，之後不切回（切碼頁會讓 Windows Terminal 清掉整個畫面）；
 │                                     服務自己判斷：不在 Windows Terminal（沒有 WT_SESSION）就印文字標記，不印 emoji
-├── PbiBridge.sln                  ← 四個專案。相依方向固定：主機 → Desktop 連接層 → Core
+├── src/PbiBridge.sln              ← 四個專案（測試在 tests\）。相依方向固定：主機 → Desktop 連接層 → Core
 ├── src/Core/                      ← 不依賴 Power BI 與網頁的部分（不准引用 TOM、ADOMD、ASP.NET，測試會檢查）
 │   ├── Guard/                     ← 資料保護的判定：DataGuard.cs（等級、代號）與 .Scan／.Derivations／.Policy／.Checks、DmvGuard.cs（DMV 白名單）、KnownFunctions.cs
 │   │                                （內建 DAX 函式清單，Power BI 出新函式要補）。改這裡的 PR 需要使用者的標籤
@@ -53,7 +53,7 @@ PBI_AI_Bridge/
 │                                    模型裡多了一種放 DAX 的地方時加進 ModelDax.cs，改名與健檢都靠它
 ├── tests/Core.Tests/              ← 離線測試，不需要服務與 Power BI。verdicts.txt 是每個保護案例的判定，只能變嚴。
 │                                    Desktop/ 用記憶體裡的假模型測寫入、改名與健檢，改寫入動作時先在這裡加案例
-├── pbibridge_csharp/              ← C# 橋接服務（主機）
+├── src/Host/                      ← C# 橋接服務（主機）。專案檔叫 pbibridge_csharp.csproj
 │   ├── Program.cs                 ← 只有啟動與組裝
 │   ├── Endpoints/                 ← API 端點，一段一檔；ConnectorCalls.cs 把連接層的結果轉成 HTTP 回應
 │   ├── Stores/                    ← 金鑰、逐欄保護設定、報表風格的存取
@@ -74,12 +74,10 @@ PBI_AI_Bridge/
 │                                        JSON 解析失敗，而腳本解析失敗時是放行 —— hook 會變成全部放行而且毫無徵兆
 ├── packs/                         ← 風格文件：一個資料夾一份（pack.yaml ＋ guide.md），服務每次請求現讀（src/Core/Packs/StylePacks.cs）。
 │                                     只有 README.md 與 style.neutral 進版控與分享版；自己加的資料夾被 .gitignore 排除
-├── audit/                         ← 查詢稽核記錄（每月一檔，TSV，服務自動建立）
-│                                     只記查詢文字與判定結果，不記回傳值
-├── snapshots/                     ← 模型快照，每個模型一個子資料夾（服務自動建立）
-│   └── <檔名>_<路徑雜湊>/
-├── PowerQuery_Scripts/            ← M 腳本備份 (.pq)，Get-PbiMQuery 第一次執行時建立
-│   └── <檔名>_<路徑雜湊>/          ← 與 snapshots 相同的命名
+├── my-data/                       ← 使用者的記錄，全部不進版控與分享版。2027-01 之前散在最外層，啟動檔會自動搬進來
+│   ├── audit/                     ← 查詢稽核記錄（每月一檔，TSV，服務自動建立）。只記查詢文字與判定結果，不記回傳值
+│   ├── snapshots/                 ← 模型快照，每個模型一個子資料夾 <檔名>_<路徑雜湊>（服務自動建立）
+│   └── PowerQuery_Scripts/        ← M 腳本備份 (.pq)，子資料夾命名相同，Get-PbiMQuery 第一次執行時建立
 └── dist/                          ← 分享版 zip（Build-ShareBundle.ps1 的輸出，.gitignore 排除）
 
 （專案資料夾之外 —— 整個 %LOCALAPPDATA%\PBI_AI_Bridge\ 都不要用檔案工具或指令去讀寫）
@@ -105,7 +103,7 @@ PBI_AI_Bridge/
 ## 建置指令
 
 ```powershell
-dotnet build .\pbibridge_csharp -c Release
+dotnet build .\src\Host -c Release
 ```
 
 改完任何 `.cs` 或 `.csproj` 都必須重新建置，**並重啟服務**才會生效。
@@ -113,7 +111,7 @@ dotnet build .\pbibridge_csharp -c Release
 服務開著的時候，`Release` 的輸出檔被它鎖住。這時用另一個組態檢查編譯與離線測試，不會碰到執行中的檔案：
 
 ```powershell
-dotnet test .\PbiBridge.sln -c GuardCheck
+dotnet test .\src\PbiBridge.sln -c GuardCheck
 ```
 
 **重啟服務的正確流程（不要自己動手，會觸發防毒）：**
@@ -131,17 +129,17 @@ dotnet test .\PbiBridge.sln -c GuardCheck
 ### ⚠️ 改 `appsettings.json` 不會立刻生效
 
 服務啟動時會 `SetCurrentDirectory(AppContext.BaseDirectory)`，讀的是
-**`bin\Release\net10.0\appsettings.json`** —— 那是建置時複製過去的副本，不是專案根目錄那份。
+**`bin\Release\net10.0\appsettings.json`** —— 那是建置時複製過去的副本，不是 `src\Host\` 那份。
 
-改完設定請使用者**關掉黑窗、重新雙擊啟動檔** —— 啟動檔每次啟動都會把專案根目錄那份**直接複製**到 bin（不看時間戳）。
+改完設定請使用者**關掉黑窗、重新雙擊啟動檔** —— 啟動檔每次啟動都會把 `src\Host\` 那份**直接複製**到 bin（不看時間戳）。
 不經過啟動檔、只跑 `dotnet build` 則不保險，因為 MSBuild 是**依時間戳做增量複製**：
 如果你是還原備份或用較舊的檔案覆蓋，時間戳沒變新，建置會直接跳過複製，設定依然是舊的。
 
 不經過啟動檔時的保險做法：
 
 ```powershell
-(Get-Item .\pbibridge_csharp\appsettings.json).LastWriteTime = Get-Date
-Copy-Item .\pbibridge_csharp\appsettings.json .\pbibridge_csharp\bin\Release\net10.0\ -Force
+(Get-Item .\src\Host\appsettings.json).LastWriteTime = Get-Date
+Copy-Item .\src\Host\appsettings.json .\src\Host\bin\Release\net10.0\ -Force
 ```
 
 **驗證方式**：比對兩份的 `Get-FileHash`，或看服務啟動時印出的設定摘要。

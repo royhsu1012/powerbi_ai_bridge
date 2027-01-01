@@ -788,7 +788,7 @@ function Get-PbiMQuery {
     # 一律存檔。每個模型一個子資料夾，命名沿用 snapshots 的規則。
     # 直接跟伺服器要那個資料夾名，而不是在這裡重算雜湊 —— 演算法只該有一份實作。
     $key = Split-Path -Leaf (Invoke-PbiApi -Path "/api/snapshots").snapshotPath
-    $dir = Join-Path (Join-Path (Get-PbiRootPath) "PowerQuery_Scripts") $key
+    $dir = Join-Path (Join-Path (Get-PbiRootPath) "my-data\PowerQuery_Scripts") $key
     New-Item -ItemType Directory -Force $dir | Out-Null
     $safe = ($Table -replace '[\\/:*?"<>|]', '_')
     $path = Join-Path $dir ("{0}__{1:yyyyMMdd_HHmmss}__{2}.pq" -f $safe, (Get-Date), ($Label -replace '[^\w\-]','_'))

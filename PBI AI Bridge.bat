@@ -29,7 +29,7 @@ rem  screen. The server checks for itself whether it can show emoji.
 rem ---------------------------------------------------------------------------
 
 set "ROOT=%~dp0"
-set "PROJECT=%ROOT%pbibridge_csharp"
+set "PROJECT=%ROOT%src\Host"
 set "CONFIG=%PROJECT%\appsettings.json"
 set "TEMPLATE=%PROJECT%\appsettings.template.json"
 set "ASSETS=%PROJECT%\obj\project.assets.json"
@@ -77,6 +77,18 @@ call :SAYN STEP1
 if not exist "%PROJECT%\Program.cs" goto INCOMPLETE
 if not exist "%TEMPLATE%" goto INCOMPLETE
 set "NOTED="
+rem The settings and the personal records used to live in other folders. The
+rem settings hold the protection rules, so they have to come along before step 3
+rem makes a new file from the template. What is already in the new place wins.
+set "OLD="
+for %%D in (pbibridge_csharp\appsettings.json audit snapshots PowerQuery_Scripts) do if exist "%ROOT%%%D" set "OLD=1"
+if not defined OLD goto MOVED
+powershell -NoProfile -Command "$r=$env:ROOT; $n=0; foreach ($p in @('pbibridge_csharp\appsettings.json','src\Host\appsettings.json'),@('audit','my-data\audit'),@('snapshots','my-data\snapshots'),@('PowerQuery_Scripts','my-data\PowerQuery_Scripts')) { $a=Join-Path $r $p[0]; $b=Join-Path $r $p[1]; if ((Test-Path -LiteralPath $a) -and -not (Test-Path -LiteralPath $b)) { try { [void][IO.Directory]::CreateDirectory((Split-Path -Parent $b)); Move-Item -LiteralPath $a -Destination $b -ErrorAction Stop; $n=10 } catch { exit 2 } } }; exit $n"
+if "%ERRORLEVEL%"=="0" goto MOVED
+if not "%ERRORLEVEL%"=="10" goto MOVE_FAIL
+set "NOTED=1"
+call :SAY R_MOVED
+:MOVED
 if not exist "%CONFIG%" call :LOCATION_CHECK
 if not defined NOTED call :SAY R_OK
 
@@ -153,7 +165,7 @@ if not exist "%DLL%" goto DO_BUILD
 if not exist "%STAMP%" goto DO_BUILD
 rem Compile only when the program changed: faster start, and no freshly written
 rem DLL for the antivirus to inspect on every launch. Every source file counts.
-powershell -NoProfile -Command "$s=(Get-Item -LiteralPath $env:STAMP).LastWriteTimeUtc; foreach ($d in 'pbibridge_csharp','src') { foreach ($f in Get-ChildItem -LiteralPath (Join-Path $env:ROOT $d) -Recurse -File) { if ($f.Extension -in '.cs','.csproj' -and $f.FullName.Substring($env:ROOT.Length) -notmatch '(^|\\)(bin|obj)\\' -and $f.LastWriteTimeUtc -gt $s) { exit 1 } } }; exit 0"
+powershell -NoProfile -Command "$s=(Get-Item -LiteralPath $env:STAMP).LastWriteTimeUtc; foreach ($d in 'src') { foreach ($f in Get-ChildItem -LiteralPath (Join-Path $env:ROOT $d) -Recurse -File) { if ($f.Extension -in '.cs','.csproj' -and $f.FullName.Substring($env:ROOT.Length) -notmatch '(^|\\)(bin|obj)\\' -and $f.LastWriteTimeUtc -gt $s) { exit 1 } } }; exit 0"
 if errorlevel 1 goto DO_BUILD
 call :SAY R_UPTODATE
 goto START
@@ -262,6 +274,14 @@ goto SDK_REPAIR_WAIT
 :SDK_READY
 call :SAY SDK_READY
 goto SDK_OK
+
+
+:MOVE_FAIL
+call :SAY R_PROBLEM
+call :SAY MOVE_FAIL
+call :SAY PRESS_CLOSE
+pause >nul
+exit /b 1
 
 
 :CONFIG_FAIL
