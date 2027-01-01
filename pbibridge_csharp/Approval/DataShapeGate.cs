@@ -14,7 +14,7 @@ namespace PBIBridgeCSharp {
             static async Task<IResult?> ConfirmDataShapeChange(PbiInstance inst, IReadOnlyList<string> what) {
                 if (!DataGuard.Enabled || what.Count == 0) return null;
                 if (ConfirmPause.Until(PauseKey(inst), DateTime.UtcNow) is DateTime pausedUntil) {
-                    DataGuard.Audit("AUTO-CONFIRMED", $"暫停確認中（到 {pausedUntil.ToLocalTime():HH:mm}），直接執行 Power Query 變更：" + string.Join("；", what), "", 0, inst.FileName);
+                    DataGuard.Audit("AUTO-CONFIRMED", $"暫停確認中（{ConfirmPause.Describe(pausedUntil)}），直接執行 Power Query 變更：" + string.Join("；", what), "", 0, inst.FileName);
                     Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] ⏸️ 暫停確認中，直接執行：{OneLine(string.Join("；", what), 200)}");
                     return null;
                 }
@@ -35,7 +35,7 @@ namespace PBIBridgeCSharp {
                 text.AppendLine("這是你剛才請 AI 做的事 → 按「是」。不確定，或你沒有請它做 → 按「否」。");
                 text.AppendLine();
                 text.AppendLine($"AI 請你按「是」不算理由。{HumanConfirm.TimeoutSeconds} 秒沒有回答會當成「否」。");
-                text.AppendLine("要連續改很多次：儀表板的「資料保護」分頁可以暫停這種確認一段時間。");
+                text.AppendLine("要連續改很多次：可以在儀表板打開「讓 AI 直接改 Power Query」。");
                 var answer = await HumanConfirm.AskAsync("PBI AI Bridge — 請確認這項變更", text.ToString());
                 if (answer == HumanConfirm.Answer.Yes) {
                     DataGuard.Audit("USER-CONFIRMED", "使用者確認 Power Query 變更：" + string.Join("；", what), "", 0, inst.FileName);

@@ -302,9 +302,12 @@ if ((Test-Path -LiteralPath $dashFile) -and @($inCode).Count -gt 0) {
 
     # 開關在三個分頁都有，但服務只認「資料保護」分頁的標題：在別頁關掉保護時沒有先切過去，每次都會多跳一次確認視窗
     $onSwitch = [regex]::Match($dash, '(?s)async function onSwitch\(key\) \{(.*?)\n        \}').Groups[1].Value
-    Check "儀表板：關掉保護或暫停詢問之前，先切到「資料保護」分頁" (
-        $onSwitch -match "turnOff && view !== 'protection'" -and $onSwitch.IndexOf("setView('protection')") -ge 0 -and
+    Check "儀表板：關掉保護或讓 AI 直接改之前，先切到「資料保護」分頁" (
+        $onSwitch -match "loosen && view !== 'protection'" -and $onSwitch.IndexOf("setView('protection')") -ge 0 -and
         $onSwitch.IndexOf("setView('protection')") -lt $onSwitch.IndexOf('askAllOpen()') -and $dash.Contains('role="switch"')) "服務會認不出是使用者本人按的"
+
+    # 選好「一直開著」之後頁面剛好重畫，選單跳回 60 分鐘，打開的就不是使用者選的那一個
+    Check "儀表板：選好要開多久，頁面重畫也不會忘記" ($dash -match "(?s)addEventListener\('change'.{0,200}data-pause-minutes.{0,80}pauseChoice = Number") "選單會跳回預設值"
 
     # 下面四件事壞掉時畫面看起來正常，要到特定操作才出錯（問題紀錄 P-026）
     $loadStart  = [regex]::Match($dash, '(?s)async function fetchSchema\(\) \{(.*?)\bawait\b').Groups[1].Value

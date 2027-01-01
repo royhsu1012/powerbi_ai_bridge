@@ -29,7 +29,7 @@ namespace PBIBridgeCSharp {
     //   Ticket  儀表板在使用者看過說明之後拿到的一次性票；從 API 用戶端送來的請求用不到它（會改走確認視窗）
     public record AllOpenRequest(bool? AllOpen, string? Ticket = null);
 
-    // 暫停 Power Query 變更的確認幾分鐘（ConfirmPause.Minutes 裡的值），0 立刻恢復
+    // 暫停 Power Query 變更的確認幾分鐘（ConfirmPause.Minutes 裡的值，-1 沒有時限），0 立刻恢復
     public record ConfirmPauseRequest(int? Minutes);
 
     // 報表風格：Mode 是 default（照原報表）或一份風格文件的 id
