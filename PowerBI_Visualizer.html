@@ -1320,7 +1320,9 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             $('mainContent').addEventListener('click', onMainClick);
             // 選好就記住：健檢這類晚到的資料會讓整頁重畫，不記的話選單會跳回預設值
             $('mainContent').addEventListener('change', e => {
-                if (e.target.matches('[data-pause-minutes]')) pauseChoice = Number(e.target.value);
+                if (!e.target.matches('[data-pause-minutes]')) return;
+                pauseChoice = Number(e.target.value);
+                if (prot?.pausedUntil > Date.now()) onSwitch('ask', true);      // 已經開著：馬上換成新選的時間
             });
             $('mainContent').addEventListener('toggle', onProtToggle, true);   // toggle 不會往上冒泡，要在捕獲階段接
             $('mainContent').addEventListener('toggle', onCatalogToggle, true);
@@ -1904,6 +1906,14 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
         const hourMinute = ms => new Date(ms).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
         const autoSnapshot = () => (side.settings?.data && field(side.settings.data, 'autoSnapshot')) || null;      // 舊版服務沒有這一項
         let pauseChoice = 60;
+        // 開著的時候選單照樣在：顯示目前開到幾點，選別的就從現在起重新算
+        function pauseMenu(paused) {
+            const now = !paused ? pauseChoice : noEnd(prot) ? -1 : 0;
+            const label = m => m < 0 ? '一直開著，直到我關掉' : paused ? `從現在起 ${m} 分鐘` : `開 ${m} 分鐘`;
+            return `<select data-pause-minutes aria-label="${paused ? '改成要開多久' : '打開之後要開多久'}">`
+                + (now === 0 ? `<option value="0" selected hidden>開到 ${hourMinute(prot.pausedUntil)}</option>` : '')
+                + prot.pauseMinutes.map(Number).map(m => `<option value="${m}"${m === now ? ' selected' : ''}>${label(m)}</option>`).join('') + '</select>';
+        }
 
         // on 是 null 表示現在不能切換，只顯示狀態。loose 是打開等於放寬的那一種，顏色反過來
         function switchRows() {
@@ -1924,8 +1934,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
                     : { key: 'ask', title: '讓 AI 直接改 Power Query', on: paused, loose: true, label: paused ? '不問我' : '每次都問',
                         text: !paused ? '現在每次都會跳出確認視窗問你'
                             : noEnd(prot) ? '直接執行，不問你。一直開著，直到你關掉' : `直接執行，不問你。${hourMinute(prot.pausedUntil)} 自動關掉`,
-                        extra: paused ? '' : `<select data-pause-minutes aria-label="打開之後要開多久">${prot.pauseMinutes.map(Number).map(m =>
-                            `<option value="${m}"${m === pauseChoice ? ' selected' : ''}>${m < 0 ? '一直開著，直到我關掉' : `開 ${m} 分鐘`}</option>`).join('')}</select>` });
+                        extra: pauseMenu(paused) });
             }
             const auto = autoSnapshot();
             if (auto) {
@@ -1939,7 +1948,7 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
 
         const SWITCH_HELP = {
             protect: '<li><b>資料保護</b>：關掉之後 AI 讀得到這份報表的所有內容，改 Power Query 也不會問你。只適合沒有敏感資料的報表。各欄的等級會保留，打開就恢復。</li>',
-            ask: '<li><b>讓 AI 直接改 Power Query</b>：請 AI 連續修改時打開，就不會每次問你。選了時間的，到了就關掉，不會自動續；選「一直開著」的，直到你關掉為止。關閉 Power BI 或重新啟動服務也會關掉。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候開。放寬等級、放行查詢與截圖照樣會問你。</li>',
+            ask: '<li><b>讓 AI 直接改 Power Query</b>：請 AI 連續修改時打開，就不會每次問你。選了時間的，到了就關掉，不會自動續；開著的時候也能在選單換時間，從那一刻重新算；選「一直開著」的，直到你關掉為止。關閉 Power BI 或重新啟動服務也會關掉。Power Query 能把受限欄位的內容搬進開放的欄位，所以只在你知道 AI 正在做什麼的時候開。放寬等級、放行查詢與截圖照樣會問你。</li>',
             snap: '<li><b>修改前自動留快照</b>：對所有報表生效。你或 AI 自己命名的快照不會被自動清掉。</li>',
         };
         function switchCard(only) {
@@ -1956,11 +1965,12 @@ FROM $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS</span>
             </section>`;
         }
 
-        async function onSwitch(key) {
+        // again：「讓 AI 直接改」已經開著，只是換時間。一樣是放寬，走同一條路
+        async function onSwitch(key, again) {
             if (saving) return;
             if (key === 'snap') { const auto = autoSnapshot(); if (auto) setAutoSnapshot(!field(auto, 'enabled')); return; }
             if (!prot) return;
-            const loosen = key === 'protect' ? !prot.allOpen : prot.pausedUntil <= Date.now();
+            const loosen = again || (key === 'protect' ? !prot.allOpen : prot.pausedUntil <= Date.now());
             // 放寬的那一下（關閉保護、讓 AI 直接改）一律在「資料保護」分頁完成：服務靠那一頁的視窗標題，認出是你本人在這裡按的。
             // 換標題到 Windows 看得到要一點時間，太快送出會多跳一次確認視窗
             if (loosen && view !== 'protection') {
