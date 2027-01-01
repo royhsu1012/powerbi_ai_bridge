@@ -232,6 +232,11 @@ namespace PBIBridgeCSharp {
                 : $"❌ 「{file}」符合 {hits.Count} 個檔案，file 改給 Port：\n{McpText.Instances(hits)}");
         }
 
+        /// <summary>服務的訊息裡會出現、而這裡有對應工具的名稱。</summary>
+        static readonly (string Name, string Tool)[] SameThing = {
+            ("Get-PbiProtection", "pbi_map"), ("Invoke-Dax", "pbi_query"), ("/api/schema", "pbi_map"), ("/api/validate", "pbi_overview")
+        };
+
         /// <summary>把 /api 的錯誤講成 AI 看得懂的話。原文裡教的是 PowerShell 的用法，換成這裡的參數。</summary>
         static string Explain(ApiReply reply) {
             var json = reply.Json;
@@ -244,6 +249,7 @@ namespace PBIBridgeCSharp {
                 text = parts.Count > 0 ? string.Join("\n", parts) : reply.Body;
             } else text = reply.Body;
             text = Regex.Replace(text, @"\n\s*PowerShell 用法：[^\n]*", "").Replace("（X-PBI-Target 標頭）", "（用 file 參數）");
+            foreach (var (name, tool) in SameThing) text = text.Replace(name, tool);
             return string.IsNullOrWhiteSpace(text) ? $"❌ 服務回了 {reply.Status}，沒有說明" : text;
         }
     }

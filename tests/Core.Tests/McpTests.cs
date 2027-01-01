@@ -251,6 +251,17 @@ public class McpTests {
         Assert.Equal("❌ 目前有 2 個 Power BI 實例在執行，請指定要操作哪一個（用 file 參數）：\n   Port 1111", (await Call("pbi_snapshot")).Text);
     }
 
+    /// <summary>原文是服務真的會回的句子。AI 照著做會找不到那個指令，或改成自己送 HTTP（P-053）。</summary>
+    [Theory]
+    [InlineData("每個欄位目前的等級可以用 Get-PbiProtection 查。", "每個欄位目前的等級可以用 pbi_map 查。")]
+    [InlineData("要看模型結構請用 /api/schema、/api/validate；", "要看模型結構請用 pbi_map、pbi_overview；")]
+    public async Task HintsNameTheToolsTheClientHas(string hint, string says) {
+        _api["/api/query"] = (403, JsonSerializer.Serialize(new { error = "⛔ 已被攔截", reason = "讀到受限欄位", hint }));
+        var reply = await Call("pbi_query", """{"dax":"EVALUATE x"}""");
+        Assert.True(reply.IsError);
+        Assert.EndsWith(says, reply.Text);
+    }
+
     [Theory]
     [InlineData("pbi_query", "{}", "少了 dax")]
     [InlineData("pbi_query", """{"dax":"EVALUATE x","rows":5}""", "沒有 rows 這個參數")]
